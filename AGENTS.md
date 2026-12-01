@@ -1,0 +1,20 @@
+## Migration
+
+This repository is being migrated: SmartStoreNET, from .NET Framework 4.7.2 with ASP.NET MVC 5 and Entity Framework 6 to .NET 10 with ASP.NET Core and EF Core. Agents work on the migration through the code-migration plugin. The Migration Tracker at https://migration-tracker--amp.onamp.dev is the shared record: the brief, the sections, their issues, the decisions, and the dashboard people watch. Read it with `migration_state` at the start of every turn, because people and other threads change it.
+
+### Threads
+
+- The Space directs the migration. It starts the lead and the section leads, and shows their posts to people.
+- The lead (`code-migration:lead`) owns the brief, the sections, the dependencies between sections, and the decisions that span them.
+- A section lead (`code-migration:section`) owns one section: it plans the section's issues and starts one worker per issue with `create_thread`.
+- A worker (`code-migration:worker`) does one issue and starts no threads.
+- Threads that build the environments the two systems are compared on load `code-migration:environments`.
+
+Load the skill your first message names before you do anything else.
+
+### Rules for every thread
+
+- Report to the thread that started you with `send_thread_message`. Also record status, results, and findings in the tracker, because people follow the migration on its dashboard.
+- Ask people with `migration_ask`: `when: "now"` when the answer changes your next step and someone is likely watching, otherwise `when: "later"` with a `defaultAnswer`, and keep working on the default. Put the evidence and your recommendation in `body`.
+- The "Services and dev instances" note on the migration says where each dev service runs. Ask the lead instead of changing a placement yourself.
+- Credentials come from Amp secrets and never go into the tracker, a commit, or a report.
