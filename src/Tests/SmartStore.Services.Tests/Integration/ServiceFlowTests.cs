@@ -1371,6 +1371,56 @@ namespace SmartStore.Services.Tests.Integration
             Assert.That(deleted, Is.EqualTo(3));
         }
 
+        [Test]
+        public void Schedule_task_history_last_entry_only_returns_the_newest_entry_per_task()
+        {
+            Flow("ScheduleTaskService.GetHistoryEntries(lastEntryOnly)");
+            var now = DateTime.UtcNow.Date.AddHours(DateTime.UtcNow.Hour);
+            var ids = new Dictionary<string, int>();
+            var taskIds = new List<int>();
+
+            using (var setup = CreateContextWithHooks())
+            {
+                ScheduleTask AddTask(string name)
+                {
+                    var task = new ScheduleTask { Name = name, Type = "SmartStore.Flow.Last" + name, CronExpression = "* * * * *", Enabled = true };
+                    setup.Add(task);
+                    setup.SaveChanges();
+                    taskIds.Add(task.Id);
+                    return task;
+                }
+
+                void AddEntry(string key, ScheduleTask task, DateTime startedOnUtc, bool isRunning = false)
+                {
+                    var entry = new ScheduleTaskHistory { ScheduleTaskId = task.Id, IsRunning = isRunning, MachineName = "flow", StartedOnUtc = startedOnUtc };
+                    setup.Add(entry);
+                    setup.SaveChanges();
+                    ids[key] = entry.Id;
+                }
+
+                // Tied start times: the higher id counts as newer. The older entry was added last, so insertion order doesn't decide.
+                var tied = AddTask("Tied");
+                AddEntry("tied-first", tied, now.AddHours(-1));
+                AddEntry("tied-second", tied, now.AddHours(-1));
+                AddEntry("tied-older", tied, now.AddHours(-2));
+
+                // The newest entry is still running, so filtering on finished entries drops the task instead of falling back.
+                var running = AddTask("Running");
+                AddEntry("running-older", running, now.AddHours(-3));
+                AddEntry("running-newest", running, now, isRunning: true);
+            }
+
+            var taskService = Construct<ScheduleTaskService>(Repo<ScheduleTask>(), Repo<ScheduleTaskHistory>(), new CommonSettings());
+
+            string[] Keys(IEnumerable<ScheduleTaskHistory> entries) => entries
+                .Where(x => taskIds.Contains(x.ScheduleTaskId))
+                .Select(x => ids.First(y => y.Value == x.Id).Key)
+                .ToArray();
+
+            Assert.That(Keys(taskService.GetHistoryEntries(0, int.MaxValue, 0, false, true)), Is.EqualTo(new[] { "running-newest", "tied-second" }));
+            Assert.That(Keys(taskService.GetHistoryEntries(0, int.MaxValue, 0, false, true, false)), Is.EqualTo(new[] { "tied-second" }));
+        }
+
         #endregion
 
         /// <summary>

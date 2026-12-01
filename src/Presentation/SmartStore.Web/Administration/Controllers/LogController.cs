@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Logging;
 using SmartStore.Core;
 using SmartStore.Core.Logging;
@@ -13,7 +13,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -71,9 +71,9 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.Log.Read)]
-        public ActionResult LogList(GridCommand command, LogListModel model)
+        public JsonResult LogList(GridCommand command, LogListModel model)
         {
             var gridModel = new GridModel<LogModel>();
 
@@ -120,10 +120,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = logItems.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [HttpPost, ActionName("List")]

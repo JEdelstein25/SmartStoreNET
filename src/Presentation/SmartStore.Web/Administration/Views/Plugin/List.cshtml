@@ -12,8 +12,10 @@
     Html.AppendScriptParts(true, "~/Content/vendors/x-editable/bootstrap-editable.js");
 }
 
-@helper PluginList(IEnumerable<PluginModel> plugins)
-{
+@* MVC 5's @helper: a local function with markup. *@
+@{
+	async Task PluginList(IEnumerable<PluginModel> plugins)
+	{
 	foreach (var plugin in plugins)
 	{
 		<div class="module-item@(!plugin.Installed ? " inactive" : "")" data-system-name="@plugin.SystemName" data-friendly-name="@plugin.FriendlyName">
@@ -32,7 +34,7 @@
 									{
 										<span class="badge badge-warning">@T("Admin.Configuration.Plugins.Fields.Installed")</span>
 									}
-									@Html.Partial("LicenseLabel", plugin.LicenseLabel)
+									@await Html.PartialAsync("Partials/LicenseLabel", plugin.LicenseLabel)
 								</div>
 							</div>
 							@if (plugin.Description.HasValue())
@@ -127,6 +129,7 @@
 			</div>
 		</div>
 	}
+	}
 }
 
 @using (Html.BeginForm("ExecuteTasks", null, FormMethod.Post, new { id = "plugins-form" }))
@@ -190,7 +193,7 @@
                 {
                     <div class="module-list">
 						<h3>@g.Key</h3>
-						@PluginList(g.Value)
+						@{ await PluginList(g.Value); }
 					</div>
                 }
 
@@ -423,7 +426,7 @@
 						data: {
 							"__RequestVerificationToken": token,
 							"systemName": el.attr("data-system-name"),
-							"returnUrl": '@Request.RawUrl'
+							"returnUrl": '@(Context.Request.Path + Context.Request.QueryString)'
                         },
                         callbackSuccess: function (data) {
                             if (data.Success) {
@@ -508,4 +511,4 @@
     });
 </script>
 
-@{ Html.RenderAction("UploadPackage", "Packaging", new { isTheme = false }); }
+@await Html.ActionAsync("UploadPackage", "Packaging", new { isTheme = false, area = "Admin" })

@@ -10,7 +10,7 @@ namespace SmartStore.Admin.Infrastructure
     {
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
-            // #65 registers AdminModelHelper (InstancePerLifetimeScope) when it ports Controllers/AdminModelHelper.cs.
+            builder.RegisterType<Controllers.AdminModelHelper>().InstancePerLifetimeScope();
 
             // Decision #69: no license checks until a real checker replaces this registration.
             builder.RegisterType<Licensing.NullPluginLicenseService>().As<Licensing.IPluginLicenseService>().SingleInstance();
