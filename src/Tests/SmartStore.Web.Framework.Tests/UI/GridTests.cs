@@ -243,7 +243,9 @@ namespace SmartStore.Web.Framework.Tests.UI
 
             Assert.That(html, Is.EqualTo(
                 "<input id=\"Price\" class=\"form-control numerictextbox\" type=\"number\" name=\"Price\" value=\"1234.5000\" min=\"0.0000\" step=\"any\" placeholder=\"Enter\" />" +
-                "<input id=\"Qty\" class=\"form-control numerictextbox\" type=\"number\" name=\"Qty\" value=\"3\" max=\"10\" step=\"2\" />"));
+                "<input type=\"hidden\" name=\"__Invariant\" value=\"Price\" />" +
+                "<input id=\"Qty\" class=\"form-control numerictextbox\" type=\"number\" name=\"Qty\" value=\"3\" max=\"10\" step=\"2\" />" +
+                "<input type=\"hidden\" name=\"__Invariant\" value=\"Qty\" />"));
         }
 
         [Test]
