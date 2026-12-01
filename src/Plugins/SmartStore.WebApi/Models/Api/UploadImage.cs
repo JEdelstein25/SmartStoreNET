@@ -1,6 +1,6 @@
-﻿using System.Linq;
-using System.Net.Http.Headers;
+using System.Linq;
 using System.Runtime.Serialization;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.WebApi.Models.Api
@@ -15,16 +15,13 @@ namespace SmartStore.WebApi.Models.Api
         {
         }
 
-        public UploadImage(HttpContentHeaders headers)
-            : base(headers)
+        public UploadImage(IFormFile file)
+            : base(file)
         {
-            if (headers.ContentDisposition.Parameters != null)
+            var pictureId = ContentDisposition?.FirstOrDefault(x => x.Name == "PictureId");
+            if (pictureId != null)
             {
-                var pictureId = headers.ContentDisposition.Parameters.FirstOrDefault(x => x.Name == "PictureId");
-                if (pictureId != null)
-                {
-                    PictureId = pictureId.Value.ToUnquoted().ToInt();
-                }
+                PictureId = pictureId.Value.ToUnquoted().ToInt();
             }
         }
 

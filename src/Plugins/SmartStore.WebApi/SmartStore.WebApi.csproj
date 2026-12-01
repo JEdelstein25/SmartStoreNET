@@ -39,7 +39,7 @@
 
   <!--
     Not ported yet; each task re-includes its files:
-    #132, #133 the OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #134 the store, localization, directory and content ones).
+    #132 the remaining OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #133 media and uploads, #134 the store, localization, directory and content ones).
   -->
   <ItemGroup>
     <Compile Remove="Controllers/OData/AddressesController.cs" />
@@ -47,9 +47,6 @@
     <Compile Remove="Controllers/OData/CustomerRolesController.cs" />
     <Compile Remove="Controllers/OData/CustomersController.cs" />
     <Compile Remove="Controllers/OData/DiscountsController.cs" />
-    <Compile Remove="Controllers/OData/DownloadsController.cs" />
-    <Compile Remove="Controllers/OData/MediaFilesController.cs" />
-    <Compile Remove="Controllers/OData/MediaFoldersController.cs" />
     <Compile Remove="Controllers/OData/OrderItemsController.cs" />
     <Compile Remove="Controllers/OData/OrderNotesController.cs" />
     <Compile Remove="Controllers/OData/OrdersController.cs" />
@@ -59,9 +56,8 @@
     <Compile Remove="Controllers/OData/ShipmentItemsController.cs" />
     <Compile Remove="Controllers/OData/ShipmentsController.cs" />
     <Compile Remove="Controllers/OData/ShippingMethodsController.cs" />
-    <Compile Remove="Controllers/Api/**" />
+    <Compile Remove="Controllers/Api/PaymentsController.cs" />
     <Compile Remove="Services/WebApiPdfHelper.cs" />
-    <Compile Remove="Models/Api/**" />
   </ItemGroup>
 
   <ItemGroup>

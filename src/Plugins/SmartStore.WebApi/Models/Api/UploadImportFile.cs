@@ -1,4 +1,4 @@
-﻿using System.Net.Http.Headers;
+using System.Net.Http.Headers;
 using System.Runtime.Serialization;
 
 namespace SmartStore.WebApi.Models.Api
@@ -10,7 +10,8 @@ namespace SmartStore.WebApi.Models.Api
         {
         }
 
-        public UploadImportFile(HttpContentHeaders headers) : base(headers)
+        public UploadImportFile(ContentDispositionHeaderValue contentDisposition, string contentType)
+            : base(contentDisposition, contentType)
         {
         }
 
