@@ -78,6 +78,7 @@ namespace SmartStore.WebApi.Tests
             services.AddSingleton<WebApiCachingUserData>();
             services.AddSingleton(customerService.Object);
             AddCatalogServices(services);
+            AddStoreContentServices(services);
             services.AddSmartStoreWebApiAuthentication();
             services.AddControllersWithViews()
                 .AddApplicationPart(pluginAssembly)
