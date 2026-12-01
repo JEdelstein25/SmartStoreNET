@@ -131,43 +131,49 @@ jobs:
             for p in "${skipped[@]}"; do echo "  $p"; done
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The step above runs SmartStore.Data.Tests without a database, which skips the
-      # persistence tests. Here they run on each database from the service containers.
-      - name: Test SmartStore.Data.Tests on SQL Server and PostgreSQL
+      # The step above runs the database test projects without a database, which skips their
+      # database tests. Here they run on each database from the service containers.
+      - name: Test the database test projects on SQL Server and PostgreSQL
         if: matrix.os == 'ubuntu-latest'
         env:
           SMARTSTORE_TEST_SQLSERVER: "Server=localhost,1433;User Id=sa;Password=CiOnly-Sql2022!;TrustServerCertificate=True"
           SMARTSTORE_TEST_POSTGRES: "Host=localhost;Port=5432;Username=smartstore;Password=ci-only-postgres;Database=postgres"
         run: |
           set -euo pipefail
-          project=Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj
+          for project in \
+            Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj \
+            Tests/SmartStore.Services.MediaStorage.Tests/SmartStore.Services.MediaStorage.Tests.csproj; do
 
-          # The project and every project it references, transitively, as listed in the slnx.
-          closure=() queue=("$project")
-          while [ ${#queue[@]} -gt 0 ]; do
-            path=${queue[0]} queue=("${queue[@]:1}")
-            printf '%s\n' "${closure[@]}" | grep -Fxq "$path" && continue
-            closure+=("$path")
-            dir=$(dirname "$path")
-            for ref in $(grep -o 'ProjectReference Include="[^"]*"' "src/$path" | sed 's/^ProjectReference Include="//; s/"$//' | tr '\\' '/'); do
-              queue+=("$(realpath -m --relative-to=src "src/$dir/$ref")")
+            # The project and every project it references, transitively, as listed in the slnx.
+            closure=() queue=("$project")
+            while [ ${#queue[@]} -gt 0 ]; do
+              path=${queue[0]} queue=("${queue[@]:1}")
+              printf '%s\n' "${closure[@]}" | grep -Fxq "$path" && continue
+              closure+=("$path")
+              dir=$(dirname "$path")
+              for ref in $(grep -o 'ProjectReference Include="[^"]*"' "src/$path" | sed 's/^ProjectReference Include="//; s/"$//' | tr '\\' '/'); do
+                queue+=("$(realpath -m --relative-to=src "src/$dir/$ref")")
+              done
             done
-          done
 
-          for path in "${closure[@]}"; do
-            if printf '%s\n' "$BUILD_MAY_FAIL" | grep -Fxq "$path"; then
-              echo "::warning::Skipping the SQL Server and PostgreSQL runs of $project: $path is listed in BUILD_MAY_FAIL"
-              exit 0
-            fi
-          done
+            skip=
+            for path in "${closure[@]}"; do
+              if printf '%s\n' "$BUILD_MAY_FAIL" | grep -Fxq "$path"; then
+                echo "::warning::Skipping the SQL Server and PostgreSQL runs of $project: $path is listed in BUILD_MAY_FAIL"
+                skip=1
+              fi
+            done
+            [ -n "$skip" ] && continue
 
-          for db in sqlserver postgres; do
-            echo "::group::$project on $db"
-            SMARTSTORE_TEST_DB=$db dotnet test "src/$project" --configuration Release --no-build \
-              --logger "console;verbosity=normal" 2>&1 | tee "/tmp/data-tests-$db.log"
-            echo "::endgroup::"
-            if grep -q "Skipping the database tests" "/tmp/data-tests-$db.log"; then
-              echo "::error::$project skipped its database tests on $db"
-              exit 1
-            fi
+            name=$(basename "$project" .csproj)
+            for db in sqlserver postgres; do
+              echo "::group::$project on $db"
+              SMARTSTORE_TEST_DB=$db dotnet test "src/$project" --configuration Release --no-build \
+                --logger "console;verbosity=normal" 2>&1 | tee "/tmp/$name-$db.log"
+              echo "::endgroup::"
+              if grep -q "Skipping the database tests" "/tmp/$name-$db.log"; then
+                echo "::error::$project skipped its database tests on $db"
+                exit 1
+              fi
+            done
           done
