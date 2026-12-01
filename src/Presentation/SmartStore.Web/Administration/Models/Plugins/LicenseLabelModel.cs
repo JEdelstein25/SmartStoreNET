@@ -1,4 +1,4 @@
-﻿using SmartStore.Licensing;
+using SmartStore.Admin.Infrastructure.Licensing;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Admin.Models.Plugins
@@ -8,7 +8,7 @@ namespace SmartStore.Admin.Models.Plugins
         public string LicenseUrl { get; set; }
         public bool IsLicensable { get; set; }
         public bool HideLabel { get; set; }
-        public LicensingState LicenseState { get; set; }
+        public PluginLicenseState LicenseState { get; set; }
         public string TruncatedLicenseKey { get; set; }
         public int? RemainingDemoUsageDays { get; set; }
     }

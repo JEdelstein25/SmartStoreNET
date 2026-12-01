@@ -1,10 +1,11 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Packaging;
 using SmartStore.Core.Security;
 using SmartStore.Core.Themes;
 using SmartStore.Utilities;
+using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 
@@ -24,7 +25,8 @@ namespace SmartStore.Admin.Controllers
             _themeRegistry = themeRegistry;
         }
 
-        [ChildActionOnly]
+        // Child action (Plugin and Theme lists).
+        [HttpGet]
         public ActionResult UploadPackage(bool isTheme)
         {
             var title = isTheme ? T("Admin.Packaging.UploadTheme").Text : T("Admin.Packaging.UploadPlugin").Text;
@@ -41,63 +43,74 @@ namespace SmartStore.Admin.Controllers
             var isTheme = false;
             var success = false;
             string message = null;
-            string tempFile = "";
+            string warning = null;
 
             try
             {
                 var file = Request.ToPostedFileResult();
-                if (file != null)
+                if (file == null)
                 {
-                    var requiredPermission = (isTheme = PackagingUtils.IsTheme(file.FileName))
-                        ? Permissions.Configuration.Theme.Upload
-                        : Permissions.Configuration.Plugin.Upload;
+                    return Json(new { success, message = T("Admin.Common.UploadFile").Text, returnUrl });
+                }
 
-                    if (!Services.Permissions.Authorize(requiredPermission))
+                var requiredPermission = (isTheme = PackagingUtils.IsTheme(file.FileName))
+                    ? Permissions.Configuration.Theme.Upload
+                    : Permissions.Configuration.Plugin.Upload;
+
+                if (!Services.Permissions.Authorize(requiredPermission))
+                {
+                    message = T("Admin.AccessDenied.Description");
+                    return Json(new { success, file.FileName, message });
+                }
+
+                if (!file.FileExtension.IsCaseInsensitiveEqual(".nupkg"))
+                {
+                    return Json(new { success, file.FileName, message = T("Admin.Packaging.NotAPackage").Text, returnUrl });
+                }
+
+                var location = CommonHelper.MapPath("~/App_Data");
+                var appPath = CommonHelper.MapPath("~/");
+
+                if (isTheme)
+                {
+                    // Avoid getting terrorized by IO events.
+                    _themeRegistry.Value.StopMonitoring();
+                }
+
+                var packageInfo = _packageManager.Install(file.Stream, location, appPath);
+
+                // Content files NuGet 2 would have transformed are skipped (#175). Show them instead of only logging them.
+                if (packageInfo?.SkippedFiles?.Count > 0)
+                {
+                    var files = string.Join(", ", packageInfo.SkippedFiles);
+                    warning = T("Admin.Packaging.SkippedFiles", files).Text;
+                    if (warning.IsCaseInsensitiveEqual("Admin.Packaging.SkippedFiles"))
                     {
-                        message = T("Admin.AccessDenied.Description");
-                        return Json(new { success, file.FileName, message });
-                    }
-
-                    if (!file.FileExtension.IsCaseInsensitiveEqual(".nupkg"))
-                    {
-                        return Json(new { success, file.FileName, T("Admin.Packaging.NotAPackage").Text, returnUrl });
-                    }
-
-                    var location = CommonHelper.MapPath("~/App_Data");
-                    var appPath = CommonHelper.MapPath("~/");
-
-                    if (isTheme)
-                    {
-                        // Avoid getting terrorized by IO events.
-                        _themeRegistry.Value.StopMonitoring();
-                    }
-
-                    var packageInfo = _packageManager.Install(file.Stream, location, appPath);
-
-                    if (isTheme)
-                    {
-                        // Create manifest.
-                        if (packageInfo != null)
-                        {
-                            var manifest = ThemeManifest.Create(packageInfo.ExtensionDescriptor.Path);
-                            if (manifest != null)
-                            {
-                                _themeRegistry.Value.AddThemeManifest(manifest);
-                            }
-                        }
-
-                        // SOFT start IO events again.
-                        _themeRegistry.Value.StartMonitoring(false);
+                        // New resources reach a database only on a fresh install, so existing shops don't have this one.
+                        warning = "The following package files were skipped because transform files (.transform, .pp, .xdt) are not supported: " + files;
                     }
                 }
-                else
+
+                if (isTheme)
                 {
-                    return Json(new { success, file.FileName, T("Admin.Common.UploadFile").Text, returnUrl });
+                    // Create manifest.
+                    if (packageInfo != null)
+                    {
+                        var manifest = ThemeManifest.Create(packageInfo.ExtensionDescriptor.Path);
+                        if (manifest != null)
+                        {
+                            _themeRegistry.Value.AddThemeManifest(manifest);
+                        }
+                    }
+
+                    // SOFT start IO events again.
+                    _themeRegistry.Value.StartMonitoring(false);
                 }
 
                 if (!isTheme)
                 {
                     message = T("Admin.Packaging.InstallSuccess").Text;
+                    // Stops the host through IHostApplicationLifetime; the host process manager starts it again.
                     Services.WebHelper.RestartAppDomain();
                 }
                 else
@@ -106,7 +119,6 @@ namespace SmartStore.Admin.Controllers
                 }
 
                 success = true;
-
             }
             catch (Exception ex)
             {
@@ -114,7 +126,7 @@ namespace SmartStore.Admin.Controllers
                 Logger.Error(ex);
             }
 
-            return Json(new { success, tempFile, message, returnUrl });
+            return Json(new { success, message, warning, returnUrl });
         }
     }
 }

@@ -129,13 +129,15 @@ namespace SmartStore.Core.Packaging
         /// <returns>The package information.</returns>
         private PackageInfo ExecuteInstall(PackageArchive package, string targetPath)
         {
-            foreach (var skipped in package.ExtractContent(targetPath))
+            var skippedFiles = package.ExtractContent(targetPath);
+            foreach (var skipped in skippedFiles)
             {
                 _logger.Warn("Skipped package file '{0}': transform files are not supported.".FormatInvariant(skipped));
             }
 
             return new PackageInfo
             {
+                SkippedFiles = skippedFiles,
                 Id = package.Id,
                 Name = package.Title ?? package.Id,
                 Version = package.Version,

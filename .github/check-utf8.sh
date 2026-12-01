@@ -11,9 +11,6 @@ set -euo pipefail
 # Known non-UTF-8 files that their owning section still has to fix. Remove an entry once the
 # file is UTF-8.
 excluded=(
-  # Admin section (#18): byte 0xE5 sits in the key "E_Delet?File", which the other languages
-  # spell with a Cyrillic "е" (CP1251 0xE5); picking an encoding changes which key it matches.
-  src/Presentation/SmartStore.Web/Administration/Content/filemanager/lang/hu.js
   # Web API section (#22): CP1252 "€" and "ö" inside a string literal the sample client sends.
   src/Tools/SmartStore.WebApi.Client.JavaScript/smwapi-client.js
 )

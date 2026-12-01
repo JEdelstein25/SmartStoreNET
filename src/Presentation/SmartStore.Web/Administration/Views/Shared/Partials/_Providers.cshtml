@@ -1,4 +1,4 @@
-﻿@model ProviderModelList
+@model ProviderModelList
 @using SmartStore.Core
 @using SmartStore.Web.Framework.Plugins
 
@@ -12,32 +12,24 @@
     };
 }
 
-@helper ActiveLabel(ProviderModel item)
-{
-    var activatable = item as IActivatable;
-    if (activatable == null)
-    {
-        return;
-    }
-    if (activatable.IsActive)
-    {
-        <span class="badge badge-success">@T("Common.Active")</span>
-    }
-    else
-    {
-        <span class="badge badge-secondary">@T("Common.Inactive")</span>
-    }
-}
-
 @functions {
-    private object RenderTemplate(object template)
+    // MVC 5's @helper ActiveLabel.
+    private IHtmlContent ActiveLabel(ProviderModel item)
     {
-        var result = template as HelperResult;
-        if (result != null)
+        if (!(item is IActivatable activatable))
         {
-            result.WriteTo(Html.ViewContext.Writer);
+            return HtmlString.Empty;
         }
-        return null;
+
+        return activatable.IsActive
+            ? new HtmlString("<span class=\"badge badge-success\">" + System.Net.WebUtility.HtmlEncode(T("Common.Active").Text) + "</span>")
+            : new HtmlString("<span class=\"badge badge-secondary\">" + System.Net.WebUtility.HtmlEncode(T("Common.Inactive").Text) + "</span>");
+    }
+
+    // Extra columns are Razor templates (HelperResult), which are IHtmlContent.
+    private IHtmlContent RenderTemplate(object template)
+    {
+        return template as IHtmlContent ?? HtmlString.Empty;
     }
 
     private bool IsActive(ProviderModel item)
@@ -106,14 +98,14 @@
                                     {
                                         if (item.IsPaymentMethod)
                                         {
-                                            <a class="dropdown-item" href='@Url.Action("Edit", "Payment", new { systemName = item.SystemName })'>
+                                            <a class="dropdown-item" href='@Url.Action("Edit", "Payment", new { systemName = item.SystemName, area = "Admin" })'>
                                                 <i class="far fa-fw fa-edit"></i>
                                                 <span>@T("Admin.Common.Edit")</span>
                                             </a>
                                         }
                                         else
                                         {
-                                            <a class="dropdown-item module-edit" href='@Url.Action("EditProviderPopup", "Plugin", new { systemName = item.SystemName, btnId = "btnRefresh" })'>
+                                            <a class="dropdown-item module-edit" href='@Url.Action("EditProviderPopup", "Plugin", new { systemName = item.SystemName, btnId = "btnRefresh", area = "Admin" })'>
                                                 <i class="far fa-fw fa-edit"></i>
                                                 <span>@T("Admin.Common.Edit")</span>
                                             </a>
@@ -121,7 +113,7 @@
                                     }
                                     @if (item.IsConfigurable)
                                     {
-                                        <a class="dropdown-item module-configure" href="@Url.Action("ConfigureProvider", "Plugin", new { systemName = item.SystemName, listUrl = Request.RawUrl })">
+                                        <a class="dropdown-item module-configure" href="@Url.Action("ConfigureProvider", "Plugin", new { systemName = item.SystemName, listUrl = Context.Request.Path + Context.Request.QueryString, area = "Admin" })">
                                             <i class="fa fa-fw fa-cog"></i>
                                             <span>@T("Admin.Common.Configure")</span>
                                         </a>
@@ -180,7 +172,7 @@
 				cache: false,
 				type: 'POST',
 				//dataType: 'json',
-				url: '@Url.Action("SortProviders", "Plugin")',
+				url: '@Url.Action("SortProviders", "Plugin", new { area = "Admin" })',
 				data: { providers: newOrder.join(",") }
 			});
 		});
