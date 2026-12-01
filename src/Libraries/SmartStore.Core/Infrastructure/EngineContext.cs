@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Configuration;
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Utilities;
 
 namespace SmartStore.Core.Infrastructure
@@ -15,13 +16,14 @@ namespace SmartStore.Core.Infrastructure
         /// <summary>Initializes a static instance of the SmartStore factory.</summary>
         /// <param name="forceRecreate">Creates a new factory instance even though the factory has been previously initialized.</param>
 		/// <param name="engine">A custom implementation of <see cref="IEngine"/> to use instead of the built-in engine</param>
+        /// <param name="services">The services of the ASP.NET Core host to add to the container.</param>
         [MethodImpl(MethodImplOptions.Synchronized)]
-        public static IEngine Initialize(bool forceRecreate, IEngine engine = null)
+        public static IEngine Initialize(bool forceRecreate, IEngine engine = null, IServiceCollection services = null)
         {
             if (Singleton<IEngine>.Instance == null || forceRecreate)
             {
                 Singleton<IEngine>.Instance = engine ?? CreateEngineInstance();
-                Singleton<IEngine>.Instance.Initialize();
+                Singleton<IEngine>.Instance.Initialize(services);
             }
             return Singleton<IEngine>.Instance;
         }

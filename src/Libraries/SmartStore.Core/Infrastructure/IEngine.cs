@@ -1,4 +1,5 @@
 ﻿using System;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 
 namespace SmartStore.Core.Infrastructure
@@ -16,7 +17,8 @@ namespace SmartStore.Core.Infrastructure
         /// <summary>
         /// Initialize components and plugins in the SmartStore environment.
         /// </summary>
-        void Initialize();
+        /// <param name="services">The services of the ASP.NET Core host to add to the container, or <c>null</c> outside of a web host.</param>
+        void Initialize(IServiceCollection services = null);
 
         /// <summary>
         /// Determines whether the app has been installed, successfully bootstrapped

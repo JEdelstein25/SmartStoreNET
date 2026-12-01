@@ -18,6 +18,7 @@
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.11.0" />
     <PackageReference Include="Autofac" Version="9.3.4" />
+    <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="11.0.2" />
     <PackageReference Include="HtmlSanitizer" Version="11.0.74" />
     <PackageReference Include="log4net" Version="3.6.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />

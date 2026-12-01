@@ -1,15 +1,23 @@
 ﻿using System;
-using System.Runtime.Remoting.Messaging;
-using System.Web;
+using System.Collections.Concurrent;
+using System.Threading;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Core.Infrastructure
 {
     /// <summary>
-    /// Holds some state for the current HttpContext or thread
+    /// Holds some state for the current HttpContext or, outside of a request, for the current async flow.
     /// </summary>
     /// <typeparam name="T">The type of data to store</typeparam>
     public class ContextState<T> where T : class
     {
+        // HttpContextAccessor keeps the current context in a static AsyncLocal,
+        // so every instance sees the context the host set for the current request.
+        private static readonly IHttpContextAccessor _httpContextAccessor = new HttpContextAccessor();
+
+        // One async-flowing slot per key for code that runs outside of a request.
+        private static readonly ConcurrentDictionary<string, AsyncLocal<object>> _asyncSlots = new ConcurrentDictionary<string, AsyncLocal<object>>();
+
         private readonly string _name;
         private readonly Func<T> _defaultValue;
 
@@ -27,58 +35,65 @@ namespace SmartStore.Core.Infrastructure
         public T GetState()
         {
             var key = BuildKey();
+            var httpContext = _httpContextAccessor.HttpContext;
 
-            if (HttpContext.Current == null)
+            if (httpContext == null)
             {
-                var data = CallContext.GetData(key);
+                var slot = GetSlot(key);
+                var data = slot.Value;
 
-                if (data == null)
+                if (data == null && _defaultValue != null)
                 {
-                    if (_defaultValue != null)
-                    {
-                        CallContext.SetData(key, data = _defaultValue());
-                        return data as T;
-                    }
+                    slot.Value = data = _defaultValue();
                 }
 
                 return data as T;
             }
 
-            if (HttpContext.Current.Items[key] == null)
+            if (!httpContext.Items.TryGetValue(key, out var value) || value == null)
             {
-                HttpContext.Current.Items[key] = _defaultValue?.Invoke();
+                httpContext.Items[key] = value = _defaultValue?.Invoke();
             }
 
-            return HttpContext.Current.Items[key] as T;
+            return value as T;
         }
 
         public void SetState(T state)
         {
-            if (HttpContext.Current == null)
+            var key = BuildKey();
+            var httpContext = _httpContextAccessor.HttpContext;
+
+            if (httpContext == null)
             {
-                CallContext.SetData(BuildKey(), state);
+                GetSlot(key).Value = state;
             }
             else
             {
-                HttpContext.Current.Items[BuildKey()] = state;
+                httpContext.Items[key] = state;
             }
         }
 
         public void RemoveState()
         {
             var key = BuildKey();
+            var httpContext = _httpContextAccessor.HttpContext;
 
-            if (HttpContext.Current == null)
+            if (httpContext == null)
             {
-                CallContext.FreeNamedDataSlot(key);
+                if (_asyncSlots.TryGetValue(key, out var slot))
+                {
+                    slot.Value = null;
+                }
             }
             else
             {
-                if (HttpContext.Current.Items.Contains(key))
-                {
-                    HttpContext.Current.Items.Remove(key);
-                }
+                httpContext.Items.Remove(key);
             }
+        }
+
+        private static AsyncLocal<object> GetSlot(string key)
+        {
+            return _asyncSlots.GetOrAdd(key, _ => new AsyncLocal<object>());
         }
 
         private string BuildKey()

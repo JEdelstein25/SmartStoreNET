@@ -1,6 +1,6 @@
 ﻿using System;
-using System.Web;
 using Autofac;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Utilities;
 
 namespace SmartStore.Core.Infrastructure.DependencyManagement
@@ -24,15 +24,21 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
 
         private readonly ContextState<ILifetimeScope> _state;
         private readonly ILifetimeScope _rootContainer;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         internal static readonly object ScopeTag = "AutofacWebRequest";
 
         public DefaultLifetimeScopeAccessor(ILifetimeScope rootContainer)
+            : this(rootContainer, new HttpContextAccessor())
+        {
+        }
+
+        public DefaultLifetimeScopeAccessor(ILifetimeScope rootContainer, IHttpContextAccessor httpContextAccessor)
         {
             Guard.NotNull(rootContainer, nameof(rootContainer));
-
-            //rootContainer.ChildLifetimeScopeBeginning += OnScopeBeginning;
+            Guard.NotNull(httpContextAccessor, nameof(httpContextAccessor));
 
             _rootContainer = rootContainer;
+            _httpContextAccessor = httpContextAccessor;
             _state = new ContextState<ILifetimeScope>("CustomLifetimeScopeProvider.WorkScope");
         }
 
@@ -40,9 +46,9 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
 
         public IDisposable BeginContextAwareScope()
         {
-            // Stack-like behaviour for Non-HttpContext thread:
+            // Stack-like behaviour outside of a request:
             // Only the first call returns a disposer, all nested calls to this method are void.
-            return HttpContext.Current != null
+            return GetRequestScope() != null
                 ? (IDisposable)ActionDisposable.Empty
                 : new ContextAwareScope(
                     _state.GetState() == null
@@ -52,6 +58,12 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
 
         public void EndLifetimeScope()
         {
+            // The request scope belongs to ASP.NET Core, which disposes it when the request ends.
+            if (GetRequestScope() != null)
+            {
+                return;
+            }
+
             try
             {
                 var scope = _state.GetState();
@@ -66,27 +78,20 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
 
         public ILifetimeScope GetLifetimeScope(Action<ContainerBuilder> configurationAction)
         {
-            var scope = _state.GetState();
+            var scope = GetRequestScope();
+            if (scope != null)
+            {
+                return scope;
+            }
+
+            scope = _state.GetState();
             if (scope == null)
             {
                 _state.SetState((scope = BeginLifetimeScope(configurationAction)));
-                //scope.CurrentScopeEnding += OnScopeEnding;
             }
 
             return scope;
         }
-
-        //private void OnScopeBeginning(object sender, LifetimeScopeBeginningEventArgs args)
-        //{
-        //	bool isWeb = System.Web.HttpContext.Current != null;
-        //	Debug.WriteLine("Scope Begin, Web: " + isWeb);
-        //}
-
-        //private void OnScopeEnding(object sender, LifetimeScopeEndingEventArgs args)
-        //{
-        //	bool isWeb = System.Web.HttpContext.Current != null;
-        //	Debug.WriteLine("Scope END, Web: " + isWeb);
-        //}
 
         public ILifetimeScope BeginLifetimeScope(Action<ContainerBuilder> configurationAction)
         {
@@ -95,5 +100,14 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
                 : _rootContainer.BeginLifetimeScope(ScopeTag, configurationAction);
         }
 
+        /// <summary>
+        /// Gets the lifetime scope that Autofac.Extensions.DependencyInjection created for the current request,
+        /// or <c>null</c> outside of a request.
+        /// </summary>
+        private ILifetimeScope GetRequestScope()
+        {
+            var requestServices = _httpContextAccessor.HttpContext?.RequestServices;
+            return requestServices?.GetService(typeof(ILifetimeScope)) as ILifetimeScope;
+        }
     }
 }

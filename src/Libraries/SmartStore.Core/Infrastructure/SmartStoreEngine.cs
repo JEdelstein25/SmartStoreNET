@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Web.Mvc;
 using Autofac;
-using Autofac.Integration.Mvc;
+using Autofac.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.Logging;
@@ -63,26 +63,26 @@ namespace SmartStore.Core.Infrastructure
             return new WebAppTypeFinder();
         }
 
-        protected virtual object CreateDependencyResolver(IContainer container)
-        {
-            var scopeProvider = container.Resolve<ILifetimeScopeProvider>();
-            var dependencyResolver = new AutofacDependencyResolver(container, scopeProvider);
-            return dependencyResolver;
-        }
-
-        protected virtual ContainerManager RegisterDependencies()
+        protected virtual ContainerManager RegisterDependencies(IServiceCollection services)
         {
             var typeFinder = CreateTypeFinder();
 
             // core dependencies
             var builder = new ContainerBuilder();
+
+            // Services of the ASP.NET Core host come first, so that SmartStore registrations override them.
+            if (services != null)
+            {
+                // ContextState and the lifetime scope accessor need the current HttpContext.
+                services.AddHttpContextAccessor();
+                builder.Populate(services);
+            }
+
             builder.RegisterInstance(this).As<IEngine>();
             builder.RegisterInstance(typeFinder).As<ITypeFinder>();
 
             // Autofac
             builder.Register(x => new DefaultLifetimeScopeAccessor(x.Resolve<ILifetimeScope>())).As<ILifetimeScopeAccessor>().SingleInstance();
-            builder.Register(x => new DefaultLifetimeScopeProvider(x.Resolve<ILifetimeScopeAccessor>())).As<ILifetimeScopeProvider>().SingleInstance();
-            builder.Register(x => new AutofacDependencyResolver(x.Resolve<ILifetimeScope>(), x.Resolve<ILifetimeScopeProvider>())).As<IDependencyResolver>().SingleInstance();
 
             // Logging dependencies should be available very early
             builder.RegisterModule(new LoggingModule());
@@ -107,9 +107,6 @@ namespace SmartStore.Core.Infrastructure
             var container = builder.Build();
             _containerManager = new ContainerManager(container);
 
-            // MVC dependency resolver
-            DependencyResolver.SetResolver(container.Resolve<IDependencyResolver>());
-
             // Logger
             this.Logger = container.Resolve<ILoggerFactory>().GetLogger("SmartStore.Bootstrapper");
             ((AppDomainTypeFinder)typeFinder).Logger = this.Logger;
@@ -120,9 +117,10 @@ namespace SmartStore.Core.Infrastructure
         /// <summary>
         /// Initialize components and plugins
         /// </summary>
-        public void Initialize()
+        /// <param name="services">The services of the ASP.NET Core host to add to the container, or <c>null</c> outside of a web host.</param>
+        public void Initialize(IServiceCollection services = null)
         {
-            RegisterDependencies();
+            RegisterDependencies(services);
 
             if (DataSettings.DatabaseIsInstalled())
             {
