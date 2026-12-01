@@ -34,8 +34,6 @@
     <Compile Remove="Extensions/HtmlHelperExtensions.cs" /> <!-- #65: ProviderList needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
-    <Content Remove="Views/Shared/Partials/Navbar.cshtml" /> <!-- #65: needs Models/Common; rendered by CommonController.Navbar -->
-    <Content Remove="Views/Shared/EditorTemplates/Address.cshtml" /> <!-- #65: needs Models/Common -->
 
     <!-- #59 Product editing -->
     <Compile Remove="Controllers/ProductController.cs" />
@@ -169,8 +167,6 @@
     <Content Remove="Views/UrlRecord/**" />
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/HomeController.cs" />
-    <Compile Remove="Controllers/CommonController.cs" />
     <Compile Remove="Controllers/LogController.cs" />
     <Compile Remove="Controllers/ScheduleTaskController.cs" />
     <Compile Remove="Controllers/PluginController.cs" />
@@ -186,10 +182,6 @@
     <Compile Remove="Models/Tasks/**" />
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
-    <Compile Remove="Models/Common/**" />
-    <Compile Remove="Models/Dashboard/**" />
-    <Content Remove="Views/Home/**" />
-    <Content Remove="Views/Common/**" />
     <Content Remove="Views/Log/**" />
     <Content Remove="Views/ScheduleTask/**" />
     <Content Remove="Views/Plugin/**" />

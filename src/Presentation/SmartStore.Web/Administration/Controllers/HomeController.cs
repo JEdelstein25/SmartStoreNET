@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using System.Net;
+using System.Net.Http;
 using System.ServiceModel.Syndication;
-using System.Web.Mvc;
+using System.Threading.Tasks;
 using System.Xml;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Common;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Services;
-using SmartStore.Services.Common;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
@@ -25,7 +25,7 @@ namespace SmartStore.Admin.Controllers
         private readonly ICommonServices _services;
         private readonly CommonSettings _commonSettings;
         private readonly Lazy<IUserAgent> _userAgent;
-        private readonly CustomerController _customerController;
+        private readonly IHttpClientFactory _httpClientFactory;
 
         #endregion
 
@@ -35,13 +35,12 @@ namespace SmartStore.Admin.Controllers
             ICommonServices services,
             CommonSettings commonSettings,
             Lazy<IUserAgent> userAgent,
-            CustomerController customerController
-            )
+            IHttpClientFactory httpClientFactory)
         {
             _commonSettings = commonSettings;
             _services = services;
             _userAgent = userAgent;
-            _customerController = customerController;
+            _httpClientFactory = httpClientFactory;
         }
 
         #endregion
@@ -50,7 +49,6 @@ namespace SmartStore.Admin.Controllers
 
         public ActionResult Index()
         {
-            Debug.WriteLine("--------------------------");
             return View();
         }
 
@@ -68,22 +66,22 @@ namespace SmartStore.Admin.Controllers
             return View(_userAgent.Value);
         }
 
-        [ChildActionOnly]
-        public ActionResult SmartStoreNews()
+        // Child action.
+        public async Task<ActionResult> SmartStoreNews()
         {
             try
             {
                 string feedUrl = string.Format("https://www.smartstore.com/NewsRSS.aspx?Version={0}&Localhost={1}&HideAdvertisements={2}&StoreURL={3}",
                     SmartStoreVersion.CurrentVersion,
-                    Request.Url.IsLoopback,
+                    Request.IsLocal(),
                     _commonSettings.HideAdvertisementsOnAdminArea,
                     _services.StoreContext.CurrentStore.Url);
 
-                //specify timeout (5 secs)
-                var request = WebRequest.Create(feedUrl);
-                request.Timeout = 5000;
-                using (WebResponse response = request.GetResponse())
-                using (var reader = XmlReader.Create(response.GetResponseStream()))
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(5);
+
+                using (var stream = await client.GetStreamAsync(feedUrl))
+                using (var reader = XmlReader.Create(stream))
                 {
                     var rssData = SyndicationFeed.Load(reader);
                     return PartialView(rssData);
@@ -95,48 +93,47 @@ namespace SmartStore.Admin.Controllers
             }
         }
 
-        [ChildActionOnly]
-        public ActionResult MarketplaceFeed()
+        // Child action.
+        public async Task<ActionResult> MarketplaceFeed()
         {
             var watch = new Stopwatch();
             watch.Start();
 
-            var result = _services.Cache.Get("admin:marketplacefeed", () =>
+            var result = await _services.Cache.GetAsync("admin:marketplacefeed", async () =>
             {
                 try
                 {
                     string url = "http://community.smartstore.com/index.php?/rss/downloads/";
-                    var request = (HttpWebRequest)WebRequest.Create(url);
-                    request.Timeout = 3000;
-                    request.UserAgent = "Smartstore {0}".FormatInvariant(SmartStoreVersion.CurrentFullVersion);
 
-                    using (WebResponse response = request.GetResponse())
+                    var client = _httpClientFactory.CreateClient();
+                    client.Timeout = TimeSpan.FromSeconds(3);
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd("Smartstore {0}".FormatInvariant(SmartStoreVersion.CurrentFullVersion));
+
+                    using (var stream = await client.GetStreamAsync(url))
+                    using (var reader = XmlReader.Create(stream))
                     {
-                        using (var reader = XmlReader.Create(response.GetResponseStream()))
+                        var feed = SyndicationFeed.Load(reader);
+                        var model = new List<FeedItemModel>();
+                        foreach (var item in feed.Items)
                         {
-                            var feed = SyndicationFeed.Load(reader);
-                            var model = new List<FeedItemModel>();
-                            foreach (var item in feed.Items)
+                            if (!item.Id.EndsWith("error=1", StringComparison.OrdinalIgnoreCase))
                             {
-                                if (!item.Id.EndsWith("error=1", StringComparison.OrdinalIgnoreCase))
+                                var modelItem = new FeedItemModel();
+                                modelItem.Title = item.Title.Text;
+                                modelItem.Summary = item.Summary.Text.RemoveHtml().Truncate(150, "...");
+                                modelItem.PublishDate = item.PublishDate.LocalDateTime.RelativeFormat();
+
+                                var link = item.Links.FirstOrDefault();
+                                if (link != null)
                                 {
-                                    var modelItem = new FeedItemModel();
-                                    modelItem.Title = item.Title.Text;
-                                    modelItem.Summary = item.Summary.Text.RemoveHtml().Truncate(150, "...");
-                                    modelItem.PublishDate = item.PublishDate.LocalDateTime.RelativeFormat();
-
-                                    var link = item.Links.FirstOrDefault();
-                                    if (link != null)
-                                    {
-                                        modelItem.Link = link.Uri.ToString();
-                                    }
-
-                                    model.Add(modelItem);
+                                    modelItem.Link = link.Uri.ToString();
                                 }
-                            }
 
-                            return model;
+                                model.Add(modelItem);
+                            }
                         }
+
+                        return model;
                     }
                 }
                 catch (Exception ex)
@@ -163,6 +160,7 @@ namespace SmartStore.Admin.Controllers
             _services.Settings.SaveSetting(_commonSettings);
             return Content("Setting changed");
         }
+
         #endregion
     }
 }
