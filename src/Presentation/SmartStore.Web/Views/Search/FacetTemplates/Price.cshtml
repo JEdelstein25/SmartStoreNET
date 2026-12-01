@@ -1,5 +1,6 @@
-﻿@model FacetGroup
+@model FacetGroup
 
+@using System.Globalization
 @using SmartStore.Core.Search.Facets
 @using SmartStore.Services.Search.Extensions;
 
@@ -26,8 +27,9 @@
 
 	@if (customRangeFacet != null)
 	{
-		string value = customRangeFacet.Value.Value != null ? customRangeFacet.Value.Value.ToString() : "";
-		string upperValue = customRangeFacet.Value.UpperValue != null ? customRangeFacet.Value.UpperValue.ToString() : "";
+		// Number inputs take invariant values ("50.5"), whatever the working culture.
+		string value = Convert.ToString(customRangeFacet.Value.Value, CultureInfo.InvariantCulture);
+		string upperValue = Convert.ToString(customRangeFacet.Value.UpperValue, CultureInfo.InvariantCulture);
 
 		<div class="facet-range-container d-flex align-items-center mt-2">
 			<div class="flex-grow-1 pr-2">

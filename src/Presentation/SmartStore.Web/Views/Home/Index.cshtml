@@ -15,19 +15,19 @@
 			Html.RenderAction("TopicBlock", "Topic", new { systemName = "HomePageText", isLead = true });
 			Html.RenderWidget("home_page_after_intro");
 
-			@* NOT YET PORTED (#74): Html.RenderAction("HomepageCategories", "Catalog"); *@
+			Html.RenderAction("HomepageCategories", "Catalog");
 			Html.RenderWidget("home_page_after_categories");
 
-			@* NOT YET PORTED (#74): Html.RenderAction("HomepageProducts", "Catalog"); *@
+			Html.RenderAction("HomepageProducts", "Catalog");
 			Html.RenderWidget("home_page_after_products");
 
-			@* NOT YET PORTED (#74): Html.RenderAction("HomepageBestSellers", "Catalog"); *@
+			Html.RenderAction("HomepageBestSellers", "Catalog");
 			Html.RenderWidget("home_page_after_bestsellers");
 
-			@* NOT YET PORTED (#74): Html.RenderAction("HomepageManufacturers", "Catalog"); *@
+			Html.RenderAction("HomepageManufacturers", "Catalog");
 			Html.RenderWidget("home_page_after_manufacturers");
 
-			@* NOT YET PORTED (#74): Html.RenderAction("PopularProductTags", "Catalog", new { area = "" }); *@
+			Html.RenderAction("PopularProductTags", "Catalog", new { area = "" });
 			Html.RenderWidget("home_page_after_tags");
 
 			@* NOT YET PORTED (#77): Html.RenderAction("HomePageNews", "News"); *@
@@ -37,7 +37,7 @@
 			Html.RenderWidget("home_page_after_polls");
 
 			@* TODO: (mc) find more intelligent way of rendering RecentlyViewedProductsBlock globally *@
-            @* NOT YET PORTED (#74): Html.RenderAction("RecentlyViewedProductsBlock", "Catalog", new { area = "" }); *@
+            Html.RenderAction("RecentlyViewedProductsBlock", "Catalog", new { area = "" });
 
             Html.RenderWidget("home_page_bottom");
 		}

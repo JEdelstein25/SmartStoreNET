@@ -1,8 +1,13 @@
-﻿@model ProductDetailsModel
+@model ProductDetailsModel
 
 @using SmartStore.Web.Models.Catalog;
 
 <div class="form-group">
 	@Html.LabelFor(model => Model.AddToCart.CustomerEnteredPrice)
-	@Html.TextBox("CustomerEnteredPrice", Convert.ToInt32(Math.Ceiling(Model.AddToCart.CustomerEnteredPrice)), new { @class = "form-control" })
+	@{ var priceFieldName = ViewData.TemplateInfo.GetFullHtmlFieldName("CustomerEnteredPrice"); }
+	@(Html.SmartStore().NumericTextBox<decimal>()
+		.Name(priceFieldName)
+		.HtmlAttribute("id", Html.GenerateIdFromName(priceFieldName))
+		.Value(Model.AddToCart.CustomerEnteredPrice)
+		.DecimalDigits(2))
 </div>

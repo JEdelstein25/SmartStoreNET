@@ -93,7 +93,7 @@
 
 @if (Model.AllowFiltering)
 {
-    @* NOT YET PORTED (#74): Html.RenderAction("ActiveFilters", "Search", new { area = "" }); *@
+    Html.RenderAction("ActiveFilters", "Search", new { area = "" });
 }
 
 @if (Model.PagedList.TotalCount > 0)
