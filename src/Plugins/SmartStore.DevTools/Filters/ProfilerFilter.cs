@@ -62,7 +62,7 @@ namespace SmartStore.DevTools.Filters
             if (!filterContext.Result.IsHtmlViewResult())
                 return;
 
-            if (!this.ShouldProfile(filterContext.HttpContext))
+            if (!ShouldProfile())
                 return;
 
             var viewResult = filterContext.Result as ViewResultBase;
@@ -95,22 +95,20 @@ namespace SmartStore.DevTools.Filters
             if (!filterContext.Result.IsHtmlViewResult())
                 return;
 
-            if (!this.ShouldProfile(filterContext.HttpContext))
+            if (!ShouldProfile())
                 return;
 
             _services.Chronometer.StepStop("ResultFilter");
             _services.Chronometer.StepStop("ActionFilter");
         }
 
-        private bool ShouldProfile(HttpContextBase ctx)
+        private bool ShouldProfile()
         {
             if (_mobileDeviceHelper.Value.IsMobileDevice())
                 return false;
 
-            if (!_services.WorkContext.CurrentCustomer.IsAdmin())
-                return ctx.Request.IsLocal;
-
-            return true;
+            // Admins only. Request.IsLocal is not a safe gate: behind a local reverse proxy every visitor is on loopback.
+            return _services.WorkContext.CurrentCustomer.IsAdmin();
         }
     }
 }

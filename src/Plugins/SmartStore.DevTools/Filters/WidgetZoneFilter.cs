@@ -55,7 +55,7 @@ namespace SmartStore.DevTools.Filters
                 return;
             }
 
-            if (!this.ShouldRender(filterContext.HttpContext))
+            if (!ShouldRender())
             {
                 return;
             }
@@ -97,18 +97,10 @@ namespace SmartStore.DevTools.Filters
         {
         }
 
-        private bool ShouldRender(HttpContextBase ctx)
+        private bool ShouldRender()
         {
-            if (!_services.WorkContext.CurrentCustomer.IsAdmin())
-            {
-                if (ctx.Request.Url.AbsolutePath == "/common/pdfreceiptfooter" || ctx.Request.Url.AbsolutePath == "/common/pdfreceiptheader")
-                {
-                    return false;
-                }
-                return ctx.Request.IsLocal;
-            }
-
-            return true;
+            // Admins only. Request.IsLocal is not a safe gate: behind a local reverse proxy every visitor is on loopback.
+            return _services.WorkContext.CurrentCustomer.IsAdmin();
         }
 
     }

@@ -36,7 +36,8 @@ namespace SmartStore.DevTools.Filters
             if (!result.IsHtmlViewResult())
                 return;
 
-            if (!_services.WorkContext.CurrentCustomer.IsAdmin() && !filterContext.HttpContext.Request.IsLocal)
+            // Admins only. Request.IsLocal is not a safe gate: behind a local reverse proxy every visitor is on loopback.
+            if (!_services.WorkContext.CurrentCustomer.IsAdmin())
             {
                 return;
             }
