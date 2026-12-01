@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -362,22 +361,6 @@ namespace SmartStore
         #endregion
 
         #region ByteArray
-
-        /// <summary>
-        /// Converts a byte array into an object.
-        /// </summary>
-        /// <param name="bytes">Object to deserialize. May be null.</param>
-        /// <returns>Deserialized object, or null if input was null.</returns>
-        public static object ToObject(this byte[] bytes)
-        {
-            if (bytes == null)
-                return null;
-
-            using (MemoryStream stream = new MemoryStream(bytes))
-            {
-                return new BinaryFormatter().Deserialize(stream);
-            }
-        }
 
         public static Stream ToStream(this byte[] bytes)
         {
