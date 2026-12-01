@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
@@ -52,7 +52,7 @@ namespace SmartStore.Web.Infrastructure
             this._services = services;
         }
 
-        public virtual IEnumerable<WidgetRouteInfo> GetWidgets(string widgetZone, object model)
+        public virtual IEnumerable<WidgetInfo> GetWidgets(string widgetZone, object model)
         {
             string actionName;
             string controllerName;

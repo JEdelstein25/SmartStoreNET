@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Services.Catalog.Modelling;
@@ -241,7 +242,7 @@ namespace SmartStore.Web.Models.Catalog
                 return ProductVariantQueryItem.CreateKey(ProductId, BundleItemId, ProductAttributeId, Id);
             }
 
-            public override string GetFileUploadUrl(UrlHelper url)
+            public override string GetFileUploadUrl(IUrlHelper url)
             {
                 return url.Action("UploadFileProductAttribute", "ShoppingCart", new { productId = this.ProductId, productAttributeId = this.ProductAttributeId });
             }

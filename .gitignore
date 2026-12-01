@@ -306,6 +306,8 @@ Kopie von*
 /src/Presentation/SmartStore.Web/App_Data/Licenses.lic
 /src/Presentation/SmartStore.Web/Media
 /src/**/App_Data/Tenants/
+# Data Protection keys of the auth cookies (AddSmartAuthentication); never commit them.
+/src/**/App_Data/DataProtection-Keys/
 
 # Import/Export
 /src/Presentation/SmartStore.Web/Content/files/[Ee]xport[Ii]mport/*.*

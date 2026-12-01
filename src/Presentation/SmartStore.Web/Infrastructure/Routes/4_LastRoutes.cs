@@ -1,4 +1,4 @@
-﻿using System.Web.Routing;
+﻿using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Routing;
 using SmartStore.Web.Framework.Seo;
@@ -7,13 +7,10 @@ namespace SmartStore.Web.Infrastructure
 {
     public partial class GenericPathRoutes : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
             // Inner routes from GenericPathRoute solely needed for URL creation, NOT for route matching.
-            foreach (var path in GenericPathRoute.Paths)
-            {
-                routes.Add(path.EntityName, path.Route);
-            }
+            routes.MapGenericPathUrls();
         }
 
         public int Priority { get; } = int.MinValue + 50;
@@ -21,13 +18,12 @@ namespace SmartStore.Web.Infrastructure
 
     public partial class LastRoute : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            // TODO: actually this one's never reached, because the "GenericUrl" routes handles this.
+            // Reached only when the SEO slug route rejects a path (for example before the database is installed).
             routes.MapLocalizedRoute("PageNotFound",
                 "{*path}",
-                new { controller = "Error", action = "NotFound" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Error", action = "NotFound" });
         }
 
         public int Priority { get; } = int.MinValue;

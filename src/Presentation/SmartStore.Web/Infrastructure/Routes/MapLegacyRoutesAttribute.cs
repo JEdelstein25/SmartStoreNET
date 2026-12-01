@@ -1,11 +1,13 @@
 ﻿using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Utilities;
 using SmartStore.Web.Framework;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Infrastructure
 {
@@ -58,7 +60,7 @@ namespace SmartStore.Web.Infrastructure
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            if (filterContext.IsChildAction)
+            if (filterContext.IsChildAction())
                 return;
 
             var mappedPath = GetMappedPath(filterContext.HttpContext.Request);
@@ -68,10 +70,10 @@ namespace SmartStore.Web.Infrastructure
             }
         }
 
-        private string GetMappedPath(HttpRequestBase request)
+        private string GetMappedPath(HttpRequest request)
         {
-            var path = request.AppRelativeCurrentExecutionFilePath.TrimStart('~').TrimEnd('/');
-            var method = request.HttpMethod.EmptyNull();
+            var path = request.Path.Value.EmptyNull().TrimEnd('/');
+            var method = request.Method.EmptyNull();
 
             foreach (var route in s_mappedRoutes)
             {
