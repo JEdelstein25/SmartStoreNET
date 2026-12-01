@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Hosting;
 using DotLiquid;
 using SmartStore.ComponentModel;
+using SmartStore.Utilities;
 
 namespace SmartStore.Templating.Liquid
 {
@@ -78,7 +78,7 @@ namespace SmartStore.Templating.Liquid
             }
 
             p.LocalVariables = hash;
-            p.ErrorsOutputMode = HostingEnvironment.IsHosted ? ErrorsOutputMode.Display : ErrorsOutputMode.Rethrow;
+            p.ErrorsOutputMode = CommonHelper.IsHosted ? ErrorsOutputMode.Display : ErrorsOutputMode.Rethrow;
 
             return p;
         }
