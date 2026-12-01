@@ -15,6 +15,6 @@ Load the skill your first message names before you do anything else.
 ### Rules for every thread
 
 - Report to the thread that started you with `send_thread_message`. Also record status, results, and findings in the tracker, because people follow the migration on its dashboard.
-- Ask people with `migration_ask`: `when: "now"` when the answer changes your next step and someone is likely watching, otherwise `when: "later"` with a `defaultAnswer`, and keep working on the default. Put the evidence and your recommendation in `body`.
+- Ask people with `migration_ask`, which records the answer in the tracker and shows `body` with the question: `when: "now"` when the answer changes your next step and someone is likely watching, otherwise `when: "later"` with a `defaultAnswer`, and keep working on the default. Put the evidence and your recommendation in `body`. The one exception is the lead's intake, split, and execution questions, which its skill asks together with `ask_user_choice`.
 - The "Services and dev instances" note on the migration says where each dev service runs. Ask the lead instead of changing a placement yourself.
 - Credentials come from Amp secrets and never go into the tracker, a commit, or a report.
