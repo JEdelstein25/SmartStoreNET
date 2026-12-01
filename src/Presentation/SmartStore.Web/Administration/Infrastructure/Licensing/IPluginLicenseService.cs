@@ -27,7 +27,7 @@ namespace SmartStore.Admin.Infrastructure.Licensing
     }
 
     /// <summary>
-    /// The plugin license checks behind the Plugins page. SmartStore.Licensing.dll targets .NET Framework and System.Web,
+    /// The plugin license checks behind the Plugins page. The vendor licensing library targets .NET Framework and System.Web,
     /// so per decision #69 the admin uses <see cref="NullPluginLicenseService"/>, which reports every plugin as needing no license.
     /// A real checker registers its own implementation of this interface.
     /// </summary>
