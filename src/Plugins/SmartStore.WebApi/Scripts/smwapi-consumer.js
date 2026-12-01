@@ -11,7 +11,8 @@
 	};
 
 	smNetConsumer.init = function (settings) {
-		$.extend(this.settings, settings);
+		// Without jQuery (Swagger UI), only the signing functions are available, not startRequest.
+		Object.assign(this.settings, settings);
 
 		ensureIso8601Date();
 	};
@@ -135,4 +136,4 @@
 		return null;
 	}
 
-}(window.smNetConsumer = window.smNetConsumer || {}, jQuery));
+}(window.smNetConsumer = window.smNetConsumer || {}, window.jQuery));

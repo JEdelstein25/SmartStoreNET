@@ -1,73 +1,76 @@
-﻿(function () {
+// Signs the requests of the Swagger UI ("Try it out") with Smartstore's HMAC authentication, as the Web API clients do.
+// The keys come from the Authorize dialog (security schemes "PublicKey" and "SecretKey"). The UI calls sign() as its request interceptor.
+(function (window) {
 
-	$(function () {
-		var SmNetHmacSigner = function (name) {
-			this.name = name;
-		};
+	function getKey(name) {
+		try {
+			var authorized = window.ui.authSelectors.authorized();
+			var value = authorized && authorized.getIn([name, 'value']);
+			return value ? String(value).trim() : '';
+		}
+		catch (e) {
+			return '';
+		}
+	}
 
-		SmNetHmacSigner.prototype.apply = function (obj, authorizations) {
+	function getHeader(headers, name) {
+		for (var key in headers) {
+			if (key.toLowerCase() === name.toLowerCase()) {
+				return headers[key];
+			}
+		}
+		return null;
+	}
 
-			if (!CryptoJS || typeof(CryptoJS.HmacSHA256) !== 'function') {
-				console.log('CryptoJS.HmacSHA256 unavailable!');
-				return true;
+	window.smNetSwaggerAuth = {
+		sign: function (request) {
+			var publicKey = getKey('PublicKey'),
+				secretKey = getKey('SecretKey');
+
+			if (!publicKey || !secretKey) {
+				return request;
 			}
 
-			var publicKey = $('#input_publickey').val(),
-				secretKey = $('#input_secretkey').val();
+			if (!window.CryptoJS || typeof (window.CryptoJS.HmacSHA256) !== 'function' || !window.smNetConsumer) {
+				console.log('CryptoJS.HmacSHA256 or smNetConsumer unavailable!');
+				return request;
+			}
 
-			// Add headers required for Smartstore HMAC authentication
-			if (publicKey && publicKey.trim() != '' && secretKey && secretKey.trim() != '') {
+			// Also signs the request that loads swagger.json; the server ignores the headers there.
+			request.headers = request.headers || {};
 
-				smNetConsumer.init({
-					publicKey: publicKey,
-					secretKey: secretKey
-				});
+			var accept = getHeader(request.headers, 'Accept');
+			if (!accept) {
+				accept = 'application/json';
+				request.headers['Accept'] = accept;
+			}
 
-				if ((obj.method || 'GET') === 'GET' && obj.url.indexOf('$top=') === -1)
-					obj.url += (obj.url.indexOf('?') === -1 ? '?' : '@') + '$top=120';
+			smNetConsumer.init({ publicKey: publicKey, secretKey: secretKey });
 
-				var options = {
-					url: obj.url,
-					type: obj.method || 'GET',
-					accepts: obj.headers['Accept'] || 'application/json'
-				};
+			var data = request.body;
+			if (data && typeof (data) === 'object' && !(data instanceof FormData) && !(data instanceof Blob)) {
+				data = JSON.stringify(data);
+			}
 
-				var now = new Date(),
-					timestamp = now.toISOString(),
-					contentMd5Hash = null,
-					data = obj.body;
+			var contentMd5Hash = typeof (data) === 'string' ? smNetConsumer.createContentMd5Hash(data) : '',
+				timestamp = new Date().toISOString();
 
-				if (typeof (data) === 'object')
-					data = JSON.stringify(data);
+			// The server signs the decoded URL (WebUtility.UrlDecode, which also turns '+' into a space).
+			var url = new URL(request.url, window.location.href).href;
+			var decodedUrl = decodeURIComponent(url.replace(/\+/g, ' '));
 
-				contentMd5Hash = smNetConsumer.createContentMd5Hash(data);
+			var messageRepresentation = smNetConsumer.createMessageRepresentation(contentMd5Hash, timestamp, {
+				type: request.method || 'GET',
+				accepts: accept,
+				url: decodedUrl
+			});
 
-				var messageRepresentation = smNetConsumer.createMessageRepresentation(contentMd5Hash, timestamp, options),
-					signature = smNetConsumer.createSignature(messageRepresentation);
+			request.headers['SmartStore-Net-Api-PublicKey'] = publicKey;
+			request.headers['SmartStore-Net-Api-Date'] = timestamp;
+			request.headers['Authorization'] = smNetConsumer.createAuthorizationHeader(smNetConsumer.createSignature(messageRepresentation));
 
-				obj.headers['SmartStore-Net-Api-PublicKey'] = publicKey;
-				obj.headers['SmartStore-Net-Api-Date'] = timestamp;
-				obj.headers['Authorization'] = smNetConsumer.createAuthorizationHeader(signature);
-			}		
-
-			return true;
-		};
-
-		if ($('#input_publickey').length === 0) {
-			// hide original key input and explore button
-			$('#input_apiKey').hide();
-			$('#explore').hide();
-
-			// add public and secret key inputs at top of document
-			var authUi =
-				'<div class="input"><input placeholder="Public-Key" id="input_publickey" name="publickey" type="text" style="width:220px;"></div>' +
-				'<div class="input"><input placeholder="Secret-Key" id="input_secretkey" name="secretkey" type="text" style="width:220px;"></div>';
-
-			$(authUi).insertBefore('#api_selector div.input:last-child');
-
-			// Add Smartstore HMAC authentication
-			swaggerUi.api.clientAuthorizations.add('SmNetHmac1', new SmNetHmacSigner('SmNetHmac1'));
+			return request;
 		}
-	});
+	};
 
-})();
+})(window);

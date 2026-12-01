@@ -1,42 +1,43 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web.Http.Description;
-using Swashbuckle.Swagger;
+using System.Reflection;
+using System.Text.Json;
+using Microsoft.OpenApi;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace SmartStore.WebApi.Services.Swagger
 {
+    /// <summary>
+    /// Sets parameter defaults: those of <see cref="SwaggerDefaultValueAttribute"/> on the action, and "v1" for the version of the api/{version} routes.
+    /// </summary>
     public class SwaggerDefaultValueFilter : IOperationFilter
     {
-        public void Apply(Operation operation, SchemaRegistry schemaRegistry, ApiDescription apiDescription)
+        public void Apply(OpenApiOperation operation, OperationFilterContext context)
         {
-            if (operation.parameters == null)
+            if (operation.Parameters == null)
                 return;
 
-            //var actionParams = apiDescription.ActionDescriptor.GetParameters();
-            var customAttributes = apiDescription.ActionDescriptor.GetCustomAttributes<SwaggerDefaultValueAttribute>(true);
+            var customAttributes = context.MethodInfo.GetCustomAttributes<SwaggerDefaultValueAttribute>(true).ToList();
 
-            foreach (var param in operation.parameters.Where(x => x.@default == null))
+            foreach (var param in operation.Parameters)
             {
-                // set custom values specified via attribute
-                var customAttribute = customAttributes.FirstOrDefault(p => p.ParameterName == param.name);
+                if (param.Schema is not OpenApiSchema schema || schema.Default != null)
+                    continue;
+
+                // Set custom values specified via attribute.
+                var customAttribute = customAttributes.FirstOrDefault(p => p.ParameterName == param.Name);
                 if (customAttribute != null)
                 {
-                    param.@default = customAttribute.Value;
+                    schema.Default = JsonSerializer.SerializeToNode(customAttribute.Value);
                 }
-
-                // set global default values (attribute decoration not necessary)
-                if (param.@default == null)
+                // Set the version number for non-OData endpoints (attribute decoration not necessary).
+                else if (param.In == ParameterLocation.Path && param.Name.IsCaseInsensitiveEqual("version"))
                 {
-                    // set version number for non-odata endpoints
-                    if (param.@in.IsCaseInsensitiveEqual("path") && param.name.IsCaseInsensitiveEqual("version"))
-                    {
-                        param.@default = "v1";
-                    }
+                    schema.Default = "v1";
                 }
             }
         }
     }
-
 
     public class SwaggerDefaultValueAttribute : Attribute
     {
