@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using Newtonsoft.Json;
 using SmartStore.Collections;
 using SmartStore.Core.Domain.Cms;
@@ -127,9 +127,9 @@ namespace SmartStore.Web.Framework.UI
         /// Creates a menu model.
         /// </summary>
         /// <param name="menu">Menu.</param>
-        /// <param name="context">Controller context to resolve current node. Can be <c>null</c>.</param>
+        /// <param name="context">Action context to resolve current node. Can be <c>null</c>.</param>
         /// <returns>Menu model.</returns>
-        public static MenuModel CreateModel(this IMenu menu, string template, ControllerContext context)
+        public static MenuModel CreateModel(this IMenu menu, string template, ActionContext context)
         {
             Guard.NotNull(menu, nameof(menu));
 

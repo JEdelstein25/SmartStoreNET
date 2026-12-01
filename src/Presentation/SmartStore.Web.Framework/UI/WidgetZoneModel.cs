@@ -6,7 +6,7 @@ namespace SmartStore.Web.Framework.UI
 {
     public class WidgetZoneModel : ModelBase
     {
-        public List<WidgetRouteInfo> Widgets { get; set; }
+        public List<WidgetInfo> Widgets { get; set; }
 
         public string WidgetZone { get; set; }
 

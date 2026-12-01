@@ -27,6 +27,7 @@ using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.Plugins;
 using SmartStore.Web.Framework.Controllers;
+using SmartStore.Services.Cms;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.UI;
@@ -133,6 +134,9 @@ namespace SmartStore.Web.Framework.Tests.Filters
                     b.RegisterInstance(workContext.Object);
                     b.RegisterInstance(storeContext.Object);
                     b.RegisterInstance(new SeoSettings());
+                    // The menu filters read the menus of full views from the database; there are none.
+                    b.RegisterInstance(new Mock<IMenuStorage>().Object);
+                    b.RegisterInstance(new DbQuerySettings(true, true));
                 });
                 context.Response.RegisterForDispose(scope);
                 context.RequestServices = new AutofacServiceProvider(scope);

@@ -1,23 +1,26 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc.Filters;
+using System;
 using Newtonsoft.Json;
 using SmartStore.Collections;
 using SmartStore.Services.Cms;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Theming;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class MenuActionFilter : IActionFilter
     {
-        private readonly IMenuStorage _menuStorage;
-        private readonly IMenuService _menuService;
-        private readonly WebViewPageHelper _pageHelper;
-        private readonly IPageAssetsBuilder _pageAssetsBuilder;
+        // Lazy: menus are only needed for full HTML views, so other requests do not build them.
+        private readonly Lazy<IMenuStorage> _menuStorage;
+        private readonly Lazy<IMenuService> _menuService;
+        private readonly Lazy<WebViewPageHelper> _pageHelper;
+        private readonly Lazy<IPageAssetsBuilder> _pageAssetsBuilder;
 
         public MenuActionFilter(
-            IMenuStorage menuStorage,
-            IMenuService menuService,
-            WebViewPageHelper pageHelper,
-            IPageAssetsBuilder pageAssetsBuilder)
+            Lazy<IMenuStorage> menuStorage,
+            Lazy<IMenuService> menuService,
+            Lazy<WebViewPageHelper> pageHelper,
+            Lazy<IPageAssetsBuilder> pageAssetsBuilder)
         {
             _menuStorage = menuStorage;
             _menuService = menuService;
@@ -35,7 +38,7 @@ namespace SmartStore.Web.Framework.UI
         /// </summary>
         public void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            if (filterContext.IsChildAction)
+            if (filterContext.IsChildAction())
                 return;
 
             if (filterContext.HttpContext.Request.IsAjaxRequest())
@@ -58,8 +61,8 @@ namespace SmartStore.Web.Framework.UI
             {
                 nodeData = new
                 {
-                    type = _pageHelper.CurrentPageType,
-                    id = _pageHelper.CurrentPageId
+                    type = _pageHelper.Value.CurrentPageType,
+                    id = _pageHelper.Value.CurrentPageId
                 };
             }
             else
@@ -70,15 +73,15 @@ namespace SmartStore.Web.Framework.UI
                 httpContext.Items["SelectedNode"] = selectedNode;
 
                 // Add custom meta head part (mainly for client scripts)
-                var nodeType = (selectedNode.Value.EntityName ?? _pageHelper.CurrentPageType).ToLowerInvariant();
+                var nodeType = (selectedNode.Value.EntityName ?? _pageHelper.Value.CurrentPageType).ToLowerInvariant();
                 object nodeId = selectedNode.Id;
-                if (_pageHelper.IsHomePage)
+                if (_pageHelper.Value.IsHomePage)
                 {
                     nodeId = 0;
                 }
                 else if (nodeType == "system")
                 {
-                    nodeId = _pageHelper.CurrentPageId;
+                    nodeId = _pageHelper.Value.CurrentPageId;
                 }
 
                 nodeData = new
@@ -92,22 +95,22 @@ namespace SmartStore.Web.Framework.UI
             }
 
             // Add it as JSON
-            _pageAssetsBuilder.AddCustomHeadParts("<meta property='sm:pagedata' content='{0}' />".FormatInvariant(JsonConvert.SerializeObject(nodeData)));
+            _pageAssetsBuilder.Value.AddCustomHeadParts("<meta property='sm:pagedata' content='{0}' />".FormatInvariant(JsonConvert.SerializeObject(nodeData)));
         }
 
         private TreeNode<MenuItem> ResolveCurrentNode(ActionExecutedContext filterContext)
         {
             // Ensure page helper is initialized
-            _pageHelper.Initialize(filterContext);
+            _pageHelper.Value.Initialize(filterContext);
 
-            if (_pageHelper.IsHomePage)
+            if (_pageHelper.Value.IsHomePage)
             {
-                return _menuService.GetRootNode("Main");
+                return _menuService.Value.GetRootNode("Main");
             }
 
-            foreach (var menuName in _menuStorage.GetAllMenuSystemNames())
+            foreach (var menuName in _menuStorage.Value.GetAllMenuSystemNames())
             {
-                var selectedNode = _menuService.GetMenu(menuName)?.ResolveCurrentNode(filterContext);
+                var selectedNode = _menuService.Value.GetMenu(menuName)?.ResolveCurrentNode(filterContext);
                 if (selectedNode != null)
                 {
                     return selectedNode;
@@ -122,11 +125,11 @@ namespace SmartStore.Web.Framework.UI
     public class MenuResultFilter : IResultFilter
     {
         private readonly IWidgetProvider _widgetProvider;
-        private readonly IMenuStorage _menuStorage;
+        private readonly Lazy<IMenuStorage> _menuStorage;
 
         public MenuResultFilter(
             IWidgetProvider widgetProvider,
-            IMenuStorage menuStorage)
+            Lazy<IMenuStorage> menuStorage)
         {
             _widgetProvider = widgetProvider;
             _menuStorage = menuStorage;
@@ -134,7 +137,7 @@ namespace SmartStore.Web.Framework.UI
 
         public void OnResultExecuting(ResultExecutingContext filterContext)
         {
-            if (filterContext.IsChildAction || !filterContext.Result.IsHtmlViewResult())
+            if (filterContext.IsChildAction() || !filterContext.Result.IsHtmlViewResult())
             {
                 return;
             }
@@ -152,7 +155,7 @@ namespace SmartStore.Web.Framework.UI
         /// </summary>
         private void ProcessUserMenus()
         {
-            var menusInfo = _menuStorage.GetUserMenuInfos();
+            var menusInfo = _menuStorage.Value.GetUserMenuInfos();
 
             foreach (var info in menusInfo)
             {

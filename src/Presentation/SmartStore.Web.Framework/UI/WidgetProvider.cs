@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using System.Web;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Caching.Memory;
 using Newtonsoft.Json.Linq;
 using SmartStore.Collections;
 using SmartStore.Core;
@@ -12,80 +13,101 @@ namespace SmartStore.Web.Framework.UI
 {
     public class WidgetProvider : IWidgetProvider
     {
+        private const string WidgetZonesFileName = "widgetzones.json";
+        private const string WidgetZonesCacheKey = "sm:widgetzones.json";
+
         private readonly IApplicationEnvironment _env;
-        private readonly HttpRequestBase _httpRequest;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IMemoryCache _memoryCache;
 
-        private Multimap<string, WidgetRouteInfo> _zoneWidgetsMap;
-        private Multimap<Regex, WidgetRouteInfo> _zoneExpressionWidgetsMap;
+        private Multimap<string, WidgetInfo> _zoneWidgetsMap;
+        private Multimap<Regex, WidgetInfo> _zoneExpressionWidgetsMap;
 
-        public WidgetProvider(IApplicationEnvironment env, HttpRequestBase httpRequest)
+        public WidgetProvider(IApplicationEnvironment env, IHttpContextAccessor httpContextAccessor, IMemoryCache memoryCache)
         {
             _env = env;
-            _httpRequest = httpRequest;
+            _httpContextAccessor = httpContextAccessor;
+            _memoryCache = memoryCache;
         }
+
+        private bool WidgetsDisabled => _httpContextAccessor.HttpContext?.Request.Query.ContainsKey("nowidgets") == true;
 
         public void RegisterAction(string[] widgetZones, string actionName, string controllerName, RouteValueDictionary routeValues, int order = 0)
         {
-            Guard.NotNull(widgetZones, nameof(widgetZones));
             Guard.NotEmpty(actionName, nameof(actionName));
             Guard.NotEmpty(controllerName, nameof(controllerName));
 
-            if (_httpRequest.QueryString["nowidgets"] != null)
+            RegisterWidget(widgetZones, new WidgetRouteInfo
+            {
+                ActionName = actionName,
+                ControllerName = controllerName,
+                RouteValues = new RouteValueDictionary(routeValues ?? new RouteValueDictionary()),
+                Order = order
+            });
+        }
+
+        public void RegisterAction(Regex widgetZoneExpression, string actionName, string controllerName, RouteValueDictionary routeValues, int order = 0)
+        {
+            Guard.NotEmpty(actionName, nameof(actionName));
+            Guard.NotEmpty(controllerName, nameof(controllerName));
+
+            RegisterWidget(widgetZoneExpression, new WidgetRouteInfo
+            {
+                ActionName = actionName,
+                ControllerName = controllerName,
+                RouteValues = routeValues ?? new RouteValueDictionary(),
+                Order = order
+            });
+        }
+
+        public void RegisterWidget(string[] widgetZones, WidgetInfo widget)
+        {
+            Guard.NotNull(widgetZones, nameof(widgetZones));
+            Guard.NotNull(widget, nameof(widget));
+
+            if (WidgetsDisabled)
             {
                 return;
             }
 
             if (_zoneWidgetsMap == null)
             {
-                _zoneWidgetsMap = new Multimap<string, WidgetRouteInfo>(StringComparer.OrdinalIgnoreCase);
+                _zoneWidgetsMap = new Multimap<string, WidgetInfo>(StringComparer.OrdinalIgnoreCase);
             }
 
             foreach (var zone in widgetZones)
             {
                 if (zone.HasValue())
-                    _zoneWidgetsMap.Add(zone, new WidgetRouteInfo
-                    {
-                        ActionName = actionName,
-                        ControllerName = controllerName,
-                        RouteValues = new RouteValueDictionary(routeValues ?? new RouteValueDictionary()),
-                        Order = order
-                    });
+                {
+                    _zoneWidgetsMap.Add(zone, widget);
+                }
             }
         }
 
-        public void RegisterAction(Regex widgetZoneExpression, string actionName, string controllerName, RouteValueDictionary routeValues, int order = 0)
+        public void RegisterWidget(Regex widgetZoneExpression, WidgetInfo widget)
         {
             Guard.NotNull(widgetZoneExpression, nameof(widgetZoneExpression));
-            Guard.NotEmpty(actionName, nameof(actionName));
-            Guard.NotEmpty(controllerName, nameof(controllerName));
+            Guard.NotNull(widget, nameof(widget));
 
-            if (_httpRequest.QueryString["nowidgets"] != null)
+            if (WidgetsDisabled)
             {
                 return;
             }
 
             if (_zoneExpressionWidgetsMap == null)
             {
-                _zoneExpressionWidgetsMap = new Multimap<Regex, WidgetRouteInfo>();
+                _zoneExpressionWidgetsMap = new Multimap<Regex, WidgetInfo>();
             }
 
-            var routeInfo = new WidgetRouteInfo
-            {
-                ActionName = actionName,
-                ControllerName = controllerName,
-                RouteValues = routeValues ?? new RouteValueDictionary(),
-                Order = order
-            };
-
-            _zoneExpressionWidgetsMap.Add(widgetZoneExpression, routeInfo);
+            _zoneExpressionWidgetsMap.Add(widgetZoneExpression, widget);
         }
 
-        public IEnumerable<WidgetRouteInfo> GetWidgets(string widgetZone)
+        public IEnumerable<WidgetInfo> GetWidgets(string widgetZone)
         {
             if (widgetZone.IsEmpty())
                 return null;
 
-            var result = new List<WidgetRouteInfo>();
+            var result = new List<WidgetInfo>();
 
             if (_zoneWidgetsMap != null && _zoneWidgetsMap.ContainsKey(widgetZone))
             {
@@ -99,15 +121,18 @@ namespace SmartStore.Web.Framework.UI
                     var rg = entry.Key;
                     if (rg.IsMatch(widgetZone))
                     {
-                        foreach (var routeInfo in entry.Value)
+                        foreach (var widget in entry.Value)
                         {
-                            result.Add(new WidgetRouteInfo
-                            {
-                                ActionName = routeInfo.ActionName,
-                                ControllerName = routeInfo.ControllerName,
-                                Order = routeInfo.Order,
-                                RouteValues = new RouteValueDictionary(routeInfo.RouteValues)
-                            });
+                            // Each zone gets its own route values, which the action may change.
+                            result.Add(widget is WidgetRouteInfo routeInfo
+                                ? new WidgetRouteInfo
+                                {
+                                    ActionName = routeInfo.ActionName,
+                                    ControllerName = routeInfo.ControllerName,
+                                    Order = routeInfo.Order,
+                                    RouteValues = new RouteValueDictionary(routeInfo.RouteValues)
+                                }
+                                : widget);
                         }
                     }
                 }
@@ -121,40 +146,32 @@ namespace SmartStore.Web.Framework.UI
 
         public dynamic GetAllKnownWidgetZones()
         {
-            var fileName = "widgetzones.json";
-
-            var cacheKey = HttpRuntime.Cache.BuildScopedKey(fileName);
-            var rawJson = HttpRuntime.Cache.Get(cacheKey);
-
-            if (rawJson == null)
+            var json = _memoryCache.GetOrCreate(WidgetZonesCacheKey, entry =>
             {
-                if (_env.AppDataFolder.FileExists(fileName))
-                {
-                    rawJson = _env.AppDataFolder.ReadFile(fileName);
-                    var virtualPath = _env.AppDataFolder.GetVirtualPath(fileName);
-                    var cacheDependency = _env.AppDataFolder.VirtualPathProvider.GetCacheDependency(virtualPath, DateTime.UtcNow);
-                    HttpRuntime.Cache.Insert(cacheKey, rawJson, cacheDependency);
-                }
-                else
-                {
-                    HttpRuntime.Cache.Insert(cacheKey, "");
-                }
-            }
+                var folder = _env.AppDataFolder;
+                var virtualPath = folder.GetVirtualPath(WidgetZonesFileName);
 
-            if (rawJson is string json && json.HasValue())
-            {
-                try
-                {
-                    return JObject.Parse(json);
-                }
-                catch
-                {
-                    // Json is invalid. Don't parse again.
-                    HttpRuntime.Cache.Insert(cacheKey, "");
-                }
-            }
+                // Reload when the file is created, changed or deleted.
+                entry.AddExpirationToken(folder.VirtualPathProvider.GetChangeToken(virtualPath));
 
-            return null;
+                var content = folder.FileExists(WidgetZonesFileName) ? folder.ReadFile(WidgetZonesFileName) : null;
+                if (content.HasValue())
+                {
+                    try
+                    {
+                        JObject.Parse(content);
+                        return content;
+                    }
+                    catch
+                    {
+                        // Json is invalid. Don't parse again until the file changes.
+                    }
+                }
+
+                return string.Empty;
+            });
+
+            return json.HasValue() ? JObject.Parse(json) : null;
         }
     }
 }

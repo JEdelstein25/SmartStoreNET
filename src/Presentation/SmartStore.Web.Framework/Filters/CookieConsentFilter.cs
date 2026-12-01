@@ -8,6 +8,7 @@ using SmartStore.Core.Domain.Customers;
 using SmartStore.Services;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -149,12 +150,12 @@ namespace SmartStore.Web.Framework.Filters
             if (!filterContext.Result.IsHtmlViewResult())
                 return;
 
-            // #157 (IWidgetProvider, UI/): always render the widget because of output caching.
-            // filterContext.HttpContext.RequestServices.GetRequiredService<IWidgetProvider>().RegisterAction(
-            //     new[] { "body_end_html_tag_before" },
-            //     "CookieManager",
-            //     "Common",
-            //     new { area = "" });
+            // Always render the widget because of output caching.
+            filterContext.HttpContext.RequestServices.GetRequiredService<IWidgetProvider>().RegisterAction(
+                new[] { "body_end_html_tag_before" },
+                "CookieManager",
+                "Common",
+                new { area = "" });
         }
 
         public void OnResultExecuted(ResultExecutedContext filterContext)

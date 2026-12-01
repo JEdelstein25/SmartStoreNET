@@ -25,6 +25,7 @@
   <ItemGroup>
     <None Update="Theming/App/**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Plugins/App/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="UI/App/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

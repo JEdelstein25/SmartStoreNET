@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Collections;
 
 namespace SmartStore.Web.Framework.UI
@@ -34,9 +34,9 @@ namespace SmartStore.Web.Framework.UI
         /// <summary>
         /// Resolves the current node.
         /// </summary>
-        /// <param name="context">Controller context.</param>
+        /// <param name="context">Action context.</param>
         /// <returns>The current menu item node.</returns>
-        TreeNode<MenuItem> ResolveCurrentNode(ControllerContext context);
+        TreeNode<MenuItem> ResolveCurrentNode(ActionContext context);
 
         /// <summary>
         /// Gets all cached trees from the underlying cache storage

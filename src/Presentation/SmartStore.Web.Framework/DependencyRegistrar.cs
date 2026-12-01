@@ -100,7 +100,7 @@ using Module = Autofac.Module;
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
 // with the task that ports them: #120 Telerik grid, #149 controllers and filters, #151 routing,
 // #152 localization helpers, #154 theming, #155 bundling and assets,
-// #157 menus and widgets, #159 and section #22 Web API.
+// #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
 {
     public class DependencyRegistrar : IDependencyRegistrar
@@ -124,7 +124,7 @@ namespace SmartStore.Web.Framework
             // Section #22 registers the API controllers, WebApiConfigurationPublisher and the Repository and Service
             // properties of WebApiEntityController<,> in the WebApi plugin (see git history of the former WebApiModule).
             builder.RegisterModule(new WebApiModule());
-            builder.RegisterModule(new UiModule());
+            builder.RegisterModule(new UiModule(typeFinder));
             builder.RegisterModule(new IOModule());
             builder.RegisterModule(new PackagingModule());
             builder.RegisterModule(new ProvidersModule(typeFinder, pluginFinder));
@@ -713,6 +713,8 @@ namespace SmartStore.Web.Framework
 
             // Global and per-controller MVC filters (SmartMvcOptionsSetup).
             builder.RegisterType<SmartMvcOptionsSetup>().As<IConfigureOptions<MvcOptions>>().SingleInstance();
+            // Child actions (Html.Action, route widgets): captures their results and binds route value models.
+            builder.RegisterType<Controllers.ChildActionMvcOptionsSetup>().As<IPostConfigureOptions<MvcOptions>>().SingleInstance();
             builder.RegisterType<HandleExceptionFilter>().InstancePerLifetimeScope();
             builder.RegisterType<CookieConsentFilter>().InstancePerLifetimeScope();
             builder.RegisterType<Localization.SetWorkingCultureAttribute>().InstancePerLifetimeScope();
@@ -743,6 +745,13 @@ namespace SmartStore.Web.Framework
 
     internal class UiModule : Module
     {
+        private readonly ITypeFinder _typeFinder;
+
+        public UiModule(ITypeFinder typeFinder)
+        {
+            _typeFinder = typeFinder;
+        }
+
         protected override void Load(ContainerBuilder builder)
         {
             // register theming services
@@ -759,14 +768,41 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerLifetimeScope();
             builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();
 
-            // #157: widgets and menus. The module took the type finder for the menu types (see git history):
-            // builder.RegisterType<WidgetProvider>().As<IWidgetProvider>().InstancePerLifetimeScope();
-            // builder.RegisterType<MenuPublisher>().As<IMenuPublisher>().InstancePerLifetimeScope();
-            // builder.RegisterType<MenuService>().As<IMenuService>().InstancePerLifetimeScope();
-            // every IMenuResolver, IMenu and IMenuItemProvider (with MenuItemProviderMetadata) of active assemblies:
-            //     .PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope()
-            // builder.RegisterType<DatabaseMenu>().Named<IMenu>("database").InstancePerDependency();
-            // MenuActionFilter and MenuResultFilter: register them here and add them in SmartMvcOptionsSetup.
+            builder.RegisterType<MenuRenderer>().As<ComponentRenderer<Menu>>();
+
+            // Widgets
+            builder.RegisterType<WidgetProvider>().As<IWidgetProvider>().InstancePerLifetimeScope();
+
+            // Menus
+            builder.RegisterType<MenuPublisher>().As<IMenuPublisher>().InstancePerLifetimeScope();
+            builder.RegisterType<MenuService>().As<IMenuService>().InstancePerLifetimeScope();
+
+            foreach (var type in _typeFinder.FindClassesOfType<IMenuResolver>(ignoreInactivePlugins: true))
+            {
+                builder.RegisterType(type).As<IMenuResolver>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope();
+            }
+
+            builder.RegisterType<DatabaseMenu>().Named<IMenu>("database").InstancePerDependency();
+
+            foreach (var type in _typeFinder.FindClassesOfType<IMenu>(ignoreInactivePlugins: true))
+            {
+                builder.RegisterType(type).As<IMenu>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope();
+            }
+
+            foreach (var type in _typeFinder.FindClassesOfType<IMenuItemProvider>(ignoreInactivePlugins: true))
+            {
+                var attribute = type.GetAttribute<MenuItemProviderAttribute>(false);
+                builder.RegisterType(type).As<IMenuItemProvider>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope()
+                    .WithMetadata<MenuItemProviderMetadata>(m =>
+                    {
+                        m.For(em => em.ProviderName, attribute.ProviderName);
+                        m.For(em => em.AppendsMultipleItems, attribute.AppendsMultipleItems);
+                    });
+            }
+
+            // Added to every SmartController by SmartMvcOptionsSetup.
+            builder.RegisterType<MenuActionFilter>().InstancePerLifetimeScope();
+            builder.RegisterType<MenuResultFilter>().InstancePerLifetimeScope();
         }
     }
 

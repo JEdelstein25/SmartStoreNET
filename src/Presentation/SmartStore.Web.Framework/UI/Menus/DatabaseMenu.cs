@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Collections;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
@@ -12,6 +12,7 @@ using SmartStore.Services;
 using SmartStore.Services.Catalog;
 using SmartStore.Services.Cms;
 using SmartStore.Services.Search;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -147,7 +148,7 @@ namespace SmartStore.Web.Framework.UI
             }
         }
 
-        public override TreeNode<MenuItem> ResolveCurrentNode(ControllerContext context)
+        public override TreeNode<MenuItem> ResolveCurrentNode(ActionContext context)
         {
             if (context == null || !ContainsProvider("catalog"))
             {
@@ -158,7 +159,7 @@ namespace SmartStore.Web.Framework.UI
 
             try
             {
-                var rootContext = context.GetRootControllerContext();
+                var rootContext = context.GetRootActionContext();
 
                 int currentCategoryId = GetRequestValue<int?>(rootContext, "currentCategoryId") ?? GetRequestValue<int>(rootContext, "categoryId");
                 int currentProductId = 0;
