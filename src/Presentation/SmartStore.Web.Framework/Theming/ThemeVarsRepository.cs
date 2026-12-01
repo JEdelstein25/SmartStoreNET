@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Caching;
+using SmartStore.Core.Themes;
 using SmartStore.Services.Themes;
 
 namespace SmartStore.Web.Framework.Theming
@@ -36,17 +37,30 @@ namespace SmartStore.Web.Framework.Theming
             Guard.NotEmpty(themeName, nameof(themeName));
             Guard.IsPositive(storeId, nameof(storeId));
 
-            var variables = GetVariables(themeName, storeId);
-            var css = Transform(variables);
-
-            return css;
+            return Transform(GetVariables(GetRawVariables(themeName, storeId)));
         }
 
-        private IDictionary<string, string> GetVariables(string themeName, int storeId)
+        /// <summary>
+        /// The default values of the theme's variables (from its theme.config), without the values stored in the database.
+        /// Used before the shop is installed.
+        /// </summary>
+        public static string GetDefaultPreprocessorCss(ThemeManifest theme)
+        {
+            Guard.NotNull(theme, nameof(theme));
+
+            var rawVars = new ExpandoObject();
+            var dict = (IDictionary<string, object>)rawVars;
+            foreach (var v in theme.Variables.Values)
+            {
+                dict[v.Name] = v.DefaultValue;
+            }
+
+            return Transform(GetVariables(rawVars));
+        }
+
+        private static IDictionary<string, string> GetVariables(ExpandoObject rawVars)
         {
             var result = new Dictionary<string, string>();
-
-            var rawVars = this.GetRawVariables(themeName, storeId);
 
             foreach (var v in rawVars)
             {
@@ -91,7 +105,7 @@ namespace SmartStore.Web.Framework.Theming
             return _themeVarService.GetThemeVariables(themeName, storeId) ?? new ExpandoObject();
         }
 
-        private string Transform(IDictionary<string, string> parameters)
+        private static string Transform(IDictionary<string, string> parameters)
         {
             if (parameters.Count == 0)
                 return string.Empty;
