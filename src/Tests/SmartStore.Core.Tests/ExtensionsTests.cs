@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Tests;
 
 namespace SmartStore.Core.Tests
@@ -31,11 +32,11 @@ namespace SmartStore.Core.Tests
             var html = GetFileStream("testdata.html").AsString();
             var text = html.RemoveHtml();
 
-            Assert.IsTrue(text.StartsWith("Produktmerkmale"), "StartsWith Produktmerkmale");
-            Assert.IsFalse(text.Contains("function()"), "No function()");
-            Assert.IsFalse(text.Contains(".someclass"), "No .someclass");
-            Assert.IsFalse(text.Contains("This is a comment and should be stripped from result"), "No comment");
-            Assert.IsTrue(text.EndsWith("Technologie:WCDM"), "EndsWith Technologie:WCDM");
+            ClassicAssert.IsTrue(text.StartsWith("Produktmerkmale"), "StartsWith Produktmerkmale");
+            ClassicAssert.IsFalse(text.Contains("function()"), "No function()");
+            ClassicAssert.IsFalse(text.Contains(".someclass"), "No .someclass");
+            ClassicAssert.IsFalse(text.Contains("This is a comment and should be stripped from result"), "No comment");
+            ClassicAssert.IsTrue(text.EndsWith("Technologie:WCDM"), "EndsWith Technologie:WCDM");
         }
     }
 }

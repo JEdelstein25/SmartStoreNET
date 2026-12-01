@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Core.Tests.Domain
@@ -14,7 +15,7 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product();
             var p2 = new Product();
 
-            Assert.AreNotEqual(p1, p2, "Different transient entities should not be equal");
+            ClassicAssert.AreNotEqual(p1, p2, "Different transient entities should not be equal");
         }
 
         [Test]
@@ -24,7 +25,7 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product();
             var p2 = p1;
 
-            Assert.AreEqual(p1, p2, "Two references to the same transient entity should be equal");
+            ClassicAssert.AreEqual(p1, p2, "Two references to the same transient entity should be equal");
         }
 
         [Test]
@@ -35,7 +36,7 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product { Id = id };
             var p2 = new Product { Id = id };
 
-            Assert.AreEqual(p1, p2, "Entities with the same id should be equal");
+            ClassicAssert.AreEqual(p1, p2, "Entities with the same id should be equal");
         }
 
         [Test]
@@ -45,7 +46,7 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product { Id = 2 };
             var p2 = new Product { Id = 5 };
 
-            Assert.AreNotEqual(p1, p2, "Entities with different ids should not be equal");
+            ClassicAssert.AreNotEqual(p1, p2, "Entities with different ids should not be equal");
         }
 
         [Test]
@@ -55,7 +56,7 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product { Id = 1 };
             var p2 = new Product();
 
-            Assert.AreNotEqual(p1, p2, "Entity and transient entity should not be equal");
+            ClassicAssert.AreNotEqual(p1, p2, "Entity and transient entity should not be equal");
         }
 
         [Test]
@@ -66,7 +67,7 @@ namespace SmartStore.Core.Tests.Domain
 
             var c1 = new Category { Id = id };
 
-            Assert.AreNotEqual(p1, c1, "Entities of different types should not be equal, even if they have the same id");
+            ClassicAssert.AreNotEqual(p1, c1, "Entities of different types should not be equal, even if they have the same id");
         }
 
         [Test]
@@ -76,11 +77,11 @@ namespace SmartStore.Core.Tests.Domain
             var p1 = new Product { Id = 1 };
             var p2 = new Product { Id = 1 };
 
-            Assert.IsTrue(p1 == p2);
+            ClassicAssert.IsTrue(p1 == p2);
 
             var p3 = new Product();
 
-            Assert.IsTrue(p1 != p3);
+            ClassicAssert.IsTrue(p1 != p3);
         }
 
         [Test]
@@ -93,12 +94,12 @@ namespace SmartStore.Core.Tests.Domain
             var hset = new HashSet<Product>();
             hset.UnionWith(new[] { p1, p2 });
 
-            Assert.AreEqual(hset.Count, 1);
+            ClassicAssert.AreEqual(hset.Count, 1);
 
             var p3 = new Product { Id = 2 };
             hset.Add(p3);
 
-            Assert.AreEqual(hset.Count, 2);
+            ClassicAssert.AreEqual(hset.Count, 2);
         }
     }
 

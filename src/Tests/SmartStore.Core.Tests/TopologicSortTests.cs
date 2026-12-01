@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Collections;
 
 namespace SmartStore.Core.Tests
@@ -48,17 +49,17 @@ namespace SmartStore.Core.Tests
             var sortedItems = items.SortTopological(StringComparer.OrdinalIgnoreCase);
             Console.WriteLine(String.Join(", ", sortedItems.Select(x => x.Key).ToArray()));
 
-            Assert.AreEqual(items.Length, sortedItems.Length);
-            Assert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, b));
-            Assert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, c));
-            Assert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, d));
-            Assert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, e));
-            Assert.Less(Array.IndexOf(sortedItems, c), Array.IndexOf(sortedItems, d));
-            Assert.Less(Array.IndexOf(sortedItems, c), Array.IndexOf(sortedItems, e));
-            Assert.Less(Array.IndexOf(sortedItems, d), Array.IndexOf(sortedItems, h));
-            Assert.Less(Array.IndexOf(sortedItems, h), Array.IndexOf(sortedItems, i));
-            Assert.Less(Array.IndexOf(sortedItems, e), Array.IndexOf(sortedItems, f));
-            Assert.Less(Array.IndexOf(sortedItems, f), Array.IndexOf(sortedItems, g));
+            ClassicAssert.AreEqual(items.Length, sortedItems.Length);
+            ClassicAssert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, b));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, c));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, d));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, a), Array.IndexOf(sortedItems, e));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, c), Array.IndexOf(sortedItems, d));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, c), Array.IndexOf(sortedItems, e));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, d), Array.IndexOf(sortedItems, h));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, h), Array.IndexOf(sortedItems, i));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, e), Array.IndexOf(sortedItems, f));
+            ClassicAssert.Less(Array.IndexOf(sortedItems, f), Array.IndexOf(sortedItems, g));
         }
 
         [Test]
