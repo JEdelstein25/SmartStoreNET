@@ -1042,14 +1042,23 @@ namespace SmartStore.Services.Catalog
                 return new Multimap<int, ProductMediaFile>();
             }
 
-            var take = maxPicturesPerProduct ?? int.MaxValue;
+            var files = _productFileRepository.TableUntracked;
+            var query = files.Where(pf => productIds.Contains(pf.ProductId));
 
-            var query = _productFileRepository.TableUntracked
-                .Where(pf => productIds.Contains(pf.ProductId))
-                .GroupBy(pf => pf.ProductId, x => x)
-                .SelectMany(pf => pf.OrderBy(x => x.DisplayOrder).Take(take));
+            if (maxPicturesPerProduct.HasValue)
+            {
+                // EF Core cannot translate Take inside a group, so keep the pictures that fewer than "take"
+                // pictures of the same product precede in (DisplayOrder, Id) order.
+                var take = maxPicturesPerProduct.Value;
+                query = query.Where(pf => files.Count(x => x.ProductId == pf.ProductId
+                    && (x.DisplayOrder < pf.DisplayOrder || (x.DisplayOrder == pf.DisplayOrder && x.Id < pf.Id))) < take);
+            }
 
-            // For eager loading apply Include() after GroupBy().
+            query = query
+                .OrderBy(x => x.ProductId)
+                .ThenBy(x => x.DisplayOrder)
+                .ThenBy(x => x.Id);
+
             if (flags == MediaLoadFlags.None)
             {
                 query = query.Include(pp => pp.MediaFile);

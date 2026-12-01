@@ -18,6 +18,7 @@ using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Discounts;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Messages;
 using SmartStore.Core.Domain.News;
 using SmartStore.Core.Domain.Orders;
@@ -666,6 +667,82 @@ namespace SmartStore.Services.Tests.Integration
             Assert.That(service.GetProductCount(_shop.BlueTagId, _shop.StoreId), Is.EqualTo(1));
             Assert.That(service.GetProductCount(_shop.HiddenTagId, _shop.StoreId), Is.EqualTo(0));
             Assert.That(service.GetProductCount(_shop.HiddenTagId, _shop.StoreId, includeHidden: true), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Product_pictures_by_product_ids_keep_the_first_pictures_per_product()
+        {
+            Flow("ProductService.GetProductPicturesByProductIds");
+            var ids = new Dictionary<string, int>();
+            int firstId, secondId, unrequestedId, withoutPicturesId;
+
+            using (var setup = CreateContextWithHooks())
+            {
+                Product AddProduct(string name)
+                {
+                    var product = new Product { Name = name, ProductType = ProductType.SimpleProduct, Published = true };
+                    setup.Add(product);
+                    setup.SaveChanges();
+                    return product;
+                }
+
+                // One save per picture, so the ids follow the order of the calls.
+                void AddPicture(string key, Product product, int displayOrder)
+                {
+                    var file = new MediaFile
+                    {
+                        Name = key + ".png", Extension = "png", MimeType = "image/png", MediaType = "image", Size = 3,
+                        MediaStorage = new MediaStorage { Data = new byte[] { 1, 2, (byte)displayOrder } }
+                    };
+                    var picture = new ProductMediaFile { ProductId = product.Id, MediaFile = file, DisplayOrder = displayOrder };
+                    setup.Add(picture);
+                    setup.SaveChanges();
+                    ids[key] = picture.Id;
+                }
+
+                var first = AddProduct("Flow pictures first");
+                AddPicture("first-a", first, 2);
+                AddPicture("first-b", first, 1);
+                // Ties with first-a: the lower id comes first, so a limit of three keeps first-a and drops first-c.
+                AddPicture("first-c", first, 2);
+                AddPicture("first-d", first, 0);
+
+                var second = AddProduct("Flow pictures second");
+                AddPicture("second-a", second, 5);
+                AddPicture("second-b", second, 5);
+
+                var unrequested = AddProduct("Flow pictures unrequested");
+                AddPicture("unrequested-a", unrequested, 0);
+
+                firstId = first.Id;
+                secondId = second.Id;
+                unrequestedId = unrequested.Id;
+                withoutPicturesId = AddProduct("Flow pictures none").Id;
+            }
+
+            var productService = Construct<ProductService>(Repo<Product>(), Repo<ProductMediaFile>(), _ctx);
+            var requested = new[] { secondId, withoutPicturesId, firstId };
+
+            string[] Keys(IEnumerable<ProductMediaFile> pictures) => pictures.Select(x => ids.Single(id => id.Value == x.Id).Key).ToArray();
+
+            var all = productService.GetProductPicturesByProductIds(requested);
+            Assert.That(all.Keys, Is.EquivalentTo(new[] { firstId, secondId }));
+            Assert.That(Keys(all[firstId]), Is.EqualTo(new[] { "first-d", "first-b", "first-a", "first-c" }));
+            Assert.That(Keys(all[secondId]), Is.EqualTo(new[] { "second-a", "second-b" }));
+            Assert.That(all[firstId].Select(x => x.MediaFile.Name), Is.EqualTo(new[] { "first-d.png", "first-b.png", "first-a.png", "first-c.png" }));
+
+            var limited = productService.GetProductPicturesByProductIds(requested, 3);
+            Assert.That(limited.Keys, Is.EquivalentTo(new[] { firstId, secondId }));
+            Assert.That(Keys(limited[firstId]), Is.EqualTo(new[] { "first-d", "first-b", "first-a" }));
+            Assert.That(Keys(limited[secondId]), Is.EqualTo(new[] { "second-a", "second-b" }));
+
+            var one = productService.GetProductPicturesByProductIds(requested, 1, MediaLoadFlags.WithBlob);
+            Assert.That(Keys(one[firstId]), Is.EqualTo(new[] { "first-d" }));
+            Assert.That(Keys(one[secondId]), Is.EqualTo(new[] { "second-a" }));
+            Assert.That(one[firstId].Single().MediaFile.MediaStorage.Data, Is.EqualTo(new byte[] { 1, 2, 0 }));
+            Assert.That(one[secondId].Single().MediaFile.MediaStorage.Data, Is.EqualTo(new byte[] { 1, 2, 5 }));
+
+            Assert.That(productService.GetProductPicturesByProductIds(new[] { unrequestedId }, 0).Count, Is.EqualTo(0));
         }
 
         [Test]
