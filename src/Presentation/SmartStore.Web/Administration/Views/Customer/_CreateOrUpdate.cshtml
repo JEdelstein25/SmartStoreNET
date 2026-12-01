@@ -1,6 +1,7 @@
 ﻿@using SmartStore.Collections
 @using SmartStore.Core.Domain.Security
-@using SmartStore.Core.Domain.Orders;
+@using SmartStore.Core.Domain.Orders
+@using SmartStore.Admin.Models.ShoppingCart
 @model CustomerModel
 
 @Html.AntiForgeryToken()
@@ -13,26 +14,27 @@
 
 @Html.SmartStore().TabStrip().Name("customer-edit").OnAjaxSuccess("customerEditTab_onAjaxSuccess").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
 {
-    x.Add().Text(T("Admin.Customers.Customers.Info").Text).Content(TabInfo()).Selected(true);
+    x.Add().Text(T("Admin.Customers.Customers.Info").Text).Content(Helper(TabInfo)).Selected(true);
 
     if (Model.Id > 0)
     {
-        x.Add().Text(T("Admin.Configuration.ACL").Text).Content(TabPermissions());
-        x.Add().Text(T("Admin.Customers.Customers.Orders").Text).Content(TabOrders());
+        x.Add().Text(T("Admin.Configuration.ACL").Text).Content(Helper(TabPermissions));
+        x.Add().Text(T("Admin.Customers.Customers.Orders").Text).Content(Helper(TabOrders));
 
         if (Model.DisplayRewardPointsHistory)
         {
-            x.Add().Text(T("Admin.Customers.Customers.RewardPoints").Text).Content(TabRewardPoints());
+            x.Add().Text(T("Admin.Customers.Customers.RewardPoints").Text).Content(Helper(TabRewardPoints));
         }
 
-        x.Add().Text(T("Admin.Customers.Customers.Addresses").Text).Content(TabAddresses());
-        x.Add().Text(T("Admin.Customers.Customers.CurrentCart").Text).Content(TabCurrentShoppingCart());
-        x.Add().Text(T("Admin.Customers.Customers.Impersonate").Text).Content(TabImpersonate());
+        x.Add().Text(T("Admin.Customers.Customers.Addresses").Text).Content(Helper(TabAddresses));
+        x.Add().Text(T("Admin.Customers.Customers.CurrentCart").Text).Content(Helper(TabCurrentShoppingCart));
+        x.Add().Text(T("Admin.Customers.Customers.Impersonate").Text).Content(Helper(TabImpersonate));
     }
     EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "customer-edit", this.Html, this.Model));
 })
 
-@helper TabInfo()
+@functions {
+void TabInfo()
 {
     <table class="adminContent">
         @if (Model.Id != 0)
@@ -115,8 +117,9 @@
                     @Html.SmartLabelFor(model => model.AssociatedExternalAuthRecords)
                 </td>
                 <td class="adminData wide">
-                    @(Html.Telerik().Grid<CustomerModel.AssociatedExternalAuthModel>(Model.AssociatedExternalAuthRecords)
+                    @(Html.SmartStore().Grid<CustomerModel.AssociatedExternalAuthModel>()
                     .Name("externalauthrecords-grid")
+                    .BindTo(Model.AssociatedExternalAuthRecords)
                     .Columns(columns =>
                     {
                         columns.Bound(x => x.AuthMethodName)
@@ -125,8 +128,7 @@
                              .Width(100);
                         columns.Bound(x => x.ExternalIdentifier)
                             .Width(300);
-                    })
-                    .Footer(false))
+                    }))
                 </td>
             </tr>
         }
@@ -278,7 +280,7 @@
                     {
                         @class = "form-control country-input country-selector",
                         data_region_control_selector = "#StateProvinceId",
-                        data_states_ajax_url = Url.Action("GetStatesByCountryId", "Country"),
+                        data_states_ajax_url = Url.Action("GetStatesByCountryId", "Country", new { area = "Admin" }),
                         data_addEmptyStateIfRequired = "true"
                     })
                 </td>
@@ -366,7 +368,7 @@
                     @Html.SmartLabelFor(model => model.AffiliateId)
                 </td>
                 <td class="adminData form-control-plaintext">
-                    <a href="@Url.Action("Edit", "Affiliate", new { id = Model.AffiliateId })">@Model.AffiliateFullName</a>
+                    <a href="@Url.Action("Edit", "Affiliate", new { id = Model.AffiliateId, area = "Admin" })">@Model.AffiliateFullName</a>
                 </td>
             </tr>
         }
@@ -450,13 +452,15 @@
         }
     </table>
 }
+}
 
-@helper TabPermissions()
+@functions {
+void TabPermissions()
 {
     if (Model.PermissionTree != null && Model.PermissionTree.HasChildren)
     {
         <div class="alert alert-info">
-            @Html.Raw(T("Admin.Customers.PermissionViewNote", Url.Action("List", "CustomerRole")))
+            @Html.Raw(T("Admin.Customers.PermissionViewNote", Url.Action("List", "CustomerRole", new { area = "Admin" })))
         </div>
         <p>
             <button id="ExpandCollapseAll" type="button" class="btn btn-sm btn-secondary">
@@ -464,7 +468,7 @@
             </button>
         </p>
         <div id="permission-tree" class="tree">
-            @PermissionNode(Model.PermissionTree)
+            @{ PermissionNode(Model.PermissionTree); }
         </div>
     }
     else
@@ -490,8 +494,10 @@
 	    });
     </script>
 }
+}
 
-@helper PermissionNode(TreeNode<IPermissionNode> node)
+@functions {
+void PermissionNode(TreeNode<IPermissionNode> node)
 {
     <ul>
         @foreach (var child in node.Children)
@@ -501,16 +507,19 @@
                 data-label="@(child.GetMetadata<string>("DisplayName", false))">
                 @if (child.HasChildren)
                 {
-                    @PermissionNode(child)
+                    PermissionNode(child);
                 }
             </li>
         }
     </ul>
 }
+}
 
-@helper TabOrders()
+@functions {
+void TabOrders()
 {
-    @(Html.Telerik().Grid<CustomerModel.OrderModel>()
+<text>
+    @(Html.SmartStore().Grid<CustomerModel.OrderModel>()
         .Name("order-grid")
         .Columns(columns =>
         {
@@ -527,24 +536,28 @@
         .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
         .DataBinding(dataBinding =>
         {
-            dataBinding.Ajax().Select("OrderList", "Customer", new { customerId = Model.Id });
+            dataBinding.Ajax().Select("OrderList", "Customer", new { customerId = Model.Id, area = "Admin" });
         })
         .PreserveGridState()
         .EnableCustomBinding(true))
+</text>
+}
 }
 
-@helper TabRewardPoints()
+@functions {
+void TabRewardPoints()
 {
-    @(Html.Telerik().Grid<CustomerModel.RewardPointsHistoryModel>().Name("customer-rewardpoints-grid")
+<text>
+    @(Html.SmartStore().Grid<CustomerModel.RewardPointsHistoryModel>().Name("customer-rewardpoints-grid")
         .DataKeys(keys =>
         {
             keys.Add(x => x.Id).RouteKey("rewardPointsHistoryId");
         })
         .DataBinding(binding =>
         {
-            binding.Ajax().Select("RewardPointsHistorySelect", "Customer", new { customerId = Model.Id });
+            binding.Ajax().Select("RewardPointsHistorySelect", "Customer", new { customerId = Model.Id, area = "Admin" });
         })
-        .ToolBar(commands => commands.Template(RewardPointsGridCommands))
+        .ToolBar(commands => commands.Template(Helper(RewardPointsGridCommands)))
         .Columns(columns =>
         {
             columns.Bound(x => x.Points);
@@ -565,7 +578,7 @@
                 $.ajax({
                     cache:false,
                     type: "POST",
-                    url: "@(Url.Action("RewardPointsHistoryAdd", "Customer"))",
+                    url: "@(Url.Action("RewardPointsHistoryAdd", "Customer", new { area = "Admin" }))",
                     data: {
                         "__RequestVerificationToken": token, 
                         "addRewardPointsValue": rewardPointsValue,
@@ -574,7 +587,7 @@
                     },
                     success: function (data) {
                          var rewardPointsGrid = $("#customer-rewardpoints-grid");
-                         rewardPointsGrid.data('tGrid').ajaxRequest();
+                         rewardPointsGrid.data('smartGrid').ajaxRequest();
 						 $('#addRewardPoints').attr('disabled', false);
 						 $("#add-reward-points-window").modal("hide");
                     },
@@ -587,14 +600,18 @@
             });
         });
     </script>
+</text>
+}
 }
 
-@helper RewardPointsGridCommands(Grid<CustomerModel.RewardPointsHistoryModel> grid)
+@functions {
+void RewardPointsGridCommands()
 {
-    <a href="#add-reward-points-window" id="addrecord-button" data-toggle="modal" class="t-button t-button-primary">
+    <a href="#add-reward-points-window" id="addrecord-button" data-toggle="modal" class="btn btn-primary">
         <i class="fa fa-plus"></i>
         <span>@T("Admin.Customers.Customers.RewardPoints.AddButton")</span>
     </a>
+}
 }
 
 @{Html.SmartStore().Window()
@@ -636,7 +653,8 @@
 .Render();
 }
 
-@helper TabAddresses()
+@functions {
+void TabAddresses()
 {
     <div>
         <a href="@Url.Action("AddressCreate", new { customerId = Model.Id })" class="btn btn-primary mb-3">
@@ -702,17 +720,18 @@
 		});
     </script>
 }
+}
 
-@helper TabCurrentShoppingCart()
+@functions {
+void TabCurrentShoppingCart()
 {
     <h4 class="mt-3">@T("Admin.Customers.Customers.CurrentShoppingCart")</h4>
     <div class="mt-3">
-        @(Html.Telerik().Grid<ShoppingCartItemModel>()
+        @(Html.SmartStore().Grid<ShoppingCartItemModel>()
             .Name("currentshoppingcart-grid")
             .Columns(columns =>
             {
                 columns.Bound(sci => sci.ProductName)
-                    .Template(x => @Html.LabeledProductName(x.ProductId, x.ProductName, x.ProductTypeName, x.ProductTypeLabelHint))
                     .ClientTemplate(@Html.LabeledProductName("ProductId", "ProductName"));
                 columns.Bound(sci => sci.Quantity).Centered().Width(100);
                 columns.Bound(sci => sci.UnitPrice).RightAlign().Width(120);
@@ -723,6 +742,7 @@
             .DataBinding(dataBinding => dataBinding.Ajax()
             .Select("GetCartList", "Customer", new
             {
+                area = "Admin",
                 customerId = Model.Id,
                 cartTypeId = (int)ShoppingCartType.ShoppingCart
             }))
@@ -731,12 +751,11 @@
 
     <h4 class="mt-5">@T("Admin.Customers.Customers.CurrentWishlist")</h4>
     <div class="mt-3">
-        @(Html.Telerik().Grid<ShoppingCartItemModel>()
+        @(Html.SmartStore().Grid<ShoppingCartItemModel>()
             .Name("currentwishlist-grid")
             .Columns(columns =>
             {
                 columns.Bound(sci => sci.ProductName)
-                    .Template(x => @Html.LabeledProductName(x.ProductId, x.ProductName, x.ProductTypeName, x.ProductTypeLabelHint))
                     .ClientTemplate(@Html.LabeledProductName("ProductId", "ProductName"));
                 columns.Bound(sci => sci.Quantity).Centered().Width(100);
                 columns.Bound(sci => sci.UnitPrice).RightAlign().Width(120);
@@ -747,14 +766,17 @@
             .DataBinding(dataBinding => dataBinding.Ajax()
             .Select("GetCartList", "Customer", new
             {
+                area = "Admin",
                 customerId = Model.Id,
                 cartTypeId = (int)ShoppingCartType.Wishlist
             }))
         )
     </div>
 }
+}
 
-@helper TabImpersonate()
+@functions {
+void TabImpersonate()
 {
     <div class="alert alert-info alert-dismissable">
         <button type="button" class="close" data-dismiss="alert" aria-label="Close">
@@ -769,6 +791,7 @@
             <span>@T("Admin.Customers.Customers.Impersonate.Button")</span>
         </button>
     </p>
+}
 }
 
 <script>

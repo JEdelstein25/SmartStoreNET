@@ -1,5 +1,6 @@
 ﻿using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core;
 using SmartStore.Core.Logging;
 using SmartStore.Services.Customers;
@@ -34,7 +35,7 @@ namespace SmartStore.Admin.Controllers
                 })
                 .ToList();
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult AccessDenied(string pageUrl)

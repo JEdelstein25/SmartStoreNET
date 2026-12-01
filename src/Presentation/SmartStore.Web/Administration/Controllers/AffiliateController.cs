@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Affiliates;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Affiliates;
@@ -21,7 +22,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -146,7 +147,7 @@ namespace SmartStore.Admin.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Affiliate.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -163,10 +164,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = affiliates.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Promotion.Affiliate.Create)]
@@ -242,7 +240,7 @@ namespace SmartStore.Admin.Controllers
                 _affiliateService.UpdateAffiliate(affiliate);
 
                 NotifySuccess(T("Admin.Affiliates.Updated"));
-                return continueEditing ? RedirectToAction("Edit", affiliate.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = affiliate.Id }) : RedirectToAction("List");
             }
 
             //If we got this far, something failed, redisplay form
@@ -265,7 +263,7 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("List");
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Affiliate.Read)]
         public ActionResult AffiliatedOrderList(int affiliateId, GridCommand command)
         {
@@ -287,13 +285,10 @@ namespace SmartStore.Admin.Controllers
             });
             model.Total = orders.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Affiliate.Read)]
         public ActionResult AffiliatedCustomerList(int affiliateId, GridCommand command)
         {
@@ -322,10 +317,7 @@ namespace SmartStore.Admin.Controllers
             });
             model.Total = customers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         #endregion

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
 using SmartStore.Admin.Models.Common;
 using SmartStore.Admin.Models.Customers;
@@ -38,7 +40,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 using static SmartStore.Services.Customers.CustomerReportService;
 
 namespace SmartStore.Admin.Controllers
@@ -73,6 +75,11 @@ namespace SmartStore.Admin.Controllers
         private readonly IAffiliateService _affiliateService;
         private readonly Lazy<IGdprTool> _gdprTool;
         private readonly IDateTimeHelper _dateTimeHelper;
+
+        /// <summary>
+        /// Number format of the registered customers report totals. Plain "N" gives 3 decimals on .NET with ICU (risk #190).
+        /// </summary>
+        public const string ReportNumberFormat = "N2";
 
         public CustomerController(
             ICommonServices services,
@@ -398,7 +405,7 @@ namespace SmartStore.Admin.Controllers
             return View(listModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Customer.Read)]
         public ActionResult CustomerList(GridCommand command, CustomerListModel model)
         {
@@ -426,10 +433,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = customers.Select(PrepareCustomerModelForList);
             gridModel.Total = customers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Customer.Create)]
@@ -447,10 +451,9 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [FormValueRequired("save", "save-continue")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Customer.Create)]
-        public ActionResult Create(CustomerModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(CustomerModel model, bool continueEditing, IFormCollection form)
         {
             // Validate customer roles.
             var allCustomerRoleIds = _customerService.GetAllCustomerRoles(true).SourceQuery.Select(x => x.Id).ToList();
@@ -624,10 +627,9 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [FormValueRequired("save", "save-continue")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Customer.Update)]
-        public ActionResult Edit(CustomerModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(CustomerModel model, bool continueEditing, IFormCollection form)
         {
             var customer = _customerService.GetCustomerById(model.Id);
             if (customer == null || customer.Deleted)
@@ -787,7 +789,7 @@ namespace SmartStore.Admin.Controllers
                     Services.CustomerActivity.InsertActivity("EditCustomer", T("ActivityLog.EditCustomer"), customer.Id);
 
                     NotifySuccess(T("Admin.Customers.Customers.Updated"));
-                    return continueEditing ? RedirectToAction("Edit", customer.Id) : RedirectToAction("List");
+                    return continueEditing ? RedirectToAction("Edit", new { id = customer.Id }) : RedirectToAction("List");
                 }
                 catch (Exception ex)
                 {
@@ -827,7 +829,7 @@ namespace SmartStore.Admin.Controllers
                 }
             }
 
-            return RedirectToAction("Edit", customer.Id);
+            return RedirectToAction("Edit", new { id = customer.Id });
         }
 
         [HttpPost, ActionName("Edit")]
@@ -844,7 +846,7 @@ namespace SmartStore.Admin.Controllers
 
             _customerService.UpdateCustomer(customer);
 
-            return RedirectToAction("Edit", customer.Id);
+            return RedirectToAction("Edit", new { id = customer.Id });
         }
 
         [HttpPost, ActionName("Edit")]
@@ -861,7 +863,7 @@ namespace SmartStore.Admin.Controllers
 
             _customerService.UpdateCustomer(customer);
 
-            return RedirectToAction("Edit", customer.Id);
+            return RedirectToAction("Edit", new { id = customer.Id });
         }
 
         [HttpPost]
@@ -917,7 +919,7 @@ namespace SmartStore.Admin.Controllers
             if (!Services.WorkContext.CurrentCustomer.IsAdmin() && customer.IsAdmin())
             {
                 NotifyAccessDenied();
-                return RedirectToAction("Edit", customer.Id);
+                return RedirectToAction("Edit", new { id = customer.Id });
             }
 
             _genericAttributeService.SaveAttribute<int?>(Services.WorkContext.CurrentCustomer,
@@ -1009,7 +1011,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Reward points history
 
-        [GridAction]
+        [HttpPost]
         [Permission(Permissions.Customer.Read)]
         public ActionResult RewardPointsHistorySelect(int customerId)
         {
@@ -1033,25 +1035,21 @@ namespace SmartStore.Admin.Controllers
                 Data = model,
                 Total = model.Count
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [ValidateAntiForgeryToken]
-        [ValidateInput(false)]
         [Permission(Permissions.Customer.Update)]
         public ActionResult RewardPointsHistoryAdd(int customerId, int addRewardPointsValue, string addRewardPointsMessage)
         {
             var customer = _customerService.GetCustomerById(customerId);
             if (customer == null)
-                return Json(new { Result = false }, JsonRequestBehavior.AllowGet);
+                return Json(new { Result = false });
 
             customer.AddRewardPointsHistoryEntry(addRewardPointsValue, addRewardPointsMessage);
             _customerService.UpdateCustomer(customer);
 
-            return Json(new { Result = true }, JsonRequestBehavior.AllowGet);
+            return Json(new { Result = true });
         }
 
         #endregion
@@ -1199,7 +1197,7 @@ namespace SmartStore.Admin.Controllers
 
             _addressService.DeleteAddress(address);
 
-            return new JsonResult { Data = new { success = true } };
+            return Json(new { success = true });
         }
 
         private void PrepareAddressModel(CustomerAddressModel model, Customer customer, Address address)
@@ -1237,7 +1235,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Orders
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult OrderList(int customerId, GridCommand command)
         {
@@ -1267,10 +1265,7 @@ namespace SmartStore.Admin.Controllers
                 return orderModel;
             });
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         #endregion
@@ -1324,7 +1319,6 @@ namespace SmartStore.Admin.Controllers
             return PartialView(model);
         }
 
-        [ChildActionOnly]
         [Permission(Permissions.Customer.Read, false)]
         public ActionResult ReportRegisteredCustomers()
         {
@@ -1535,7 +1529,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Customer.Read)]
         public ActionResult ReportTopCustomersList(GridCommand command, TopCustomersReportModel model)
         {
@@ -1587,10 +1581,7 @@ namespace SmartStore.Admin.Controllers
                 Data = CreateCustomerReportLineModel(items)
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [NonAction]
@@ -1598,11 +1589,11 @@ namespace SmartStore.Admin.Controllers
         {
             foreach (var item in report.DataSets)
             {
-                item.TotalAmountFormatted = ((int)Math.Round(item.Amount.Sum())).ToString("N");
+                item.TotalAmountFormatted = ((int)Math.Round(item.Amount.Sum())).ToString(ReportNumberFormat);
             }
 
             var totalAmount = customers.Sum(x => x.Count);
-            report.TotalAmountFormatted = ((int)Math.Round((double)totalAmount)).ToString("N");
+            report.TotalAmountFormatted = ((int)Math.Round((double)totalAmount)).ToString(ReportNumberFormat);
             var sumBefore = (int)Math.Round((double)allCustomers
                 .Where(x => x.Date < toDate && x.Date >= fromDate)
                 .Select(x => x)
@@ -1616,7 +1607,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Current shopping cart/ wishlist
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.Read)]
         public ActionResult GetCartList(int customerId, int cartTypeId)
         {
@@ -1648,17 +1639,14 @@ namespace SmartStore.Admin.Controllers
                 Total = cart.Count
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         #endregion
 
         #region Activity log
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.ActivityLog.Read)]
         public JsonResult ListActivityLog(GridCommand command, int customerId)
         {
@@ -1680,7 +1668,7 @@ namespace SmartStore.Admin.Controllers
                 Total = activityLog.TotalCount
             };
 
-            return new JsonResult { Data = gridModel };
+            return Json(gridModel);
         }
 
         #endregion
@@ -1692,7 +1680,7 @@ namespace SmartStore.Admin.Controllers
         {
             var customer = _customerService.GetCustomerById(id);
             if (customer == null || customer.Deleted)
-                return HttpNotFound();
+                return NotFound();
 
             var data = _gdprTool.Value.ExportCustomer(customer);
             var json = JsonConvert.SerializeObject(data, Formatting.Indented);

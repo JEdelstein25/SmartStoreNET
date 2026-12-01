@@ -223,36 +223,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Log
-
-        public static LogModel ToModel(this Log entity)
-        {
-            return MapperFactory.Map<Log, LogModel>(entity);
-        }
-
-        public static Log ToEntity(this LogModel model)
-        {
-            return MapperFactory.Map<LogModel, Log>(model);
-        }
-
-        public static Log ToEntity(this LogModel model, Log entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        public static ActivityLogTypeModel ToModel(this ActivityLogType entity)
-        {
-            return MapperFactory.Map<ActivityLogType, ActivityLogTypeModel>(entity);
-        }
-
-        public static ActivityLogModel ToModel(this ActivityLog entity)
-        {
-            return MapperFactory.Map<ActivityLog, ActivityLogModel>(entity);
-        }
-
-        #endregion
-
         #region Tax providers
 
         public static TaxProviderModel ToModel(this Provider<ITaxProvider> entity)
@@ -447,6 +417,21 @@ namespace SmartStore.Admin
 
         #endregion
 
+<<<<<<< HEAD
+        #region Gift Cards
+
+        public static GiftCardModel ToModel(this GiftCard entity)
+        {
+            return MapperFactory.Map<GiftCard, GiftCardModel>(entity);
+        }
+
+        public static GiftCard ToEntity(this GiftCardModel model)
+        {
+            return MapperFactory.Map<GiftCardModel, GiftCard>(model);
+        }
+
+        public static GiftCard ToEntity(this GiftCardModel model, GiftCard entity)
+=======
         #region Customers/users/customer roles
 
         public static CustomerRoleModel ToModel(this CustomerRole entity)
@@ -460,6 +445,7 @@ namespace SmartStore.Admin
         }
 
         public static CustomerRole ToEntity(this CustomerRoleModel model, CustomerRole entity)
+>>>>>>> origin/4.x
         {
             MapperFactory.Map(model, entity);
             return entity;

@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Logging;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Logging;
@@ -11,7 +13,7 @@ using SmartStore.Services.Helpers;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -57,7 +59,7 @@ namespace SmartStore.Admin.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.ActivityLog.Read)]
         public ActionResult ListTypes(GridCommand command)
         {
@@ -67,18 +69,15 @@ namespace SmartStore.Admin.Controllers
                 Data = activityLogTypeModel,
                 Total = activityLogTypeModel.Count
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.ActivityLog.Update)]
-        public ActionResult SaveTypes(FormCollection formCollection)
+        public ActionResult SaveTypes(IFormCollection formCollection)
         {
-            var keys = formCollection.AllKeys.Where(c => c.StartsWith("checkBox_")).Select(c => c.Substring(9));
+            var keys = formCollection.Keys.Where(c => c.StartsWith("checkBox_")).Select(c => c.Substring(9));
             foreach (var key in keys)
             {
                 if (Int32.TryParse(key, out int id))
@@ -118,7 +117,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.ActivityLog.Read)]
         public JsonResult ListActivityLogs(GridCommand command, ActivityLogSearchModel model)
         {
@@ -159,7 +158,7 @@ namespace SmartStore.Admin.Controllers
                 }),
                 Total = activityLog.TotalCount
             };
-            return new JsonResult { Data = gridModel };
+            return Json(gridModel);
         }
 
         [HttpPost, ActionName("ListLogs")]
