@@ -20,12 +20,12 @@ if ($Stop) {
 
 $iis = "${env:ProgramFiles}\IIS Express\iisexpress.exe"
 $site = (Resolve-Path $SitePath).Path
-# The Actions runner ends processes a step started when the step finishes; it finds them by
-# this variable, so clear it to keep IIS Express running for the later steps.
-$env:RUNNER_TRACKING_ID = ''
 $log = Join-Path ($env:RUNNER_TEMP ?? [IO.Path]::GetTempPath()) ("iisexpress-{0:yyyyMMddHHmmss}.log" -f (Get-Date))
-Start-Process $iis -ArgumentList "/path:`"$site`"", "/port:$Port", '/clr:v4.0', '/systray:false' `
-    -RedirectStandardOutput $log -RedirectStandardError "$log.err" -WindowStyle Hidden
+# Start it through WMI: the Actions runner kills every process in a step's job object when the
+# step ends, and a process WMI creates is outside that job, so the app outlives this step.
+$cmd = "cmd.exe /c `"`"$iis`" /path:`"$site`" /port:$Port /clr:v4.0 /systray:false > `"$log`" 2>&1`""
+$result = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd }
+if ($result.ReturnValue -ne 0) { throw "Starting IIS Express failed with WMI code $($result.ReturnValue): $cmd" }
 Write-Host "IIS Express serving $site on port $Port, log $log"
 
 # The first request compiles the views and starts the app, which takes minutes.
