@@ -1,13 +1,12 @@
-﻿@model InstallModel
+@model InstallModel
 @using SmartStore.Core.Infrastructure;
 @using SmartStore.Web.Models.Install;
 @using SmartStore.Web.Infrastructure.Installation;
-@{
-    // localization service for installation service
-    // we do not use standard smnet localization because database is not installed yet
-    // locale resources fpr installation process are stored into \App_Data\Localization\Installation directory
-    var ILS = EngineContext.Current.Resolve<IInstallationLocalizationService>();
-}
+@* 
+    Localization service for the installation: the standard localization needs the database, which is not installed yet.
+    The locale resources of the installation are in \App_Data\Localization\Installation.
+*@
+@inject IInstallationLocalizationService ILS
 <!DOCTYPE html>
 <html>
 <head>
@@ -82,16 +81,7 @@
 
 			<div id="content" class="content" style="padding: 3rem !important">
 				<div class="cph">
-					@using (Ajax.BeginForm("Install", "Install", new AjaxOptions
-					{
-						Confirm = ILS.GetResource("ConfirmInstall"),
-						HttpMethod = "POST",
-						OnBegin = "Installation.onStart",
-						OnComplete = "Installation.onComplete",
-						OnFailure = "Installation.onFailure",
-						OnSuccess = "Installation.onSuccess"
-					}, new { @class = "form-horizontal", autocomplete = "on", id = "install-form" }))
-					{
+					<form asp-action="Install" asp-controller="Install" method="post" class="form-horizontal" autocomplete="on" id="install-form" data-confirm="@ILS.GetResource("ConfirmInstall")">
 						<div class="install-panel">
 							<div class="install-content">
 								<p class="fs-h6 text-muted">
@@ -139,7 +129,7 @@
 										<div class="col-md-9">
                                             <select name="DataProvider" id="DataProvider" class="form-control remember">
                                                 <option value="sqlserver">@ILS.GetResource("SqlStandard") @ILS.GetResource("Recommended")</option>
-                                                <option value="sqlce">@ILS.GetResource("SqlCompact")</option>
+                                                <option value="postgresql">@ILS.GetResource("PostgreSql")</option>
                                             </select>
 											@Html.ValidationMessageFor(x => x.DataProvider)
 										</div>
@@ -179,8 +169,8 @@
 													</div>
 												</div>
 											</div>
-											<div class="form-group row">
-												<label class="col-md-3 col-form-label" for="DataProvider">@ILS.GetResource("Authentication")</label>
+											<div class="form-group row" id="sqlAuthenticationTypeRow">
+												<label class="col-md-3 col-form-label" for="SqlAuthenticationType">@ILS.GetResource("Authentication")</label>
 												<div class="col-md-9">
 													<select name="SqlAuthenticationType" id="SqlAuthenticationType" class="form-control remember">
 														<option value="sqlauthentication">@ILS.GetResource("SqlAuthentication")</option>
@@ -229,6 +219,7 @@
 											</div>
 										</div>
 
+										<div id="sqlCollation">
 										<div class="form-group row">
 											<div class="col-12">
 												<hr />
@@ -242,6 +233,7 @@
 												</div>
 												@Html.TextBoxFor(x => x.Collation, new { disabled = "disabled", @class = "form-control remember" })
 											</div>
+										</div>
 										</div>
 									</div>
 								</fieldset>
@@ -293,14 +285,13 @@
 								</div>
 							</div>
 						</div>
-					}
+					</form>
 				</div>
 			</div>
 		</div>
 	</div>
 
     @* scripts (foot) *@
-    <script src='~/Content/vendors/jquery/jquery.unobtrusive-ajax.min.js' type='text/javascript'></script>
     <script src='~/Content/vendors/jquery/jquery.validate.min.js' type='text/javascript'></script>
     <script src='~/Content/vendors/jquery/jquery.validate.unobtrusive.min.js' type='text/javascript'></script>
     <script src='~/Scripts/smartstore.system.js' type='text/javascript'></script>
@@ -332,12 +323,13 @@
 		}
 
 		function toggleProvider(e) {
-			var selectedProvider = $(this).val();
-			if (selectedProvider == 'sqlce') {
-				hide('#sqlConnectionInfo');
-			}
-			else if (selectedProvider == 'sqlserver') {
-				show('#sqlConnectionInfo');
+			// PostgreSQL has no Windows authentication and no custom collation here.
+			var isPostgreSql = $(this).val() == 'postgresql';
+			$('#sqlAuthenticationTypeRow, #sqlCollation').toggle(!isPostgreSql);
+			if (isPostgreSql) {
+				$('#SqlAuthenticationType').val('sqlauthentication').trigger('change');
+				$('#UseCustomCollation').prop('checked', false);
+				toggleCollation();
 			}
 		}
 
@@ -371,12 +363,39 @@
 		}
 
 		$(function () {
-			$('#DataProvider').on('change', toggleProvider).trigger('change');
 			$('#SqlConnectionInfo').on('change', toggleSqlConnectionInfo).trigger('change');
 			$('#SqlAuthenticationType').on('change', toggleSqlAuthenticationType).trigger('change');
 			$("#UseCustomCollation").on('click', toggleCollation);
 
             setRememberedFormFields("installPrefs");
+
+			// After the remembered fields, so that a remembered PostgreSQL hides the SQL Server options.
+			$('#DataProvider').on('change', toggleProvider).trigger('change');
+			show('#sqlConnectionInfo');
+
+			// Posts the form in the background (formerly Ajax.BeginForm).
+			$('#install-form').on('submit', function (e) {
+				e.preventDefault();
+
+				var form = $(this);
+				if (!confirm(form.data('confirm'))) {
+					return;
+				}
+
+				Installation.onStart();
+
+				$.ajax({
+					url: form.attr('action'),
+					type: 'POST',
+					data: form.serialize(),
+					dataType: 'json',
+					success: Installation.onSuccess,
+					error: function (xhr) {
+						Installation.onFailure(xhr.responseText || xhr.statusText);
+					},
+					complete: Installation.onComplete
+				});
+			});
 		});
 
         var Installation = (function () {

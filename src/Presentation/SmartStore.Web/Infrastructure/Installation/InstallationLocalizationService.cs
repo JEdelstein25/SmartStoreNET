@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
-using System.Web;
 using System.Xml;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Data.Setup;
@@ -21,10 +21,14 @@ namespace SmartStore.Web.Infrastructure.Installation
 
         private IList<InstallationLanguage> _availableLanguages;
         private IEnumerable<Lazy<InvariantSeedData, InstallationAppLanguageMetadata>> _seedDatas;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public InstallationLocalizationService(IEnumerable<Lazy<InvariantSeedData, InstallationAppLanguageMetadata>> seedDatas)
+        public InstallationLocalizationService(
+            IEnumerable<Lazy<InvariantSeedData, InstallationAppLanguageMetadata>> seedDatas,
+            IHttpContextAccessor httpContextAccessor)
         {
             this._seedDatas = seedDatas;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public string GetResource(string resourceName)
@@ -45,12 +49,8 @@ namespace SmartStore.Web.Infrastructure.Installation
 
         public virtual InstallationLanguage GetCurrentLanguage()
         {
-            var httpContext = EngineContext.Current.Resolve<HttpContextBase>();
-
-            var cookieLanguageCode = "";
-            var cookie = httpContext.Request.Cookies[LanguageCookieName];
-            if (cookie != null && !String.IsNullOrEmpty(cookie.Value))
-                cookieLanguageCode = cookie.Value;
+            // Without a request (background work), the language comes from the culture.
+            var cookieLanguageCode = _httpContextAccessor.HttpContext?.Request.Cookies[LanguageCookieName] ?? "";
 
             // ensure it's available (it could be deleted since the previous installation)
             var availableLanguages = GetAvailableLanguages();
@@ -94,16 +94,12 @@ namespace SmartStore.Web.Infrastructure.Installation
 
         public virtual void SaveCurrentLanguage(string languageCode)
         {
-            var httpContext = EngineContext.Current.Resolve<HttpContextBase>();
-
-            var cookie = new HttpCookie(LanguageCookieName);
-            cookie.HttpOnly = true;
-            cookie.Value = languageCode;
-            cookie.Expires = DateTime.Now.AddHours(24);
-            cookie.SameSite = SameSiteMode.Lax;
-
-            httpContext.Response.Cookies.Remove(LanguageCookieName);
-            httpContext.Response.Cookies.Add(cookie);
+            _httpContextAccessor.HttpContext.Response.Cookies.Append(LanguageCookieName, languageCode, new CookieOptions
+            {
+                HttpOnly = true,
+                Expires = DateTimeOffset.Now.AddHours(24),
+                SameSite = SameSiteMode.Lax
+            });
         }
 
         public virtual IEnumerable<InstallationAppLanguageMetadata> GetAvailableAppLanguages()

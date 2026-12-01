@@ -1,8 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Infrastructure.Installation;
 
@@ -24,18 +24,14 @@ namespace SmartStore.Web.Models.Install
         [DataType(DataType.Password)]
         public string ConfirmPassword { get; set; }
 
-        [AllowHtml]
         public string DatabaseConnectionString { get; set; }
         public string DataProvider { get; set; }
-        //SQL Server properties
+        // SQL Server and PostgreSQL properties
         public string SqlConnectionInfo { get; set; }
-        [AllowHtml]
         public string SqlServerName { get; set; }
 
         public string SqlDatabaseName { get; set; }
-        [AllowHtml]
         public string SqlServerUsername { get; set; }
-        [AllowHtml]
         public string SqlServerPassword { get; set; }
         public string SqlAuthenticationType { get; set; }
         public bool SqlServerCreateDatabase { get; set; }
