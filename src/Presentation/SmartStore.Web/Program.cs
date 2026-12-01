@@ -125,6 +125,9 @@ namespace SmartStore.Web
                 o.AddPolicy("theme_store", b => b.VaryByValue(ctx => new KeyValuePair<string, string>("theme_store", GetThemeName(ctx) + "-" + GetStoreId(ctx))));
             });
 
+            // The Admin area (SmartStore.Admin, a project reference) is an application part by default: the SDK lists it in this
+            // assembly's ApplicationPart attributes, so MVC loads its controllers and compiled views, and loading it here lets the
+            // engine find its DependencyRegistrar (the Admin area convention) and RouteProvider. AddApplicationPart would add it twice.
             var mvcResources = new ResourceManager("SmartStore.Web.App_GlobalResources.MvcLocalization", typeof(Program).Assembly);
 
             services
@@ -173,7 +176,7 @@ namespace SmartStore.Web
         }
 
         /// <summary>
-        /// Serves /Content, /Scripts and /favicon.ico from their folders in the content root (not wwwroot), as IIS did.
+        /// Serves /Content, /Scripts and /favicon.ico, and the same of /Administration, from their folders in the content root (not wwwroot), as IIS did.
         /// /Themes is served by <see cref="AssetsApplicationBuilderExtensions.UseSmartStoreAssets"/>.
         /// </summary>
         private static void UseStaticContent(WebApplication app)
@@ -190,13 +193,12 @@ namespace SmartStore.Web
 
             UseFolder("Content");
             UseFolder("Scripts");
+            UseFavicon("");
 
-            app.UseStaticFiles(new StaticFileOptions
-            {
-                FileProvider = new SingleFileProvider(new PhysicalFileProvider(root), "favicon.ico"),
-                ContentTypeProvider = contentTypes,
-                OnPrepareResponse = SetClientCache
-            });
+            // The Admin area's own static files, from its project folder.
+            UseFolder("Administration/Content");
+            UseFolder("Administration/Scripts");
+            UseFavicon("Administration");
 
             void UseFolder(string name)
             {
@@ -204,6 +206,17 @@ namespace SmartStore.Web
                 {
                     FileProvider = new PhysicalFileProvider(Path.Combine(root, name)),
                     RequestPath = "/" + name,
+                    ContentTypeProvider = contentTypes,
+                    OnPrepareResponse = SetClientCache
+                });
+            }
+
+            void UseFavicon(string folder)
+            {
+                app.UseStaticFiles(new StaticFileOptions
+                {
+                    FileProvider = new SingleFileProvider(new PhysicalFileProvider(Path.Combine(root, folder)), "favicon.ico"),
+                    RequestPath = folder.Length > 0 ? "/" + folder : PathString.Empty,
                     ContentTypeProvider = contentTypes,
                     OnPrepareResponse = SetClientCache
                 });

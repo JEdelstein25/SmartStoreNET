@@ -14,6 +14,8 @@
     <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
     <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
     <ProjectReference Include="..\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
+    <!-- The Admin area. Its sources stay out of this project's globs (DefaultItemExcludes above); Program.cs adds it as an application part. -->
+    <ProjectReference Include="Administration\SmartStore.Admin.csproj" />
   </ItemGroup>
 
   <ItemGroup>
