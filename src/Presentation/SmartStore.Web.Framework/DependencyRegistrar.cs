@@ -286,7 +286,6 @@ namespace SmartStore.Web.Framework
                 return;
 
             var prop = FastProperty.Create(servicesProperty);
-            registration.Metadata["Property.ICommonServices"] = prop;
 
             OnActivated(registration, ctx =>
             {
@@ -495,7 +494,6 @@ namespace SmartStore.Web.Framework
                 return;
 
             var prop = FastProperty.Create(querySettingsProperty);
-            registration.Metadata["Property.DbQuerySettings"] = prop;
 
             CoreModule.OnActivated(registration, ctx =>
             {
@@ -547,7 +545,6 @@ namespace SmartStore.Web.Framework
                 return;
 
             var prop = FastProperty.Create(userProperty);
-            registration.Metadata["Property.T"] = prop;
 
             CoreModule.OnActivated(registration, ctx =>
             {
