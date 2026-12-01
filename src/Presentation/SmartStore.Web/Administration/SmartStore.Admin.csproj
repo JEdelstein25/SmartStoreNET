@@ -82,7 +82,6 @@
     <Content Remove="Views/Theme/**" />
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/LogController.cs" />
     <Compile Remove="Controllers/MediaController.cs" />
     <Compile Remove="Controllers/DownloadController.cs" />
     <Compile Remove="Controllers/RoxyFileManagerController.cs" />
@@ -91,7 +90,6 @@
     <Compile Remove="Controllers/RuleController.cs" />
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
-    <Content Remove="Views/Log/**" />
     <Content Remove="Views/Media/**" />
     <Content Remove="Views/RoxyFileManager/**" />
     <Content Remove="Views/Import/**" />

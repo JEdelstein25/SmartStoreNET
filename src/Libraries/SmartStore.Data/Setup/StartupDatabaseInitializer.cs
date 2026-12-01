@@ -36,6 +36,10 @@ namespace SmartStore.Data.Setup
                 "Region in der Sprachauswahl anzeigen",
                 "Whether to display region/country name in language selector (e.g. 'Deutsch (Deutschland)' instead of 'Deutsch')",
                 "Zeigt den Namen der Region/des Landes in der Sprachauswahl an (z. B. 'Deutsch (Deutschland)' statt 'Deutsch')");
+
+            builder.AddOrUpdate("Admin.Packaging.SkippedFiles",
+                "The following package files were skipped because transform files (.transform, .pp, .xdt) are not supported: {0}",
+                "Folgende Paketdateien wurden übersprungen, weil Transformationsdateien (.transform, .pp, .xdt) nicht unterstützt werden: {0}");
         }
 
         protected virtual void MigrateSettings(SettingsBuilder builder)

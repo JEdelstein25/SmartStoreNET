@@ -1,7 +1,7 @@
 ﻿@model LogListModel
-@using Telerik.Web.Mvc.UI
+@inject SmartStore.Core.Domain.Common.AdminAreaSettings AdminAreaSettings
 @{
-    var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
+    var gridPageSize = AdminAreaSettings.GridPageSize;
     ViewBag.Title = T("Admin.System.Log").Text;
 }
 
@@ -56,7 +56,7 @@
     </div>
 
     <div>
-        @(Html.Telerik().Grid<LogModel>()
+        @(Html.SmartStore().Grid<LogModel>()
             .Name("log-grid")
             .ClientEvents(events => events.OnDataBinding("onDataBinding").OnDataBound("onDataBound"))
             .Columns(columns =>
@@ -69,16 +69,16 @@
                     .HeaderHtmlAttributes(new { style = "text-align:center" });
                 columns.Bound(x => x.Logger)
                     .Width(120)
-                    .ClientTemplate("<span class='muted text-muted' title='<#= Logger #>'><#= LoggerShort #></span>");
+                    .ClientTemplate("<span class='muted text-muted' title='<#: Logger #>'><#: LoggerShort #></span>");
                 columns.Bound(x => x.ShortMessage)
-                    .ClientTemplate("<span class='badge badge-<#= LogLevelHint #>' style='margin-right: 4px'><#= LogLevel #></span><a href=\"View/<#= Id #>\"><#= ShortMessage #></a>");
+                    .ClientTemplate("<span class='badge badge-<#= LogLevelHint #>' style='margin-right: 4px'><#: LogLevel #></span><a href=\"" + Url.Action("View", "Log", new { area = "Admin" }) + "/<#= Id #>\"><#: ShortMessage #></a>");
                 columns.Bound(x => x.UserName)
                     .Width(220);
                 columns.Bound(x => x.CreatedOn)
                     .Width(160);
             })
             .Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
-            .DataBinding(dataBinding => dataBinding.Ajax().Select("LogList", "Log"))
+            .DataBinding(dataBinding => dataBinding.Ajax().Select("LogList", "Log", new { area = "Admin" }))
             .PreserveGridState()
             .EnableCustomBinding(true))
     </div>
@@ -89,7 +89,7 @@
 
         $(function() {
             $('#btnSearch').click(function () {
-                var grid = $('#log-grid').data('tGrid');
+                var grid = $('#log-grid').data('smartGrid');
                 grid.currentPage = 1; //new search. Set page size to 1
                 grid.ajaxRequest();
                 //clear selected checkboxes
@@ -114,14 +114,14 @@
                 $.ajax({
                     cache:false,
                     type: "POST",
-                    url: "@(Url.Action("DeleteSelected", "Log"))",
+                    url: "@(Url.Action("DeleteSelected", "Log", new { area = "Admin" }))",
                     data: {
                         __RequestVerificationToken: token,
                         selectedIds: selectedIds
                     },
                     complete: function (data) {
                         //reload grid
-                        var grid = $('#log-grid').data('tGrid');
+                        var grid = $('#log-grid').data('smartGrid');
                         grid.currentPage = 1; //new search. Set page size to 1
                         grid.ajaxRequest();
                         //clear selected checkboxes
