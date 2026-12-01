@@ -1,9 +1,12 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Security;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
+using SmartStore.Web.Infrastructure;
 
 namespace SmartStore.Web.Controllers
 {
@@ -50,7 +53,12 @@ namespace SmartStore.Web.Controllers
                 viewName = "Menus/" + viewName;
             }
 
-            return this.RootActionPartialView(viewName, model);
+            // As MVC 5's RootActionPartialView: the template is found from the request's main action, so that an area,
+            // such as Admin, finds its own menu templates.
+            var viewEngine = HttpContext.RequestServices.GetRequiredService<ICompositeViewEngine>();
+            var view = viewEngine.FindView(ControllerContext.GetRootActionContext(), viewName, false);
+
+            return PartialView(view.Success ? view.View.Path : viewName, model);
         }
 
         [ChildActionOnly]

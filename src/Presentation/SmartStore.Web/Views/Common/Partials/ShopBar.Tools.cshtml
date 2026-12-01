@@ -6,7 +6,7 @@
 		return;
 	}
 
-	string accountUrl = Model.IsAuthenticated ? Url.Action("Info", "Customer") : Url.RouteUrl("Login", new { returnUrl = Request.RawUrl });
+	string accountUrl = Model.IsAuthenticated ? Url.Action("Info", "Customer") : Url.RouteUrl("Login", new { returnUrl = Context.Request.GetEncodedPathAndQuery() });
 	var labelStyle = GetThemeVariable<string>("shopbar-label", "warning");
 	var isRtl = this.WorkContext.WorkingLanguage.Rtl;
 }
@@ -120,7 +120,7 @@
 {
 	<aside id="offcanvas-cart" class="offcanvas offcanvas-lg offcanvas-overlay offcanvas-@(isRtl ? "left" : "right") offcanvas-shadow" data-lg="true" data-blocker="true" data-overlay="true">
 		<div class="offcanvas-content">
-			@Html.Action("OffCanvasCart", "ShoppingCart", new { area = "" })
+			@* NOT YET PORTED (#76): @Html.Action("OffCanvasCart", "ShoppingCart", new { area = "" }) *@
 		</div>
 	</aside>
 }

@@ -1,15 +1,17 @@
-﻿@using SmartStore.Web.Models.Entity;
+@using SmartStore.Web.Models.Entity;
 @model EntityPickerModel
 
-@helper HighlightSearchTermInTitle(EntityPickerModel.SearchResultModel item)
-{
-	if (Model.HighligtSearchTerm && Model.SearchTerm.HasValue() && item.Title.HasValue())
+@{
+	void HighlightSearchTermInTitle(EntityPickerModel.SearchResultModel item)
 	{
-		@Html.Raw(item.Title.Replace(Model.SearchTerm, "<span class=\"highlight\">{0}</span>".FormatInvariant(Model.SearchTerm), StringComparison.OrdinalIgnoreCase))
-	}
-	else
-	{
-		@item.Title
+		if (Model.HighligtSearchTerm && Model.SearchTerm.HasValue() && item.Title.HasValue())
+		{
+			@Html.Raw(item.Title.Replace(Model.SearchTerm, "<span class=\"highlight\">{0}</span>".FormatInvariant(Model.SearchTerm), StringComparison.OrdinalIgnoreCase))
+		}
+		else
+		{
+			@item.Title
+		}
 	}
 }
 
@@ -34,7 +36,7 @@
 						{
 							<span class="badge @item.LabelClassName">@item.LabelText</span>
 						}
-						<span>@HighlightSearchTermInTitle(item)</span>
+						<span>@{ HighlightSearchTermInTitle(item); }</span>
 					</div>
 					<div class="text-truncate">
 						@if (item.Published.HasValue)

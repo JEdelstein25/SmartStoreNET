@@ -1,13 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
-using System.Web.Mvc;
-using System.Web.Routing;
-using System.Web.SessionState;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Seo;
@@ -26,12 +26,8 @@ using SmartStore.Web.Framework.Seo;
 
 namespace SmartStore.Web.Controllers
 {
-    [SessionState(SessionStateBehavior.Disabled)]
-    [OverrideAuthentication]
-    [OverrideAuthorization]
-    [OverrideResultFilters]
-    //[OverrideActionFilters] // TBD: (mc) really?
-    [OverrideExceptionFilters]
+    // A plain Controller, not a SmartController: none of the storefront filters run, as MVC 5's
+    // [OverrideAuthentication], [OverrideAuthorization], [OverrideResultFilters] and [OverrideExceptionFilters] made sure.
     public partial class MediaController : Controller
     {
         //private readonly static bool _streamRemoteMedia = CommonHelper.GetAppSetting<bool>("sm:StreamRemoteMedia");
@@ -82,7 +78,7 @@ namespace SmartStore.Web.Controllers
         public async Task<ActionResult> XmlSitemap(int? index = null)
         {
             if (!_seoSettings.Value.XmlSitemapEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             try
             {
@@ -91,11 +87,11 @@ namespace SmartStore.Web.Controllers
             }
             catch (IndexOutOfRangeException)
             {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Sitemap index is out of range.");
+                return BadRequest("Sitemap index is out of range.");
             }
             catch (Exception ex)
             {
-                return new HttpStatusCodeResult(HttpStatusCode.InternalServerError, ex.Message);
+                return StatusCode((int)HttpStatusCode.InternalServerError, ex.Message);
             }
         }
 
@@ -148,14 +144,16 @@ namespace SmartStore.Web.Controllers
                 ["path"] = file.Path
             };
 
-            var qs = Request.QueryString;
-            qs.AllKeys.Each(key => routeValues.Add(key, qs[key]));
+            foreach (var pair in Request.Query)
+            {
+                routeValues.Add(pair.Key, pair.Value.ToString());
+            }
 
             return RedirectToActionPermanent("File", routeValues);
         }
 
         [AcceptVerbs("GET", "HEAD")]
-        public async Task<ActionResult> File(int id /* mediaFileId */, string path)
+        public async Task<IActionResult> File(int id /* mediaFileId */, string path)
         {
             MediaFileInfo mediaFile = null;
             MediaPathData pathData = null;
@@ -224,7 +222,7 @@ namespace SmartStore.Web.Controllers
                     var statusCode = isThumbExtractFail ? HttpStatusCode.NoContent : HttpStatusCode.InternalServerError;
                     var statusMessage = isThumbExtractFail ? handlerContext.Exception.InnerException?.Message.EmptyNull() : handlerContext.Exception.Message;
 
-                    return new HttpStatusCodeResult(statusCode, statusMessage);
+                    return StatusCode((int)statusCode, statusMessage);
                 }
 
                 if (handlerContext.Executed || handlerContext.ResultFile != null)
@@ -276,7 +274,11 @@ namespace SmartStore.Web.Controllers
                 return new ProcessImageQuery { Format = "svg" };
             }
 
-            var qs = Request.QueryString;
+            var qs = new NameValueCollection();
+            foreach (var pair in Request.Query)
+            {
+                qs.Add(pair.Key, pair.Value.ToString());
+            }
 
             // TODO: (mc) implement "raw" image handling later
             //if (qs.GetValues(null).Contains("raw", StringComparer.OrdinalIgnoreCase) || qs["raw"] != null)

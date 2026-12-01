@@ -1,4 +1,4 @@
-﻿@model MenuModel
+@model MenuModel
 
 @using SmartStore.Collections;
 
@@ -23,42 +23,44 @@
     @foreach (var node in Model.Root.Children)
     {
         <div id="dropdown-menu-@node.Value.Id" data-id="@node.Value.Id">
-            @CreateDrilldownMenu(node.Children, true)
+            @{ CreateDrilldownMenu(node.Children, true); }
         </div>
     }
 
     @if (cutOffItems.Any())
     {
         <div id="dropdown-menu--1" data-id="-1">
-            @CreateDrilldownMenu(cutOffItems, true)
+            @{ CreateDrilldownMenu(cutOffItems, true); }
         </div>
     }
 </div>
 
-@helper CreateDrilldownMenu(IEnumerable<TreeNode<MenuItem>> nodes, bool isRoot)
-{
-    if (isRoot)
-    {
-        @Html.Raw("<div class='dropdown-menu'>")
-    }
-    
-    foreach (var node in nodes.Where(x => x.Value.Visible))
+@{
+	void CreateDrilldownMenu(IEnumerable<TreeNode<MenuItem>> nodes, bool isRoot)
 	{
-		var item = node.Value;		
-		var itemUrl = item.GenerateUrl(this.Url);
-		var itemState = node.GetNodePathState(Model.Path);
-		
-        var attrs = item.GetCombinedAttributes().PrependCssClass("dropdown-item" + ((itemState & NodePathState.Selected) == NodePathState.Selected ? " selected" : ""));
-
-        <a href="@itemUrl" id="dropdown-item-@item.Id" data-id="@item.Id" @Html.Attrs(attrs, "id")>
-            <span @Html.Attr("dir", item.Rtl ? "rtl" : "ltr", item.Rtl != WorkContext.WorkingLanguage.Rtl)>@item.Text</span>
-        </a>
-    }
+	    if (isRoot)
+	    {
+	        @Html.Raw("<div class='dropdown-menu'>")
+	    }
     
-    if (isRoot)
-    {
-        @Html.Raw("</div>")
-    }
+	    foreach (var node in nodes.Where(x => x.Value.Visible))
+		{
+			var item = node.Value;		
+			var itemUrl = item.GenerateUrl(this.Url);
+			var itemState = node.GetNodePathState(Model.Path);
+		
+	        var attrs = item.GetCombinedAttributes().PrependCssClass("dropdown-item" + ((itemState & NodePathState.Selected) == NodePathState.Selected ? " selected" : ""));
+
+	        <a href="@itemUrl" id="dropdown-item-@item.Id" data-id="@item.Id" @Html.Attrs(attrs, "id")>
+	            <span @Html.Attr("dir", item.Rtl ? "rtl" : "ltr", item.Rtl != WorkContext.WorkingLanguage.Rtl)>@item.Text</span>
+	        </a>
+	    }
+    
+	    if (isRoot)
+	    {
+	        @Html.Raw("</div>")
+	    }
+	}
 }
 
 <script>

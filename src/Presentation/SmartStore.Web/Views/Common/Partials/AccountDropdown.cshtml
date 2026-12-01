@@ -8,10 +8,10 @@
 @{
 	//register URL with return URL (if specified)
 	var registerUrl = Url.RouteUrl("Register");
-	if (!String.IsNullOrEmpty(this.Context.Request.QueryString["returnUrl"]))
+	if (!String.IsNullOrEmpty(Context.Request.Query["returnUrl"]))
 	{
 		var webHelper = EngineContext.Current.Resolve<IWebHelper>();
-		registerUrl = webHelper.ModifyQueryString(registerUrl, "returnUrl=" + HttpUtility.UrlEncode(this.Context.Request.QueryString["returnUrl"]), null);
+		registerUrl = webHelper.ModifyQueryString(registerUrl, "returnUrl=" + System.Net.WebUtility.UrlEncode(Context.Request.Query["returnUrl"]), null);
 	}
 
 	var isRtl = this.WorkContext.WorkingLanguage.Rtl;
