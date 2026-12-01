@@ -143,7 +143,7 @@ namespace SmartStore.Services.Tests.Tax
             _taxService.GetProductPrice(product, 0, 1000M, false, customer, currency, false, out taxRate).ShouldEqual(1000);
         }
 
-        [Test]
+        [Test, Category("Network")]
         public void Can_do_VAT_check()
         {
             Exception ex;

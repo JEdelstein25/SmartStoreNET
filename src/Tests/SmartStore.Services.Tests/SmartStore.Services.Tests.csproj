@@ -7,6 +7,14 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
+  <!--
+    The database runs (SMARTSTORE_TEST_DB set, as in CI's database step) repeat the whole project once per database.
+    Tests that call live web services already ran in the plain run; repeating them hits the services' rate limits.
+  -->
+  <PropertyGroup Condition="'$(SMARTSTORE_TEST_DB)' != ''">
+    <VSTestTestCaseFilter>TestCategory!=Network</VSTestTestCaseFilter>
+  </PropertyGroup>
+
   <ItemGroup>
     <EmbeddedResource Include="Messages\Attachment.pdf" />
     <EmbeddedResource Include="DataExchange\Files\testdata.xlsx" />
