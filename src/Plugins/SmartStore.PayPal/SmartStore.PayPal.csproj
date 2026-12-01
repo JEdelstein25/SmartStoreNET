@@ -113,7 +113,6 @@
       <HintPath>..\..\packages\Microsoft.AspNet.Razor.3.2.7\lib\net45\System.Web.Razor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="System.Web.Services" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
     <Reference Include="System.Web.WebPages, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
@@ -177,17 +176,7 @@
     <Compile Include="Settings\PayPalSettings.cs" />
     <Compile Include="Plugin.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Properties\Settings.Designer.cs">
-      <AutoGen>True</AutoGen>
-      <DesignTimeSharedInput>True</DesignTimeSharedInput>
-      <DependentUpon>Settings.settings</DependentUpon>
-    </Compile>
     <Compile Include="RouteProvider.cs" />
-    <Compile Include="Web References\PayPalSvc\Reference.cs">
-      <AutoGen>True</AutoGen>
-      <DesignTime>True</DesignTime>
-      <DependentUpon>Reference.map</DependentUpon>
-    </Compile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj">
@@ -259,51 +248,8 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="packages.config" />
-    <None Include="Properties\Settings.settings">
-      <Generator>SettingsSingleFileGenerator</Generator>
-      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
-    </None>
     <Content Include="Views\Web.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Web References\PayPalSvc\AddressVerifyResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BAUpdateResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BillOutstandingAmountResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BillUserResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMButtonSearchResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMCreateButtonResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMGetButtonDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMGetInventoryResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMManageButtonStatusResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMSetInventoryResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\BMUpdateButtonResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\CancelRecoupResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\CompleteRecoupResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
     </Content>
     <Content Include="Views\PayPalStandard\Configure.cshtml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -359,154 +305,8 @@
     <None Include="Views\PayPalInstalments\OrderDetails.liquid">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="Web References\PayPalSvc\CoreComponentTypes.xsd">
-      <SubType>Designer</SubType>
-    </None>
-    <Content Include="Web References\PayPalSvc\CreateBillingAgreementResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\CreateMobilePaymentResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\CreateRecurringPaymentsProfileResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoAuthorizationResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoCancelResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoCaptureResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoDirectPaymentResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoExpressCheckoutPaymentResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoMobileCheckoutPaymentResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoNonReferencedCreditResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoReauthorizationResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoReferenceTransactionResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoUATPAuthorizationResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoUATPExpressCheckoutPaymentResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\DoVoidResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <None Include="Web References\PayPalSvc\eBLBaseComponents.xsd">
-      <SubType>Designer</SubType>
-    </None>
-    <None Include="Web References\PayPalSvc\EnhancedDataTypes.xsd">
-      <SubType>Designer</SubType>
-    </None>
-    <Content Include="Web References\PayPalSvc\EnterBoardingResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\ExecuteCheckoutOperationsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\ExternalRememberMeOptOutResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetAccessPermissionDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetAuthDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetBalanceResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetBillingAgreementCustomerDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetBoardingDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetExpressCheckoutDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetIncentiveEvaluationResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetMobileStatusResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetPalDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetRecurringPaymentsProfileDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\GetTransactionDetailsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\InitiateRecoupResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\ManagePendingTransactionStatusResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\ManageRecurringPaymentsProfileStatusResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\MassPayResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <None Include="Web References\PayPalSvc\PayPalSvc.wsdl" />
-    <None Include="Web References\PayPalSvc\Reference.map">
-      <Generator>MSDiscoCodeGenerator</Generator>
-      <LastGenOutput>Reference.cs</LastGenOutput>
-    </None>
-    <Content Include="Web References\PayPalSvc\RefundTransactionResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\ReverseTransactionResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\SetAccessPermissionsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\SetAuthFlowParamResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\SetCustomerBillingAgreementResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\SetExpressCheckoutResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\SetMobileCheckoutResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\TransactionSearchResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\UpdateAccessPermissionsResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
-    <Content Include="Web References\PayPalSvc\UpdateAuthorizationResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
-    </Content>
     <Content Include="web.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Web References\PayPalSvc\UpdateRecurringPaymentsProfileResponseType1.datasource">
-      <DependentUpon>Reference.map</DependentUpon>
     </Content>
   </ItemGroup>
   <ItemGroup>
@@ -515,23 +315,7 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
-    <WebReferences Include="Web References\" />
-  </ItemGroup>
-  <ItemGroup>
     <WCFMetadata Include="Service References\" />
-  </ItemGroup>
-  <ItemGroup>
-    <WebReferenceUrl Include="https://www.paypalobjects.com/wsdl/PayPalSvc.wsdl">
-      <UrlBehavior>Dynamic</UrlBehavior>
-      <RelPath>Web References\PayPalSvc\</RelPath>
-      <UpdateFromURL>https://www.paypalobjects.com/wsdl/PayPalSvc.wsdl</UpdateFromURL>
-      <ServiceLocationURL>
-      </ServiceLocationURL>
-      <CachedDynamicPropName>
-      </CachedDynamicPropName>
-      <CachedAppSettingsObjectName>Settings</CachedAppSettingsObjectName>
-      <CachedSettingsPropName>SmartStore_Plugin_Payments_PayPalExpress_PayPalSvc_PayPalAPIInterfaceService</CachedSettingsPropName>
-    </WebReferenceUrl>
   </ItemGroup>
   <ItemGroup />
   <PropertyGroup>

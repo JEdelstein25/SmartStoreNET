@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Client for PayPal's classic SOAP API, used by PayPal Direct. Replaces the wsdl.exe Web Reference,
+    which needs System.Web.Services. TargetFramework and assembly attributes come from Directory.Build.props.
+  -->
+  <PropertyGroup>
+    <RootNamespace>SmartStore.PayPal.PayPalSvc</RootNamespace>
+  </PropertyGroup>
+
+</Project>
