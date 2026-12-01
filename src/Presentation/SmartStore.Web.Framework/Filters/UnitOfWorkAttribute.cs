@@ -1,5 +1,6 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 
 namespace SmartStore.Web.Framework.Filters
@@ -28,8 +29,6 @@ namespace SmartStore.Web.Framework.Filters
             base.Order = ordinal;
         }
 
-        public Func<string, IDbContext> DbContext { get; set; }
-
         public string Alias { get; set; }
 
         public override void OnActionExecuted(ActionExecutedContext filterContext)
@@ -37,7 +36,10 @@ namespace SmartStore.Web.Framework.Filters
             if (filterContext.Exception != null)
                 return;
 
-            var context = DbContext(this.Alias);
+            var services = filterContext.HttpContext.RequestServices;
+            var context = Alias == null
+                ? services.GetRequiredService<IDbContext>()
+                : services.GetRequiredService<Func<string, IDbContext>>()(Alias);
 
             if (context != null && context.HasChanges)
             {

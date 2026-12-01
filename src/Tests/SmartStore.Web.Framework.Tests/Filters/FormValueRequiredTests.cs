@@ -1,28 +1,33 @@
-﻿using System;
-using System.Collections.Specialized;
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Primitives;
 using NUnit.Framework;
 using SmartStore.Web.Framework.Filters;
 
-namespace SmartStore.Web.MVC.Tests.Framework.Controllers
+namespace SmartStore.Web.Framework.Tests.Filters
 {
     [TestFixture]
     public class FormValueRequiredTests
     {
-        private NameValueCollection _form;
+        private IFormCollection _form;
 
         [SetUp]
         public void SetUp()
         {
-            _form = new NameValueCollection(StringComparer.OrdinalIgnoreCase);
-            _form["Submit.First"] = "val";
-            _form["Submit.Second"] = "val";
-            _form["Submit.Third"] = "val";
-            _form["Cancel.First"] = "val";
-            _form["Cancel.Second"] = "val";
-            _form["Cancel.Third"] = "val";
-            _form["val1"] = "val";
-            _form["VAL2"] = "val";
-            _form["vAl3"] = "val";
+            // Case-insensitive keys, as the request form has.
+            _form = new FormCollection(new Dictionary<string, StringValues>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Submit.First"] = "val",
+                ["Submit.Second"] = "val",
+                ["Submit.Third"] = "val",
+                ["Cancel.First"] = "val",
+                ["Cancel.Second"] = "val",
+                ["Cancel.Third"] = "val",
+                ["val1"] = "val",
+                ["VAL2"] = "val",
+                ["vAl3"] = "val"
+            });
         }
 
         [Test]
@@ -30,11 +35,11 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
         {
             var values = new string[] { "NOTAVAIL", "VAL1" };
             var attr = new FormValueRequiredAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAny, values);
-            Assert.IsTrue(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.True);
 
             values = new string[] { "NOTAVAIL", "NOTAVAIL2" };
             attr = new FormValueRequiredAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAny, values);
-            Assert.IsFalse(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.False);
         }
 
         [Test]
@@ -42,11 +47,11 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
         {
             var values = new string[] { "val2", "VAL1", "Cancel.First" };
             var attr = new FormValueRequiredAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAll, values);
-            Assert.IsTrue(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.True);
 
             values = new string[] { "val2", "VAL1", "NOTAVAIL", "Cancel.First" };
             attr = new FormValueRequiredAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAll, values);
-            Assert.IsFalse(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.False);
         }
 
         [Test]
@@ -54,11 +59,11 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
         {
             var values = new string[] { "NOTAVAIL", "VAL1", "SuBmit." };
             var attr = new FormValueRequiredAttribute(FormValueRequirement.StartsWith, FormValueRequirementRule.MatchAny, values);
-            Assert.IsTrue(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.True);
 
             values = new string[] { "NOTAVAIL", "NOTAVAIL2" };
             attr = new FormValueRequiredAttribute(FormValueRequirement.StartsWith, FormValueRequirementRule.MatchAny, values);
-            Assert.IsFalse(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.False);
         }
 
         [Test]
@@ -66,11 +71,11 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
         {
             var values = new string[] { "SUBMIT", "Cancel.", "VAL" };
             var attr = new FormValueRequiredAttribute(FormValueRequirement.StartsWith, FormValueRequirementRule.MatchAll, values);
-            Assert.IsTrue(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.True);
 
             values = new string[] { "SUBMIT", "Cancel.", "VAL", "notavail" };
             attr = new FormValueRequiredAttribute(FormValueRequirement.StartsWith, FormValueRequirementRule.MatchAll, values);
-            Assert.IsFalse(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.False);
         }
 
         [Test]
@@ -78,10 +83,10 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
         {
             var values = new string[] { "NOTAVAIL", "VAL1" };
             var attr = new FormValueAbsentAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAny, values);
-            Assert.IsTrue(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.True);
 
             attr = new FormValueAbsentAttribute(FormValueRequirement.Equal, FormValueRequirementRule.MatchAll, values);
-            Assert.IsFalse(attr.IsValidForRequest(_form));
+            Assert.That(attr.IsValidForRequest(_form), Is.False);
         }
 
     }

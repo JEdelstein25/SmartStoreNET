@@ -1,13 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Core.Security;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class PublicStoreAllowNavigationAttribute : FilterAttribute, IAuthorizationFilter
+    public class PublicStoreAllowNavigationAttribute : Attribute, IAuthorizationFilter
     {
         private static readonly List<Tuple<string, string>> s_permittedRoutes = new List<Tuple<string, string>>
         {
@@ -22,46 +24,42 @@ namespace SmartStore.Web.Framework.Filters
             new Tuple<string, string>("SmartStore.Web.Controllers.ShoppingCartController", "CartSummary")
         };
 
-        public Lazy<IPermissionService> PermissionService { get; set; }
-
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
             if (filterContext == null || filterContext.HttpContext == null)
                 return;
 
-            HttpRequestBase request = filterContext.HttpContext.Request;
+            var request = filterContext.HttpContext.Request;
             if (request == null)
                 return;
 
-            // Don't apply filter to child methods.
-            if (filterContext.IsChildAction)
-                return;
-
-            string actionName = filterContext.ActionDescriptor.ActionName;
+            var actionDescriptor = filterContext.ActionDescriptor as ControllerActionDescriptor;
+            string actionName = actionDescriptor?.ActionName;
             if (String.IsNullOrEmpty(actionName))
                 return;
 
-            string controllerName = filterContext.Controller.ToString();
+            // The full type name, as MVC 5's Controller.ToString().
+            string controllerName = actionDescriptor.ControllerTypeInfo.FullName;
             if (String.IsNullOrEmpty(controllerName))
                 return;
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            if (!HasStoreAccess() && !IsPermittedRoute(controllerName, actionName))
+            if (!HasStoreAccess(filterContext.HttpContext.RequestServices.GetRequiredService<IPermissionService>()) && !IsPermittedRoute(controllerName, actionName))
             {
-                filterContext.Result = new HttpUnauthorizedResult();
+                filterContext.Result = new UnauthorizedResult();
             }
         }
 
-        protected virtual bool HasStoreAccess()
+        protected virtual bool HasStoreAccess(IPermissionService permissionService)
         {
-            if (PermissionService.Value.Authorize(Permissions.System.AccessShop))
+            if (permissionService.Authorize(Permissions.System.AccessShop))
             {
                 return true;
             }
 
-            if (PermissionService.Value.AuthorizeByAlias(Permissions.System.AccessShop))
+            if (permissionService.AuthorizeByAlias(Permissions.System.AccessShop))
             {
                 return true;
             }

@@ -1,5 +1,8 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using SmartStore.ComponentModel;
@@ -8,7 +11,10 @@ using SmartStore.Services.Helpers;
 // ReSharper disable CheckNamespace
 namespace SmartStore.Web.Framework.Modelling
 {
-    public class JsonNetResult : JsonResult
+    /// <summary>
+    /// Serializes <see cref="Data"/> with Json.NET. Unspecified dates are sent as UTC of the shop's time zone.
+    /// </summary>
+    public class JsonNetResult : IActionResult
     {
         private readonly IDateTimeHelper _dateTimeHelper;
         private readonly JsonSerializerSettings _settings;
@@ -25,6 +31,12 @@ namespace SmartStore.Web.Framework.Modelling
             _dateTimeHelper = dateTimeHelper;
             _settings = settings;
         }
+
+        public object Data { get; set; }
+
+        public string ContentType { get; set; }
+
+        public int? StatusCode { get; set; }
 
         public static JsonSerializerSettings CreateDefaultSerializerSettings()
         {
@@ -48,26 +60,22 @@ namespace SmartStore.Web.Framework.Modelling
             return settings;
         }
 
-        public override void ExecuteResult(ControllerContext context)
+        public async Task ExecuteResultAsync(ActionContext context)
         {
             Guard.NotNull(context, nameof(context));
 
+            // MVC 5's JsonRequestBehavior.DenyGet is gone: ASP.NET Core's JsonResult allows GET too.
             if (this.Data == null)
                 return;
 
-            if (this.JsonRequestBehavior == JsonRequestBehavior.DenyGet && context.HttpContext.Request.HttpMethod.IsCaseInsensitiveEqual("GET"))
-            {
-                throw new InvalidOperationException("This request has been blocked because sensitive information could be disclosed to third party web sites when this is used in a GET request.To allow GET requests, set JsonRequestBehavior to AllowGet.");
-            }
-
             var response = context.HttpContext.Response;
 
-            if (this.ContentEncoding != null)
+            if (StatusCode.HasValue)
             {
-                response.ContentEncoding = this.ContentEncoding;
+                response.StatusCode = StatusCode.Value;
             }
 
-            response.ContentType = this.ContentType.NullEmpty() ?? "application/json";
+            response.ContentType = this.ContentType.NullEmpty() ?? "application/json; charset=utf-8";
 
             var serializerSettings = _settings ?? CreateDefaultSerializerSettings();
 
@@ -77,11 +85,18 @@ namespace SmartStore.Web.Framework.Modelling
                 serializerSettings.Converters.Add(utcDateTimeConverter);
             }
 
-            using (var jsonWriter = new JsonTextWriter(response.Output))
+            // Serialize to a buffer: ASP.NET Core does not allow synchronous writes to the response body.
+            using (var writer = new StringWriter())
             {
-                jsonWriter.CloseOutput = false;
-                var jsonSerializer = JsonSerializer.Create(serializerSettings);
-                jsonSerializer.Serialize(jsonWriter, this.Data);
+                using (var jsonWriter = new JsonTextWriter(writer))
+                {
+                    jsonWriter.CloseOutput = false;
+                    var jsonSerializer = JsonSerializer.Create(serializerSettings);
+                    jsonSerializer.Serialize(jsonWriter, this.Data);
+                }
+
+                var bytes = Encoding.UTF8.GetBytes(writer.ToString());
+                await response.Body.WriteAsync(bytes, 0, bytes.Length);
             }
         }
 

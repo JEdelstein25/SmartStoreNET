@@ -1,45 +1,32 @@
-﻿using System.Text;
-using System.Web.Mvc;
+using System.Text;
 using System.Xml;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Utilities;
 
 // ReSharper disable once CheckNamespace
 namespace SmartStore.Web.Framework.Modelling
 {
-    public class XmlDownloadResult : ActionResult
+    public class XmlDownloadResult : FileContentResult
     {
         public XmlDownloadResult(string xml, string fileDownloadName)
+            : base(CreateContent(xml), "text/xml; charset=utf-8")
         {
             Xml = xml;
             FileDownloadName = fileDownloadName;
         }
 
-        public string FileDownloadName
-        {
-            get;
-            set;
-        }
+        public string Xml { get; }
 
-        public string Xml
+        private static byte[] CreateContent(string xml)
         {
-            get;
-            set;
-        }
-
-        public override void ExecuteResult(ControllerContext context)
-        {
-            XmlDocument document = new XmlDocument();
-            document.LoadXml(Xml);
-            XmlDeclaration decl = document.FirstChild as XmlDeclaration;
-            if (decl != null)
+            var document = new XmlDocument();
+            document.LoadXml(xml);
+            if (document.FirstChild is XmlDeclaration decl)
             {
                 decl.Encoding = "utf-8";
             }
-            context.HttpContext.Response.Charset = "utf-8";
-            context.HttpContext.Response.ContentType = "text/xml";
-            context.HttpContext.Response.AddHeader("content-disposition", string.Format("attachment; filename={0}", FileDownloadName));
-            context.HttpContext.Response.BinaryWrite(Encoding.UTF8.GetBytes(Prettifier.PrettifyXML(document.InnerXml)));
-            context.HttpContext.Response.End();
+
+            return Encoding.UTF8.GetBytes(Prettifier.PrettifyXML(document.InnerXml));
         }
     }
 }

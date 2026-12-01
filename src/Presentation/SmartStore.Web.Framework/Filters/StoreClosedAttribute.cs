@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain;
@@ -11,7 +13,7 @@ using SmartStore.Services.Localization;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class StoreClosedAttribute : FilterAttribute, IAuthorizationFilter
+    public class StoreClosedAttribute : Attribute, IAuthorizationFilter
     {
         private static readonly List<Tuple<string, string>> s_permittedRoutes = new List<Tuple<string, string>>
         {
@@ -21,42 +23,36 @@ namespace SmartStore.Web.Framework.Filters
             new Tuple<string, string>("SmartStore.Web.Controllers.CommonController", "SetLanguage")
         };
 
-        public Lazy<ILocalizationService> Localizer { get; set; }
-        public Lazy<INotifier> Notifier { get; set; }
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<StoreInformationSettings> StoreInformationSettings { get; set; }
-
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
             if (filterContext == null || filterContext.HttpContext == null)
                 return;
 
-            HttpRequestBase request = filterContext.HttpContext.Request;
+            var request = filterContext.HttpContext.Request;
             if (request == null)
                 return;
 
-            // Don't apply filter to child methods
-            if (filterContext.IsChildAction)
-                return;
-
-            string actionName = filterContext.ActionDescriptor.ActionName;
+            var actionDescriptor = filterContext.ActionDescriptor as ControllerActionDescriptor;
+            string actionName = actionDescriptor?.ActionName;
             if (String.IsNullOrEmpty(actionName))
                 return;
 
-            string controllerName = filterContext.Controller.ToString();
+            // The full type name, as MVC 5's Controller.ToString().
+            string controllerName = actionDescriptor.ControllerTypeInfo.FullName;
             if (String.IsNullOrEmpty(controllerName))
                 return;
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            var storeInformationSettings = StoreInformationSettings.Value;
+            var services = filterContext.HttpContext.RequestServices;
+            var storeInformationSettings = services.GetRequiredService<StoreInformationSettings>();
             if (!storeInformationSettings.StoreClosed)
                 return;
 
             if (!IsPermittedRoute(controllerName, actionName))
             {
-                if (storeInformationSettings.StoreClosedAllowForAdmins && WorkContext.Value.CurrentCustomer.IsAdmin())
+                if (storeInformationSettings.StoreClosedAllowForAdmins && services.GetRequiredService<IWorkContext>().CurrentCustomer.IsAdmin())
                 {
                     //do nothing - allow admin access
                 }
@@ -64,17 +60,17 @@ namespace SmartStore.Web.Framework.Filters
                 {
                     if (request.IsAjaxRequest())
                     {
+                        var localizer = services.GetRequiredService<ILocalizationService>();
                         var storeClosedMessage = "{0} {1}".FormatCurrentUI(
-                            Localizer.Value.GetResource("StoreClosed", 0, false),
-                            Localizer.Value.GetResource("StoreClosed.Hint", 0, false));
-                        Notifier.Value.Error(storeClosedMessage);
+                            localizer.GetResource("StoreClosed", 0, false),
+                            localizer.GetResource("StoreClosed.Hint", 0, false));
+                        services.GetRequiredService<INotifier>().Error(storeClosedMessage);
 
                         //filterContext.Result = new ContentResult { Content = "", ContentType = "text/html" };
                     }
                     else
                     {
-                        var storeClosedUrl = new UrlHelper(filterContext.RequestContext).RouteUrl("StoreClosed");
-                        filterContext.Result = new RedirectResult(storeClosedUrl);
+                        filterContext.Result = new RedirectToRouteResult("StoreClosed", null);
                     }
                 }
             }

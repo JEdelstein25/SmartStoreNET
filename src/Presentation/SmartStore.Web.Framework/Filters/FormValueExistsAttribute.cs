@@ -1,8 +1,8 @@
-﻿using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class FormValueExistsAttribute : FilterAttribute, IActionFilter
+    public class FormValueExistsAttribute : ActionFilterAttribute
     {
         private readonly string _name;
         private readonly string _value;
@@ -15,14 +15,11 @@ namespace SmartStore.Web.Framework.Filters
             _actionParameterName = actionParameterName;
         }
 
-        public void OnActionExecuted(ActionExecutedContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
-        }
-
-        public void OnActionExecuting(ActionExecutingContext filterContext)
-        {
-            var formValue = filterContext.RequestContext.HttpContext.Request.Form[_name];
-            filterContext.ActionParameters[_actionParameterName] = !string.IsNullOrEmpty(formValue) &&
+            var request = filterContext.HttpContext.Request;
+            string formValue = request.HasFormContentType ? (string)request.Form[_name] : null;
+            filterContext.ActionArguments[_actionParameterName] = !string.IsNullOrEmpty(formValue) &&
                                                                    formValue.ToLower().Equals(_value.ToLower());
         }
     }

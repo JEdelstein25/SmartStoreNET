@@ -1,12 +1,12 @@
-﻿using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Services.Pdf;
 
 namespace SmartStore.Web.Framework.Pdf
 {
     public class PdfPartialViewContent : PdfHtmlContent
     {
-        public PdfPartialViewContent(string partialViewName, object model, ControllerContext controllerContext)
-            : base(PdfViewContent.ViewToString(partialViewName, null, model, true, controllerContext, false))
+        public PdfPartialViewContent(string partialViewName, object model, Controller controller)
+            : base(PdfViewContent.ViewToString(partialViewName, model, true, controller, false))
         {
         }
     }
