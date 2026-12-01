@@ -449,7 +449,7 @@ namespace SmartStore.Utilities
             {
                 if (instanceLookup == null)
                 {
-                    instanceLookup = new HashSet<object>(ReferenceEqualityComparer.Default);
+                    instanceLookup = new HashSet<object>(SmartStore.ComponentModel.ReferenceEqualityComparer.Default);
                 }
 
                 if (!type.IsValueType && instanceLookup.Contains(obj))

@@ -6,6 +6,7 @@ using Autofac;
 using Autofac.Core;
 using Autofac.Core.Activators.Reflection;
 using Autofac.Core.Registration;
+using Autofac.Core.Resolving.Pipeline;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Data;
 
@@ -75,27 +76,41 @@ namespace SmartStore.Core.Logging
                 }
             }
 
-            if (hasCtorLogger)
+            if (hasCtorLogger || hasPropertyLogger)
             {
-                registration.Preparing += (sender, args) =>
+                registration.PipelineBuilding += (sender, pipeline) =>
                 {
-                    var logger = GetLoggerFor(args.Component.Activator.LimitType, args.Context);
-                    args.Parameters = new[] { TypedParameter.From(logger) }.Concat(args.Parameters);
-                };
-            }
-
-            if (hasPropertyLogger)
-            {
-                registration.Activating += (sender, args) =>
-                {
-                    var logger = GetLoggerFor(args.Component.Activator.LimitType, args.Context);
-                    var loggerProps = args.Component.Metadata.Get("LoggerProperties") as FastProperty[];
-                    if (loggerProps != null)
+                    if (hasCtorLogger)
                     {
-                        foreach (var prop in loggerProps)
+                        // Supply the contextual logger as a ctor parameter (formerly the Preparing event).
+                        pipeline.Use(PipelinePhase.ParameterSelection, (ctx, next) =>
                         {
-                            prop.SetValue(args.Instance, logger);
-                        }
+                            var logger = GetLoggerFor(ctx.Registration.Activator.LimitType, ctx);
+                            ctx.ChangeParameters(new[] { TypedParameter.From(logger) }.Concat(ctx.Parameters));
+                            next(ctx);
+                        });
+                    }
+
+                    if (hasPropertyLogger)
+                    {
+                        // Inject the contextual logger into ILogger properties of the new instance (formerly the Activating event).
+                        pipeline.Use(PipelinePhase.Activation, MiddlewareInsertionMode.StartOfPhase, (ctx, next) =>
+                        {
+                            next(ctx);
+
+                            if (ctx.NewInstanceActivated)
+                            {
+                                var logger = GetLoggerFor(ctx.Registration.Activator.LimitType, ctx);
+                                var loggerProps = ctx.Registration.Metadata.Get("LoggerProperties") as FastProperty[];
+                                if (loggerProps != null)
+                                {
+                                    foreach (var prop in loggerProps)
+                                    {
+                                        prop.SetValue(ctx.Instance, logger);
+                                    }
+                                }
+                            }
+                        });
                     }
                 };
             }

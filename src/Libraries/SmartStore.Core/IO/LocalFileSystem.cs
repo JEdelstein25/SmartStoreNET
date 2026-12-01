@@ -78,10 +78,7 @@ namespace SmartStore.Core.IO
                 }
             }
 
-            // The virtual path of the application when it runs in an IIS virtual directory (set by the ASP.NET Core Module).
-            var appVirtualPath = CommonHelper.IsHosted
-                ? Environment.GetEnvironmentVariable("ASPNETCORE_APPL_PATH").EmptyNull().TrimEnd('/')
-                : string.Empty;
+            var appVirtualPath = GetAppVirtualPath();
 
             if (publicPath.StartsWith("~/"))
             {
@@ -98,6 +95,16 @@ namespace SmartStore.Core.IO
             _isCloudStorage = true;
 
             return publicPath;
+        }
+
+        /// <summary>
+        /// The virtual path of the application when it runs in an IIS virtual directory (set by the ASP.NET Core Module), without trailing slash.
+        /// </summary>
+        private static string GetAppVirtualPath()
+        {
+            return CommonHelper.IsHosted
+                ? Environment.GetEnvironmentVariable("ASPNETCORE_APPL_PATH").EmptyNull().TrimEnd('/')
+                : string.Empty;
         }
 
         public string Root => _root;
@@ -148,7 +155,7 @@ namespace SmartStore.Core.IO
             {
                 if (url.StartsWith("~/"))
                 {
-                    url = VirtualPathUtility.ToAbsolute(url);
+                    url = GetAppVirtualPath() + url.Substring(1);
                 }
 
                 if (url.StartsWith(_publicPath))
