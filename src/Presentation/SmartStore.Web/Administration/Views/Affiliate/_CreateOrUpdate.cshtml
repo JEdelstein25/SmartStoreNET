@@ -1,29 +1,29 @@
 ﻿@model AffiliateModel
 
-@using Telerik.Web.Mvc.UI;
-
 @Html.ValidationSummary(false)
 @Html.AntiForgeryToken()
 @Html.HiddenFor(model => model.Id)
 @Html.SmartStore().TabStrip().Name("affiliate-edit").Style(TabsStyle.Material).Items(x =>
 {
 	x.Add().Text(T("Admin.Affiliates.Info").Text)
-		.Content(TabInfo()).Selected(true);
+		.Content(Helper(TabInfo)).Selected(true);
 
 	if (Model.Id > 0)
 	{
 		x.Add().Text(T("Admin.Affiliates.Customers").Text)
-			.Content(TabCustomers());
+			.Content(Helper(TabCustomers));
 		x.Add().Text(T("Admin.Affiliates.Orders").Text)
-			.Content(TabOrders());
+			.Content(Helper(TabOrders));
 	}
 
 	// generate an event
 	EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "affiliate-edit", this.Html, this.Model));
 })
 
-@helper TabInfo()
+@functions {
+void TabInfo()
 {
+<text>
 	<table class="adminContent">
 		@if (Model.Id > 0)
 		{
@@ -59,11 +59,15 @@
 	</table>
 
 	@Html.EditorFor(model => model.Address, "Address")
+</text>
+}
 }
 
-@helper TabCustomers()
+@functions {
+void TabCustomers()
 {
-	@(Html.Telerik().Grid<AffiliateModel.AffiliatedCustomerModel>()
+<text>
+	@(Html.SmartStore().Grid<AffiliateModel.AffiliatedCustomerModel>()
 		.Name("customers-grid")
 		.DataKeys(keys =>
 		{
@@ -73,35 +77,35 @@
 		{
 			columns.Bound(x => x.Id);
 			columns.Bound(x => x.Email)
-				.Template(x => Html.ActionLink(x.Email, "Edit", "Customer", new { id = x.Id }, new { }))
-				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#= Email #></a>");
+				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#: Email #></a>");
 			columns.Bound(x => x.Username)
 				.Visible(Model.UsernamesEnabled);
 			columns.Bound(x => x.FullName);
 			columns.Bound(x => x.Id)
-				.Template(x => Html.ActionLink(T("Admin.Common.View").Text, "Edit", "Customer", new { id = x.Id, @class = "t-button t-grid-edit" }, new { }))
-				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\" class=\"t-button t-grid-edit\">" + T("Admin.Common.View").Text + "</a>")
+				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\" class=\"btn btn-secondary btn-sm\">" + T("Admin.Common.View").Text + "</a>")
 				.Title(String.Empty)
 				.HtmlAttributes(new { align = "right" });
 		})
 		.DataBinding(dataBinding =>
 		{
-			dataBinding.Ajax().Select("AffiliatedCustomerList", "Affiliate", new { affiliateId = Model.Id });
-			dataBinding.Ajax().Update("Edit", "Customer", new { id = 0 });
+			dataBinding.Ajax().Select("AffiliatedCustomerList", "Affiliate", new { affiliateId = Model.Id, area = "Admin" });
 		})
 		.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 		.PreserveGridState()
 		.EnableCustomBinding(true))
+</text>
+}
 }
 
-@helper TabOrders()
+@functions {
+void TabOrders()
 {
-	@(Html.Telerik().Grid<AffiliateModel.AffiliatedOrderModel>()
+<text>
+	@(Html.SmartStore().Grid<AffiliateModel.AffiliatedOrderModel>()
 		.Name("order-grid")
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Id)
-				.Template(x => Html.ActionLink(x.Id.ToString(), "Edit", "Order", new { id = x.Id }, new { }))
 				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Order/Edit/") + "<#= Id #>\"><#= Id #></a>");
 			columns.Bound(x => x.OrderStatus);
 			columns.Bound(x => x.PaymentStatus);
@@ -113,8 +117,11 @@
 		.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 		.DataBinding(dataBinding =>
 		{
-			dataBinding.Ajax().Select("AffiliatedOrderList", "Affiliate", new { affiliateId = Model.Id });
+			dataBinding.Ajax().Select("AffiliatedOrderList", "Affiliate", new { affiliateId = Model.Id, area = "Admin" });
 		})
 		.PreserveGridState()
 		.EnableCustomBinding(true))
+}
+</text>
+}
 }

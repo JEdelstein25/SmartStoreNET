@@ -259,36 +259,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Log
-
-        public static LogModel ToModel(this Log entity)
-        {
-            return MapperFactory.Map<Log, LogModel>(entity);
-        }
-
-        public static Log ToEntity(this LogModel model)
-        {
-            return MapperFactory.Map<LogModel, Log>(model);
-        }
-
-        public static Log ToEntity(this LogModel model, Log entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        public static ActivityLogTypeModel ToModel(this ActivityLogType entity)
-        {
-            return MapperFactory.Map<ActivityLogType, ActivityLogTypeModel>(entity);
-        }
-
-        public static ActivityLogModel ToModel(this ActivityLog entity)
-        {
-            return MapperFactory.Map<ActivityLog, ActivityLogModel>(entity);
-        }
-
-        #endregion
-
         #region Tax providers
 
         public static TaxProviderModel ToModel(this Provider<ITaxProvider> entity)
@@ -476,26 +446,6 @@ namespace SmartStore.Admin
         }
 
         public static Poll ToEntity(this PollModel model, Poll entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Customers/users/customer roles
-
-        public static CustomerRoleModel ToModel(this CustomerRole entity)
-        {
-            return MapperFactory.Map<CustomerRole, CustomerRoleModel>(entity);
-        }
-
-        public static CustomerRole ToEntity(this CustomerRoleModel model)
-        {
-            return MapperFactory.Map<CustomerRoleModel, CustomerRole>(model);
-        }
-
-        public static CustomerRole ToEntity(this CustomerRoleModel model, CustomerRole entity)
         {
             MapperFactory.Map(model, entity);
             return entity;

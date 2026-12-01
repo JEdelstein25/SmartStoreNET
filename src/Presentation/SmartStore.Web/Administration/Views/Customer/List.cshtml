@@ -1,5 +1,4 @@
 ﻿@model CustomerListModel
-@using Telerik.Web.Mvc.UI;
 @using System.Globalization;
 @{   
     ViewBag.Title = T("Admin.Customers.Customers").Text;
@@ -110,7 +109,7 @@
 		</div>
 	</div>
 
-    @(Html.Telerik().Grid<CustomerModel>()
+    @(Html.SmartStore().Grid<CustomerModel>()
 		.Name("customers-grid")
 		.ClientEvents(events => events
 			.OnDataBinding("onDataBinding")
@@ -119,13 +118,14 @@
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Id)
+				.Sortable(false)
 				.ClientTemplate("<input type='checkbox' name='checkedRecords' value='<#= Id #>' class='checkboxGroups'/>")
 				.Title("<input id='mastercheckbox' type='checkbox'/>")
 				.HtmlAttributes(new { style = "text-align:center" })
 				.HeaderHtmlAttributes(new { style = "text-align:center" });
 			columns.Bound(x => x.Id);
 			columns.Bound(x => x.Email)
-				.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#= Email #></a>");
+				.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#: Email #></a>");
 			columns.Bound(x => x.Username)
 				.Visible(Model.UsernamesEnabled);
 			columns.Bound(x => x.FullName);
@@ -143,12 +143,12 @@
 			columns.Bound(x => x.LastActivityDate);
 			columns.Bound(x => x.Id)
 				.Centered()
-				.ClientTemplate("<a href=\"Edit/<#= Id #>\" class=\"t-button\">" + T("Admin.Common.Edit").Text + "</a>")
+				.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\" class=\"btn btn-secondary btn-sm\">" + T("Admin.Common.Edit").Text + "</a>")
 				.Title(String.Empty)
 				.HtmlAttributes(new { align = "right", @class = "omega" });
 		})
 		.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-		.DataBinding(dataBinding => dataBinding.Ajax().Select("CustomerList", "Customer"))
+		.DataBinding(dataBinding => dataBinding.Ajax().Select("CustomerList", "Customer", new { area = "Admin" }))
 		.PreserveGridState()
 		.EnableCustomBinding(true))
 
@@ -165,7 +165,7 @@
 
 			// Search button.
 			$('#search-customers').click(function () {
-				var grid = $('#customers-grid').data('tGrid');
+				var grid = $('#customers-grid').data('smartGrid');
 				grid.currentPage = 1; //new search. Set page size to 1
 				grid.ajaxRequest();
 				return false;

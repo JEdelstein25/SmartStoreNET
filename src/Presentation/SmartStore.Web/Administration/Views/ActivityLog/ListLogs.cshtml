@@ -1,5 +1,4 @@
 ﻿@model ActivityLogSearchModel
-@using Telerik.Web.Mvc;
 @{
 	ViewBag.Title = T("Admin.Configuration.ActivityLog.ActivityLog").Text;
 }
@@ -56,7 +55,7 @@
 	</div>
 
 	<div class="mt-2">
-		@(Html.Telerik().Grid<ActivityLogModel>()
+		@(Html.SmartStore().Grid<ActivityLogModel>()
 			.Name("activityLog-grid")
 			.DataKeys(x =>
 			{
@@ -77,9 +76,9 @@
 					.HtmlAttributes(new { style = "word-break: break-all" })
 					.Width("50%");
 				columns.Bound(x => x.CustomerId)
-					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#= CustomerEmail #></a>");
+					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: CustomerEmail #></a>");
 				columns.Bound(x => x.IsSystemAccount)
-					.ClientTemplate("<i class='fa fa-fw icon-active-<#= IsSystemAccount #> mr-1'></i><#= SystemAccountName #>")
+					.ClientTemplate("<i class='fa fa-fw icon-active-<#= IsSystemAccount #> mr-1'></i><#: SystemAccountName #>")
 					.Centered()
 					.Width(220);
 				columns.Bound(x => x.CreatedOn)
@@ -88,7 +87,7 @@
 			.DataBinding(dataBinding =>
 			{
 				dataBinding.Ajax()
-					.Select("ListActivityLogs", "ActivityLog");
+					.Select("ListActivityLogs", "ActivityLog", new { area = "Admin" });
 			})
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 			.PreserveGridState()
@@ -112,7 +111,7 @@
             	$.ajax({
             		cache: false,
             		type: "POST",
-            		url: "@(Url.Action("DeleteSelected", "ActivityLog"))",
+            		url: "@(Url.Action("DeleteSelected", "ActivityLog", new { area = "Admin" }))",
                     data: {
 						__RequestVerificationToken: token, 
             			selectedIds: selectedIds
@@ -155,7 +154,7 @@
         	});
 
         	function refreshGrid() {
-        		var grid = $('#activityLog-grid').data('tGrid');
+        		var grid = $('#activityLog-grid').data('smartGrid');
         		grid.currentPage = 1; //new search. Set page size to 1
         		grid.ajaxRequest();
         		//clear selected checkboxes

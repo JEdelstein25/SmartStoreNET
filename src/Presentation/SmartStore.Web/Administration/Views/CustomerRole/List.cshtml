@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
-@{
+﻿@{
     ViewBag.Title = T("Admin.Customers.CustomerRoles").Text;
 }
 
@@ -17,13 +16,13 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<CustomerRoleModel>()
+	@(Html.SmartStore().Grid<CustomerRoleModel>()
         .Name("customerroles-grid")
         .ClientEvents(events => events.OnRowDataBound("onRowDataBound"))
         .Columns(columns =>
         {
             columns.Bound(x => x.Name)
-                .ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Name #></a>");
+                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/CustomerRole/Edit/") + "<#= Id #>\"><#: Name #></a>");
             columns.Bound(x => x.Active)
                 .ClientTemplate(Html.SymbolForBool("Active"))
                 .Centered();
@@ -39,7 +38,7 @@
             columns.Bound(x => x.SystemName);
         })
         .Pageable(settings => settings.PageSize((int)ViewData["GridPageSize"]).Position(GridPagerPosition.Both))
-        .DataBinding(dataBinding => dataBinding.Ajax().Select("List", "CustomerRole"))
+        .DataBinding(dataBinding => dataBinding.Ajax().Select("List", "CustomerRole", new { area = "Admin" }))
         .PreserveGridState()
         .EnableCustomBinding(true))
 </div>

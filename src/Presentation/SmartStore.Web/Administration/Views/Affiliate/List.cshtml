@@ -1,5 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<AffiliateModel>
-@using Telerik.Web.Mvc.UI
+﻿@model GridModel<AffiliateModel>
 
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
@@ -18,7 +17,7 @@
     </div>
 </div>
 <div>
-	@(Html.Telerik().Grid<AffiliateModel>()
+	@(Html.SmartStore().Grid<AffiliateModel>()
 		.Name("affiliates-grid")
 		.Columns(columns =>
 		{
@@ -30,18 +29,16 @@
 				.Width(200);
 			columns.Bound(x => x.Active)
 				.Width(100)
-				.Template(item => @Html.SymbolForBool(item.Active))
 				.ClientTemplate(@Html.SymbolForBool("Active"))
 				.Centered();
 			columns.Bound(x => x.Id)
 				.Width(50)
 				.Centered()
-				.Template(x => Html.ActionLink(T("Admin.Common.Edit").Text, "Edit", new { id = x.Id }))
-				.ClientTemplate("<a class\"btn btn-warning\" href=\"Edit/<#= Id #>\">" + T("Admin.Common.Edit").Text + "</a>")
+				.ClientTemplate("<a class=\"btn btn-warning\" href=\"" + Url.Content("~/Admin/Affiliate/Edit/") + "<#= Id #>\">" + T("Admin.Common.Edit").Text + "</a>")
 				.Title(T("Admin.Common.Edit").Text);
 		})
 		.Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
-		.DataBinding(dataBinding => dataBinding.Ajax().Select("List", "Affiliate"))
+		.DataBinding(dataBinding => dataBinding.Ajax().Select("List", "Affiliate", new { area = "Admin" }))
 		.PreserveGridState()
 		.EnableCustomBinding(true))
 </div>

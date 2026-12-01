@@ -1,6 +1,4 @@
 ﻿@model GridModel<ActivityLogTypeModel>
-@using Telerik.Web.Mvc;
-@using Telerik.Web.Mvc.UI;
 @{
     ViewBag.Title = T("Admin.Configuration.ActivityLog.ActivityLogType").Text;
 }
@@ -22,14 +20,15 @@
         </div>
     </div>
     <div>
-        @(Html.Telerik().Grid<ActivityLogTypeModel>()
+        @(Html.SmartStore().Grid<ActivityLogTypeModel>()
                 .Name("activityLogType-grid")
-                .BindTo(Model.Data)
+                .BindTo(Model.Data.Cast<ActivityLogTypeModel>())
                 .Columns(columns =>
                 {
                     columns.Bound(x => x.Enabled)
                         .Centered()
-                        .Template(x => Html.CheckBox("checkBox_" + x.Id.ToString(), x.Enabled, new { id = x.Id, @class = "checkboxGroups" }))
+                        .Sortable(false)
+                        .ClientTemplate("<input type='checkbox' name='checkBox_<#= Id #>' id='<#= Id #>' value='true' class='checkboxGroups'<#= Enabled ? ' checked' : '' #>/><input type='hidden' name='checkBox_<#= Id #>' value='false'/>")
                         .Title("<input id='mastercheckbox' type='checkbox'/>")
                         .HtmlAttributes(new { style = "text-align:center" })
                         .HeaderHtmlAttributes(new { style = "text-align:center" })
@@ -37,7 +36,6 @@
                     columns.Bound(x => x.Name)
                         .Width("97%");
                 })
-                .Footer(false)
         )
     </div>
     <script>
