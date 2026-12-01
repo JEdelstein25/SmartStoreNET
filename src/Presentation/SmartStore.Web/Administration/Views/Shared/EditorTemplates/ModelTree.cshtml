@@ -1,38 +1,23 @@
 ﻿@model TreeNode<ModelTreeMember>
 
-@using Telerik.Web.Mvc.UI;
-@using Telerik.Web.Mvc.UI.Fluent;
 @using SmartStore.Collections;
 @using SmartStore.Services.Messages;
 
-@helper TokenSelector()
-{
-	<a id="btn-choosetoken" href="#addtoken-window" data-toggle="modal" class="btn btn-primary">
-		<i class="fa fa-plus"></i>
-		<span>@T("Admin.Common.ChooseToken")</span>
-	</a>
-}
-
+@* The window renders in the page's "end" zone (RenderAtPageEnd is on by default). *@
 @{Html.SmartStore().Window()
 	.Name("addtoken-window")
 	.Size(WindowSize.FlexSmall)
 	.Title(T("Admin.Common.ChooseToken"))
 	.Content(
 	@<text>
-		@(Html.Telerik().TreeView()
+		@(Html.SmartStore().TreeView()
 		.Name("token-treeview")
 		.Items(tv =>
 		{
 			AddItemsToModelTree(tv, Model);
 		})
 		.ShowLines(true)
-		.ClientEvents(events =>
-		{
-			if (Model != null)
-			{
-				events.OnSelect("onNodeSelect");
-			}
-		})
+		.OnSelect(Model != null ? "onNodeSelect" : null)
 		.DragAndDrop(false))
 	</text>)
 	.FooterContent(@<text>
@@ -89,7 +74,10 @@
 }
 else
 {
-	@TokenSelector()
+	<a id="btn-choosetoken" href="#addtoken-window" data-toggle="modal" class="btn btn-primary">
+		<i class="fa fa-plus"></i>
+		<span>@T("Admin.Common.ChooseToken")</span>
+	</a>
 
 	<script>
 		var lastSelectedNode;
@@ -113,14 +101,14 @@ else
 			pasteTokenIntoEditor(lastSelectedNode);
 		});
 
-		$(document).on("dblclick", ".t-item", function (e) {
+		$(document).on("dblclick", "#token-treeview .sm-treeview-item", function (e) {
 			e.stopPropagation();
 			pasteTokenIntoEditor(lastSelectedNode);
 		});
 
 
 		function pasteTokenIntoEditor(e) {
-			var treeview = $('#token-treeview').data("tTreeView");
+			var treeview = $('#token-treeview').data("smartTreeView");
 			var token = treeview.getItemValue(e.item);
 			var isLeaf = $(e.item).attr("isleaf");
 			

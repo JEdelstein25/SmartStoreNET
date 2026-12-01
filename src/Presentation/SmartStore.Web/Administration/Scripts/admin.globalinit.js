@@ -31,13 +31,6 @@
                     .parent().on('click', function (e) { if ($(el).is('[readonly]')) { e.preventDefault(); } });
             });
         },
-        // Telerik
-        function (ctx) {
-            Hacks.Telerik.handleButton(ctx.find(".t-button").filter(function (index) {
-                // reject .t-button that has a .t-group-indicator as parent
-                return !$(this).parent().hasClass("t-group-indicator");
-            }));
-        },
         // btn-trigger
         function (ctx) {
             // Temp only: delegates anchor clicks to corresponding form-button.
@@ -164,10 +157,6 @@
                 });
             }
         });
-
-        // Because we restyled the grid, the filter dropdown does not position
-        // correctly anymore. We have to reposition it.
-        Hacks.Telerik.handleGridFilter();
 
         // sticky section-header
         var navbar = $("#navbar");
