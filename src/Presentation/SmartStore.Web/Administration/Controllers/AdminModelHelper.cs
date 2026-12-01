@@ -1,5 +1,6 @@
 ﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.Core.Domain.Tasks;
 using SmartStore.Core.Localization;
@@ -13,21 +14,37 @@ namespace SmartStore.Admin.Controllers
     {
         protected readonly Lazy<IScheduleTaskService> _scheduleTaskService;
         protected readonly IDateTimeHelper _dateTimeHelper;
-        protected readonly UrlHelper _urlHelper;
+        protected readonly LinkGenerator _linkGenerator;
+        protected readonly IHttpContextAccessor _httpContextAccessor;
 
+        /// <remarks>
+        /// LinkGenerator instead of MVC 5's UrlHelper, which needs an action context and throws under endpoint routing outside one.
+        /// </remarks>
         public AdminModelHelper(
             Lazy<IScheduleTaskService> scheduleTaskService,
             IDateTimeHelper dateTimeHelper,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _scheduleTaskService = scheduleTaskService;
             _dateTimeHelper = dateTimeHelper;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
 
             T = NullLocalizer.Instance;
         }
 
         public Localizer T { get; set; }
+
+        private string TaskUrl(string action, int taskId)
+        {
+            var values = new { id = taskId, area = "Admin" };
+            var httpContext = _httpContextAccessor.HttpContext;
+
+            return httpContext != null
+                ? _linkGenerator.GetPathByAction(httpContext, action, "ScheduleTask", values)
+                : _linkGenerator.GetPathByAction(action, "ScheduleTask", values);
+        }
 
         /// <summary>
         /// Creates and prepares a schedule task view model.
@@ -74,9 +91,9 @@ namespace SmartStore.Admin.Controllers
                 RunPerMachine = task.RunPerMachine,
                 StopOnError = task.StopOnError,
                 NextRunPretty = nextRunPretty,
-                CancelUrl = _urlHelper.Action("CancelJob", "ScheduleTask", new { id = task.Id }),
-                ExecuteUrl = _urlHelper.Action("RunJob", "ScheduleTask", new { id = task.Id }),
-                EditUrl = _urlHelper.Action("Edit", "ScheduleTask", new { id = task.Id }),
+                CancelUrl = TaskUrl("CancelJob", task.Id),
+                ExecuteUrl = TaskUrl("RunJob", task.Id),
+                EditUrl = TaskUrl("Edit", task.Id),
                 IsOverdue = isOverdue
             };
 

@@ -29,7 +29,7 @@
 			context: $('#@widgetId'),
 			elementsSelector: '.task-progress',
 			defaultProgressMessage: @T("Admin.System.ScheduleTasks.RunNow.IsRunning").JsText,
-			pollUrl: '@Url.Action("GetRunningTasks")',
+			pollUrl: '@Url.Action("GetRunningTasks", "ScheduleTask", new { area = "Admin" })',
 			onTaskStarted: function (task, el) {
 				el.prev().addClass('hide'); // .task-info
 				el.next().removeClass('hide'); // .btn-cancel-task
@@ -48,7 +48,7 @@
 						cache: false,
 						global: false,
 						type: 'POST',
-						url: '@Url.Action("GetMinimalTaskWidget")',
+						url: '@Url.Action("GetMinimalTaskWidget", "ScheduleTask", new { area = "Admin" })',
 						data: { taskId: taskId, returnUrl: '@returnUrl' },
 						success: function (data) {
 							el.prev().html(data);

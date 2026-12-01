@@ -1,0 +1,68 @@
+@model ScheduleTaskModel
+
+    <div class="alert alert-info alert-dismissible">
+        @Html.Raw((string)ViewBag.HistoryCleanupNote)
+        <button type="button" class="close" data-dismiss="alert">&times;</button>
+    </div>
+
+    <script>
+	    function OnTaskHistoryGridRowDataBound(e) {
+		    // A running entry can't be deleted.
+		    if (e.dataItem.IsRunning) {
+                $(e.row).find('.sm-grid-delete').remove();
+		    }
+	    }
+    </script>
+    <div>
+		@(Html.SmartStore().Grid<ScheduleTaskHistoryModel>()
+            .Name("schedule-task-history-grid")
+            .DataKeys(keys =>
+            {
+                keys.Add(x => x.Id).RouteKey("id");
+            })
+            .DataBinding(dataBinding =>
+            {
+                dataBinding.Ajax()
+                    .Select("HistoryList", "ScheduleTask", new { taskId = Model.Id, area = "Admin" })
+                    .Delete("DeleteHistoryEntry", "ScheduleTask", new { area = "Admin" });
+            })
+			.ClientEvents(e =>
+			{
+				e.OnRowDataBound("OnTaskHistoryGridRowDataBound");
+			})
+            .Columns(columns =>
+            {
+                columns.Bound(x => x.StartedOn)
+                    .Title(T("Common.ExecutedOn").Text)
+                    .Width(260)
+                    .ClientTemplate(
+                        "<div>" +
+                        "<div><#: StartedOnString #></div>" +
+                        "<div class='muted'><#: StartedOnPretty #></div>" +
+                        "</div>");
+                columns.Bound(x => x.FinishedOn)
+                    .Title(T("Common.FinishedOn").Text)
+                    .Width(260)
+                    .ClientTemplate(
+                        "<div>" +
+                        "<div><#: FinishedOnString #></div>" +
+                        "<div class='muted'><#: FinishedOnPretty #></div>" +
+                        "</div>");
+                columns.Bound(x => x.Duration)
+                    .Width(260);
+                columns.Bound(x => x.Succeeded)
+                    .ClientTemplate(
+                        "<# if(Succeeded){ #>" + @Html.SymbolForBool("Succeeded") + "<span class='ml-1'>" + T("Common.Succeeded") + "</span><# } #>" +
+                        "<# if(!Succeeded){ #><div class='text-danger font-weight-medium'>" + T("Common.Error") + ":</div><pre class='prettyprint xlang-java mt-1 mb-0' style='max-height: 200px; white-space: pre-wrap;'><strong>" + T("Common.Error") + ": </strong> <span><#: Error #></span></pre><# } #>");
+                columns.Bound(x => x.MachineName);
+                columns.Command(commands =>
+                {
+                    commands.Delete().Localize(T);
+                })
+                .Width(200)
+                .HtmlAttributes(new { align = "right" });
+            })
+            .Pageable(settings => settings.PageSize((int)ViewBag.GridPageSize).Position(GridPagerPosition.Both))
+            .PreserveGridState()
+            .EnableCustomBinding(true))
+    </div>
