@@ -1,55 +1,57 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Logging;
 using SmartStore.Services;
 using SmartStore.Services.Common;
-using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class GdprConsentAttribute : FilterAttribute, IActionFilter, IResultFilter
+    public class GdprConsentAttribute : Attribute, IActionFilter, IResultFilter
     {
-        public Lazy<ICommonServices> Services { get; set; }
-        public Lazy<PrivacySettings> PrivacySettings { get; set; }
-        public Lazy<IGenericAttributeService> GenericAttributeService { get; set; }
-        public Lazy<IWidgetProvider> WidgetProvider { get; set; }
-        public Lazy<INotifier> Notifier { get; set; }
-
         public void OnActionExecuting(ActionExecutingContext filterContext)
         {
-            if (!PrivacySettings.Value.DisplayGdprConsentOnForms)
+            var services = filterContext.HttpContext.RequestServices;
+            if (!services.GetRequiredService<PrivacySettings>().DisplayGdprConsentOnForms)
                 return;
 
             if (filterContext?.ActionDescriptor == null || filterContext?.HttpContext?.Request == null)
                 return;
 
-            if (filterContext.HttpContext.Request.HttpMethod.Equals("GET"))
+            if (HttpMethods.IsGet(filterContext.HttpContext.Request.Method))
                 return;
 
-            var customer = Services.Value.WorkContext.CurrentCustomer;
-            var hasConsentedToGdpr = filterContext.HttpContext.Request.Form["GdprConsent"];
+            var commonServices = services.GetRequiredService<ICommonServices>();
+            var customer = commonServices.WorkContext.CurrentCustomer;
+            var request = filterContext.HttpContext.Request;
+            string hasConsentedToGdpr = request.HasFormContentType ? (string)request.Form["GdprConsent"] : null;
 
-            if (filterContext.HttpContext.Request.HttpMethod.Equals("POST") && hasConsentedToGdpr.HasValue())
+            if (HttpMethods.IsPost(request.Method) && hasConsentedToGdpr.HasValue())
             {
                 // set flag which can be accessed in corresponding action
-                filterContext.Controller.ViewData.Add("GdprConsent", hasConsentedToGdpr.Contains("true"));
+                if (filterContext.Controller is Controller controller)
+                {
+                    controller.ViewData["GdprConsent"] = hasConsentedToGdpr.Contains("true");
+                }
 
                 if (hasConsentedToGdpr.Contains("true"))
                 {
-                    GenericAttributeService.Value.SaveAttribute(customer, SystemCustomerAttributeNames.HasConsentedToGdpr, true);
+                    services.GetRequiredService<IGenericAttributeService>().SaveAttribute(customer, SystemCustomerAttributeNames.HasConsentedToGdpr, true);
                 }
                 else
                 {
                     if (!filterContext.HttpContext.Request.IsAjaxRequest())
                     {
                         // add a validation message
-                        filterContext.Controller.ViewData.ModelState.AddModelError("", Services.Value.Localization.GetResource("Gdpr.Consent.ValidationMessage"));
+                        filterContext.ModelState.AddModelError("", commonServices.Localization.GetResource("Gdpr.Consent.ValidationMessage"));
                     }
                     else
                     {
                         // notify
-                        Notifier.Value.Error(Services.Value.Localization.GetResource("Gdpr.Consent.ValidationMessage"));
+                        services.GetRequiredService<INotifier>().Error(commonServices.Localization.GetResource("Gdpr.Consent.ValidationMessage"));
                     }
 
                     return;
@@ -63,10 +65,11 @@ namespace SmartStore.Web.Framework.Filters
 
         public void OnResultExecuting(ResultExecutingContext filterContext)
         {
-            if (!PrivacySettings.Value.DisplayGdprConsentOnForms)
+            var services = filterContext.HttpContext.RequestServices;
+            if (!services.GetRequiredService<PrivacySettings>().DisplayGdprConsentOnForms)
                 return;
 
-            if (filterContext.HttpContext.Items.Contains("GdprConsentRendered"))
+            if (filterContext.HttpContext.Items.ContainsKey("GdprConsentRendered"))
                 return;
 
             var result = filterContext.Result;
@@ -75,20 +78,20 @@ namespace SmartStore.Web.Framework.Filters
             if (!result.IsHtmlViewResult())
                 return;
 
-            if (!filterContext.IsChildAction)
-            {
-                WidgetProvider.Value.RegisterAction(
-                    new[] { "gdpr_consent" },
-                    "GdprConsent",
-                    "Common",
-                    new { area = "", isSmall = false });
-            }
-
-            WidgetProvider.Value.RegisterAction(
-                new[] { "gdpr_consent_small" },
-                "GdprConsent",
-                "Common",
-                new { area = "", isSmall = true });
+            // #157 (IWidgetProvider, UI/): register the consent widgets.
+            // var widgetProvider = services.GetRequiredService<IWidgetProvider>();
+            //
+            // widgetProvider.RegisterAction(
+            //     new[] { "gdpr_consent" },
+            //     "GdprConsent",
+            //     "Common",
+            //     new { area = "", isSmall = false });
+            //
+            // widgetProvider.RegisterAction(
+            //     new[] { "gdpr_consent_small" },
+            //     "GdprConsent",
+            //     "Common",
+            //     new { area = "", isSmall = true });
 
             filterContext.HttpContext.Items["GdprConsentRendered"] = true;
         }

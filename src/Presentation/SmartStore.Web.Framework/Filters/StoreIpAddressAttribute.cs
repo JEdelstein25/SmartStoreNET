@@ -1,5 +1,7 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
@@ -7,14 +9,9 @@ using SmartStore.Services.Customers;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class StoreIpAddressAttribute : FilterAttribute, IActionFilter
+    public class StoreIpAddressAttribute : ActionFilterAttribute
     {
-        public Lazy<IWebHelper> WebHelper { get; set; }
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<ICustomerService> CustomerService { get; set; }
-        public Lazy<PrivacySettings> PrivacySettings { get; set; }
-
-        public virtual void OnActionExecuting(ActionExecutingContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             if (!DataSettings.DatabaseIsInstalled())
                 return;
@@ -22,31 +19,29 @@ namespace SmartStore.Web.Framework.Filters
             if (filterContext?.HttpContext?.Request == null)
                 return;
 
-            // Don't apply filter to child methods.
-            if (filterContext.IsChildAction)
-                return;
-
             // Only GET requests.
-            if (!String.Equals(filterContext.HttpContext.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+            if (!HttpMethods.IsGet(filterContext.HttpContext.Request.Method))
                 return;
 
-            if (!PrivacySettings.Value.StoreLastIpAddress)
+            var services = filterContext.HttpContext.RequestServices;
+
+            if (!services.GetRequiredService<PrivacySettings>().StoreLastIpAddress)
                 return;
 
             // Update IP address.
-            var currentIpAddress = WebHelper.Value.GetCurrentIpAddress();
+            var currentIpAddress = services.GetRequiredService<IWebHelper>().GetCurrentIpAddress();
 
             if (!string.IsNullOrEmpty(currentIpAddress))
             {
-                var customer = WorkContext.Value.CurrentCustomer;
+                var customer = services.GetRequiredService<IWorkContext>().CurrentCustomer;
 
-                if (customer != null && !customer.Deleted && !customer.IsSystemAccount && 
+                if (customer != null && !customer.Deleted && !customer.IsSystemAccount &&
                     !currentIpAddress.Equals(customer.LastIpAddress, StringComparison.InvariantCultureIgnoreCase))
                 {
                     try
                     {
                         customer.LastIpAddress = currentIpAddress;
-                        CustomerService.Value.UpdateCustomer(customer);
+                        services.GetRequiredService<ICustomerService>().UpdateCustomer(customer);
                     }
                     catch (InvalidOperationException ioe)
                     {
@@ -58,10 +53,6 @@ namespace SmartStore.Web.Framework.Filters
                     }
                 }
             }
-        }
-
-        public virtual void OnActionExecuted(ActionExecutedContext filterContext)
-        {
         }
     }
 }

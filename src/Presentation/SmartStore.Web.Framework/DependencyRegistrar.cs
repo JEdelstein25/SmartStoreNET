@@ -9,7 +9,10 @@ using Autofac.Core;
 using Autofac.Core.Registration;
 using Autofac.Core.Resolving.Pipeline;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Async;
@@ -84,6 +87,7 @@ using SmartStore.Services.Topics;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
+using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Theming;
 using Module = Autofac.Module;
 
@@ -110,7 +114,7 @@ namespace SmartStore.Web.Framework
             builder.RegisterModule(new SearchModule());
             builder.RegisterModule(new LocalizationModule());
             builder.RegisterModule(new MessagingModule());
-            builder.RegisterModule(new WebModule());
+            builder.RegisterModule(new WebModule(typeFinder));
             // #159 and section #22: the WebApiModule registered the API controllers and WebApiConfigurationPublisher,
             // and injected the Repository and Service properties of WebApiEntityController<,> (see git history).
             builder.RegisterModule(new UiModule());
@@ -686,14 +690,29 @@ namespace SmartStore.Web.Framework
 
     internal class WebModule : Module
     {
+        private readonly ITypeFinder _typeFinder;
+
+        public WebModule(ITypeFinder typeFinder)
+        {
+            _typeFinder = typeFinder;
+        }
+
         protected override void Load(ContainerBuilder builder)
         {
             // HttpContextBase and HttpRequestBase (AutofacWebTypesModule) are gone: components take IHttpContextAccessor.
             // The host adds it to the service collection; register it here too for containers built without a host.
             builder.RegisterType<HttpContextAccessor>().As<IHttpContextAccessor>().SingleInstance().IfNotRegistered(typeof(IHttpContextAccessor));
 
-            // #149: controllers are activated by ASP.NET Core MVC (AddControllersAsServices to resolve them from Autofac),
-            // and HandleExceptionFilter (SmartController) and CookieConsentFilter (PublicControllerBase) become MVC filters.
+            // Controllers of active assemblies come from the container, so that Logger, T and Services are injected.
+            var controllerTypes = _typeFinder.FindClassesOfType<ControllerBase>(ignoreInactivePlugins: true).ToArray();
+            builder.RegisterTypes(controllerTypes).InstancePerDependency();
+            builder.RegisterType<ServiceBasedControllerActivator>().As<IControllerActivator>().SingleInstance();
+
+            // Global and per-controller MVC filters (SmartMvcOptionsSetup).
+            builder.RegisterType<SmartMvcOptionsSetup>().As<IConfigureOptions<MvcOptions>>().SingleInstance();
+            builder.RegisterType<HandleExceptionFilter>().InstancePerLifetimeScope();
+            builder.RegisterType<CookieConsentFilter>().InstancePerLifetimeScope();
+
             // The MVC 5 model binders are replaced by #152's binder provider.
             // #151: builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
             // #155: builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
@@ -732,7 +751,7 @@ namespace SmartStore.Web.Framework
             // every IMenuResolver, IMenu and IMenuItemProvider (with MenuItemProviderMetadata) of active assemblies:
             //     .PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope()
             // builder.RegisterType<DatabaseMenu>().Named<IMenu>("database").InstancePerDependency();
-            // MenuActionFilter and MenuResultFilter for SmartController when the database is installed (MVC filters, with #149).
+            // MenuActionFilter and MenuResultFilter: register them here and add them in SmartMvcOptionsSetup.
         }
     }
 

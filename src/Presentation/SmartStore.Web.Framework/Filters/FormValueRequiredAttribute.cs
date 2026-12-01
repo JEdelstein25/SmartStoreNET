@@ -1,9 +1,10 @@
-﻿using System;
-using System.Collections.Specialized;
+using System;
 using System.Diagnostics;
 using System.Linq;
-using System.Reflection;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ActionConstraints;
+using Microsoft.AspNetCore.Routing;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -48,12 +49,14 @@ namespace SmartStore.Web.Framework.Filters
             this._inverse = inverse;
         }
 
-        public override bool IsValidForRequest(ControllerContext controllerContext, MethodInfo methodInfo)
+        public override bool IsValidForRequest(RouteContext routeContext, ActionDescriptor action)
         {
-            return IsValidForRequest(controllerContext.HttpContext.Request.Form);
+            // A request without a form (such as a GET) has no form values, as an empty form in MVC 5.
+            var request = routeContext.HttpContext.Request;
+            return IsValidForRequest(request.HasFormContentType ? request.Form : FormCollection.Empty);
         }
 
-        protected internal virtual bool IsValidForRequest(NameValueCollection form)
+        protected internal virtual bool IsValidForRequest(IFormCollection form)
         {
             try
             {
@@ -76,7 +79,7 @@ namespace SmartStore.Web.Framework.Filters
             return false;
         }
 
-        private bool IsMatch(NameValueCollection form, string key)
+        private bool IsMatch(IFormCollection form, string key)
         {
             string value = "";
 
@@ -87,7 +90,7 @@ namespace SmartStore.Web.Framework.Filters
             }
             else
             {
-                var firstMatch = form.AllKeys.FirstOrDefault(x => x.StartsWith(key, StringComparison.InvariantCultureIgnoreCase));
+                var firstMatch = form.Keys.FirstOrDefault(x => x.StartsWith(key, StringComparison.InvariantCultureIgnoreCase));
                 if (firstMatch != null)
                 {
                     value = form[firstMatch];

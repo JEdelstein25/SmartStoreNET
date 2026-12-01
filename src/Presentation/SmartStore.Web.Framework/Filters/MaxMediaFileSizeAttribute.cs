@@ -1,5 +1,5 @@
-﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Services.Media;
 
@@ -8,37 +8,26 @@ namespace SmartStore.Web.Framework.Filters
     /// <summary>
     /// Filters a request by the size of uploaded files according to <see cref="MediaSettings.MaxUploadFileSize"/>.
     /// </summary>
-    public class MaxMediaFileSizeAttribute : FilterAttribute, IActionFilter
+    public class MaxMediaFileSizeAttribute : ActionFilterAttribute
     {
-        public Lazy<MediaSettings> MediaSettings { get; set; }
-        public Lazy<MediaExceptionFactory> ExceptionFactory { get; set; }
-
-        public virtual void OnActionExecuting(ActionExecutingContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
-            if (filterContext?.HttpContext?.Request == null || filterContext.IsChildAction)
+            var request = filterContext?.HttpContext?.Request;
+            if (request == null || !request.HasFormContentType || request.Form.Files.Count <= 0)
             {
                 return;
             }
 
-            var request = filterContext.HttpContext.Request;
-            if (request.Files.Count <= 0)
-            {
-                return;
-            }
+            var services = filterContext.HttpContext.RequestServices;
+            long maxBytes = 1024 * services.GetRequiredService<MediaSettings>().MaxUploadFileSize;
 
-            long maxBytes = 1024 * MediaSettings.Value.MaxUploadFileSize;
-            for (var i = 0; i < request.Files.Count; ++i)
+            foreach (var file in request.Form.Files)
             {
-                var file = request.Files[i];
-                if (file.ContentLength > maxBytes)
+                if (file.Length > maxBytes)
                 {
-                    throw ExceptionFactory.Value.MaxFileSizeExceeded(file.FileName, file.ContentLength, maxBytes);
+                    throw services.GetRequiredService<MediaExceptionFactory>().MaxFileSizeExceeded(file.FileName, file.Length, maxBytes);
                 }
             }
-        }
-
-        public virtual void OnActionExecuted(ActionExecutedContext filterContext)
-        {
         }
     }
 }

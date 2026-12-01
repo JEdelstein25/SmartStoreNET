@@ -1,13 +1,12 @@
-﻿using SmartStore.Web.Framework.Filters;
-using SmartStore.Web.Framework.Localization;
-using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Framework.Filters;
 
 namespace SmartStore.Web.Framework.Controllers
 {
+    // CookieConsentFilter is added to every PublicControllerBase by SmartMvcOptionsSetup.
     [StoreClosed]
     [PublicStoreAllowNavigation]
-    [RewriteUrl(SslRequirement.Retain, Order = 0)]
-    [LanguageSeoCode(Order = 1)]
+    // #151: [RewriteUrl(SslRequirement.Retain, Order = 0)] (Seo/).
+    // #152: [LanguageSeoCode(Order = 1)] (Localization/).
     [CustomerLastActivity]
     [StoreIpAddress]
     [StoreLastVisitedPage]

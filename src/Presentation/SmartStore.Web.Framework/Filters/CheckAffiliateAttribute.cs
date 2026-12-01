@@ -1,49 +1,40 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Services.Affiliates;
 using SmartStore.Services.Customers;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class CheckAffiliateAttribute : FilterAttribute, IActionFilter
+    public class CheckAffiliateAttribute : ActionFilterAttribute
     {
-        public Lazy<IAffiliateService> AffiliateService { get; set; }
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<ICustomerService> CustomerService { get; set; }
-
-        public virtual void OnActionExecuting(ActionExecutingContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             if (filterContext?.HttpContext?.Request == null)
                 return;
 
             var request = filterContext.HttpContext.Request;
+            var services = filterContext.HttpContext.RequestServices;
 
-            if (filterContext.IsChildAction)
-                return;
-
-            if (request.QueryString != null && request.QueryString["AffiliateId"] != null)
+            if (request.Query.TryGetValue("AffiliateId", out var affiliateIdValue))
             {
-                var affiliateId = Convert.ToInt32(request.QueryString["AffiliateId"]);
+                var affiliateId = Convert.ToInt32((string)affiliateIdValue);
 
                 if (affiliateId > 0)
                 {
-                    var affiliate = AffiliateService.Value.GetAffiliateById(affiliateId);
+                    var affiliate = services.GetRequiredService<IAffiliateService>().GetAffiliateById(affiliateId);
                     if (affiliate != null && !affiliate.Deleted && affiliate.Active)
                     {
-                        var customer = WorkContext.Value.CurrentCustomer;
+                        var customer = services.GetRequiredService<IWorkContext>().CurrentCustomer;
                         if (customer != null && !customer.IsSystemAccount && customer.AffiliateId != affiliate.Id)
                         {
                             customer.AffiliateId = affiliate.Id;
-                            CustomerService.Value.UpdateCustomer(customer);
+                            services.GetRequiredService<ICustomerService>().UpdateCustomer(customer);
                         }
                     }
                 }
             }
-        }
-
-        public virtual void OnActionExecuted(ActionExecutedContext filterContext)
-        {
         }
     }
 }

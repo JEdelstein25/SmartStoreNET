@@ -1,11 +1,13 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
-using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -13,7 +15,6 @@ namespace SmartStore.Web.Framework.Filters
     {
         private readonly IUserAgent _userAgent;
         private readonly ICommonServices _services;
-        private readonly Lazy<IWidgetProvider> _widgetProvider;
         private readonly PrivacySettings _privacySettings;
         private readonly ICookieManager _cookieManager;
 
@@ -22,23 +23,18 @@ namespace SmartStore.Web.Framework.Filters
         public CookieConsentFilter(
             IUserAgent userAgent,
             ICommonServices services,
-            Lazy<IWidgetProvider> widgetProvider,
             PrivacySettings privacySettings,
             ICookieManager cookieManager)
         {
             _userAgent = userAgent;
             _services = services;
-            _widgetProvider = widgetProvider;
             _privacySettings = privacySettings;
             _cookieManager = cookieManager;
         }
 
-        private bool IsProcessableRequest(ControllerContext controllerContext)
+        private bool IsProcessableRequest(FilterContext controllerContext)
         {
             if (!_privacySettings.EnableCookieConsent)
-                return false;
-
-            if (controllerContext.IsChildAction)
                 return false;
 
             var request = controllerContext.HttpContext?.Request;
@@ -49,7 +45,7 @@ namespace SmartStore.Web.Framework.Filters
             if (request.IsAjaxRequest())
                 return false;
 
-            if (!String.Equals(request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+            if (!HttpMethods.IsGet(request.Method))
                 return false;
 
             return true;
@@ -68,11 +64,11 @@ namespace SmartStore.Web.Framework.Filters
             ConsentCookie cookieData = null;
 
             // Check if the user has a consent cookie.
-            var consentCookie = request.Cookies["CookieConsent"];
+            var consentCookie = request.Cookies[CookieManager.ConsentCookieName];
             if (consentCookie == null)
             {
                 // No consent cookie. We first check the Do Not Track header value, this can have the value "0" or "1"
-                var doNotTrack = request.Headers.Get("DNT");
+                string doNotTrack = request.Headers["DNT"];
 
                 // If we receive a DNT header, we accept its value (0 = give consent, 1 = deny) and do not ask the user anymore.
                 if (doNotTrack.HasValue())
@@ -107,7 +103,7 @@ namespace SmartStore.Web.Framework.Filters
                 // We received a consent cookie
                 try
                 {
-                    cookieData = JsonConvert.DeserializeObject<ConsentCookie>(consentCookie.Value);
+                    cookieData = JsonConvert.DeserializeObject<ConsentCookie>(consentCookie);
                 }
                 catch { }
 
@@ -115,14 +111,14 @@ namespace SmartStore.Web.Framework.Filters
                 {
                     // Cookie was found but could not be converted thus it's a legacy cookie.
                     isLegacy = true;
-                    var str = consentCookie.Value;
+                    var str = consentCookie;
 
                     // 'asked' means customer has not consented.
                     // '2' was the Value of legacy enum CookieConsentStatus.Denied
                     if (str.Equals("asked") || str.Equals("2"))
                     {
                         // Remove legacy Cookie & thus show CookieManager.
-                        request.Cookies.Remove("CookieConsent");
+                        response.Cookies.Delete(CookieManager.ConsentCookieName);
                     }
                     // 'true' means consented to all cookies.
                     // '1' was the Value of legacy enum CookieConsentStatus.Consented
@@ -136,7 +132,7 @@ namespace SmartStore.Web.Framework.Filters
 
             if (!isLegacy)
             {
-                filterContext.HttpContext.Items["CookieConsent"] = cookieData;
+                filterContext.HttpContext.Items[CookieManager.ConsentCookieName] = cookieData;
             }
         }
 
@@ -153,12 +149,12 @@ namespace SmartStore.Web.Framework.Filters
             if (!filterContext.Result.IsHtmlViewResult())
                 return;
 
-            // Always render the child action because of output caching.
-            _widgetProvider.Value.RegisterAction(
-                new[] { "body_end_html_tag_before" },
-                "CookieManager",
-                "Common",
-                new { area = "" });
+            // #157 (IWidgetProvider, UI/): always render the widget because of output caching.
+            // filterContext.HttpContext.RequestServices.GetRequiredService<IWidgetProvider>().RegisterAction(
+            //     new[] { "body_end_html_tag_before" },
+            //     "CookieManager",
+            //     "Common",
+            //     new { area = "" });
         }
 
         public void OnResultExecuted(ResultExecutedContext filterContext)

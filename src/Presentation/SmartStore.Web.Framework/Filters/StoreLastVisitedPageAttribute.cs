@@ -1,5 +1,7 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
@@ -8,48 +10,39 @@ using SmartStore.Services.Customers;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class StoreLastVisitedPageAttribute : FilterAttribute, IActionFilter
+    public class StoreLastVisitedPageAttribute : ActionFilterAttribute
     {
-        public Lazy<IWebHelper> WebHelper { get; set; }
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<CustomerSettings> CustomerSettings { get; set; }
-        public Lazy<IGenericAttributeService> GenericAttributeService { get; set; }
-        public Lazy<IUserAgent> UserAgent { get; set; }
-        public Lazy<ICustomerService> CustomerService { get; set; }
-
-        public virtual void OnActionExecuting(ActionExecutingContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            if (filterContext == null || filterContext.HttpContext == null || filterContext.HttpContext.Request == null)
-                return;
-
-            // Don't apply filter to child methods.
-            if (filterContext.IsChildAction)
+            if (filterContext?.HttpContext?.Request == null)
                 return;
 
             // Only GET requests.
-            if (!String.Equals(filterContext.HttpContext.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+            if (!HttpMethods.IsGet(filterContext.HttpContext.Request.Method))
                 return;
 
-            if (!CustomerSettings.Value.StoreLastVisitedPage)
+            var services = filterContext.HttpContext.RequestServices;
+
+            if (!services.GetRequiredService<CustomerSettings>().StoreLastVisitedPage)
                 return;
 
-            var customer = WorkContext.Value.CurrentCustomer;
+            var customer = services.GetRequiredService<IWorkContext>().CurrentCustomer;
 
             if (customer == null || customer.Deleted || customer.IsSystemAccount)
                 return;
 
-            var pageUrl = WebHelper.Value.GetThisPageUrl(true);
-            var userAgent = UserAgent.Value.RawValue;
+            var pageUrl = services.GetRequiredService<IWebHelper>().GetThisPageUrl(true);
+            var userAgent = services.GetRequiredService<IUserAgent>().RawValue;
 
             if (pageUrl.HasValue())
             {
                 var previousPageUrl = customer.GetAttribute<string>(SystemCustomerAttributeNames.LastVisitedPage);
                 if (!pageUrl.IsCaseInsensitiveEqual(previousPageUrl))
                 {
-                    GenericAttributeService.Value.SaveAttribute(customer, SystemCustomerAttributeNames.LastVisitedPage, pageUrl);
+                    services.GetRequiredService<IGenericAttributeService>().SaveAttribute(customer, SystemCustomerAttributeNames.LastVisitedPage, pageUrl);
                 }
             }
 
@@ -61,7 +54,7 @@ namespace SmartStore.Web.Framework.Filters
                     try
                     {
                         customer.LastUserAgent = userAgent;
-                        CustomerService.Value.UpdateCustomer(customer);
+                        services.GetRequiredService<ICustomerService>().UpdateCustomer(customer);
                     }
                     catch (InvalidOperationException ioe)
                     {
@@ -73,10 +66,6 @@ namespace SmartStore.Web.Framework.Filters
                     }
                 }
             }
-        }
-
-        public virtual void OnActionExecuted(ActionExecutedContext filterContext)
-        {
         }
     }
 }

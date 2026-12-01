@@ -1,20 +1,18 @@
-﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Services.Helpers;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class JsonNetAttribute : FilterAttribute, IActionFilter
+    /// <summary>
+    /// Replaces a <see cref="JsonResult"/> with a <see cref="JsonNetResult"/>, which serializes with Json.NET and the shop's time zone.
+    /// </summary>
+    public class JsonNetAttribute : ActionFilterAttribute
     {
-        public Lazy<IDateTimeHelper> DateTimeHelper { get; set; }
-
-        public void OnActionExecuting(ActionExecutingContext filterContext)
-        {
-        }
-
-        public void OnActionExecuted(ActionExecutedContext filterContext)
+        public override void OnActionExecuted(ActionExecutedContext filterContext)
         {
             if (!DataSettings.DatabaseIsInstalled())
                 return;
@@ -22,24 +20,17 @@ namespace SmartStore.Web.Framework.Filters
             if (filterContext?.HttpContext?.Request == null)
                 return;
 
-            // Don't apply filter to child methods.
-            if (filterContext.IsChildAction)
-                return;
-
             // Handle JsonResult only.
-            if (filterContext.Result.GetType() != typeof(JsonResult))
+            if (filterContext.Result?.GetType() != typeof(JsonResult))
                 return;
 
-            var jsonResult = filterContext.Result as JsonResult;
+            var jsonResult = (JsonResult)filterContext.Result;
 
-            filterContext.Result = new JsonNetResult(DateTimeHelper.Value)
+            filterContext.Result = new JsonNetResult(filterContext.HttpContext.RequestServices.GetRequiredService<IDateTimeHelper>())
             {
-                Data = jsonResult.Data,
+                Data = jsonResult.Value,
                 ContentType = jsonResult.ContentType,
-                ContentEncoding = jsonResult.ContentEncoding,
-                JsonRequestBehavior = jsonResult.JsonRequestBehavior,
-                MaxJsonLength = jsonResult.MaxJsonLength,
-                RecursionLimit = jsonResult.RecursionLimit
+                StatusCode = jsonResult.StatusCode
             };
         }
     }

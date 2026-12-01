@@ -1,24 +1,34 @@
-﻿using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 
 namespace SmartStore.Web.Framework.Modelling
 {
     /// <summary>
-    /// Allows redirects from within child actions while keeping TempData
+    /// Redirects while keeping TempData (MVC 5 used it to redirect from within child actions).
     /// </summary>
-    public class PermissiveRedirectResult : ActionResult
+    public class PermissiveRedirectResult : RedirectResult
     {
-        private readonly string _url;
-
         public PermissiveRedirectResult(string url)
+            : base(url)
         {
-            _url = url;
         }
 
-        public override void ExecuteResult(ControllerContext context)
+        public override void ExecuteResult(ActionContext context)
         {
-            var url = UrlHelper.GenerateContentUrl(_url, context.HttpContext);
-            context.Controller.TempData.Keep();
-            context.HttpContext.Response.Redirect(url, false);
+            KeepTempData(context);
+            base.ExecuteResult(context);
+        }
+
+        public override System.Threading.Tasks.Task ExecuteResultAsync(ActionContext context)
+        {
+            KeepTempData(context);
+            return base.ExecuteResultAsync(context);
+        }
+
+        private static void KeepTempData(ActionContext context)
+        {
+            var factory = (Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionaryFactory)context.HttpContext.RequestServices
+                .GetService(typeof(Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionaryFactory));
+            factory?.GetTempData(context.HttpContext).Keep();
         }
     }
 }

@@ -1,11 +1,11 @@
-﻿using System.Web;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Services.Pdf;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.Pdf
 {
-    public class PdfResult : ActionResult
+    public class PdfResult : IActionResult
     {
         private const string ContentType = "application/pdf";
 
@@ -26,25 +26,18 @@ namespace SmartStore.Web.Framework.Pdf
         /// </summary>
         public string FileName { get; set; }
 
-        protected HttpResponseBase PrepareResponse(HttpResponseBase response)
-        {
-            response.ContentType = ContentType;
-
-            if (FileName.HasValue())
-            {
-                response.AddHeader("Content-Disposition", "attachment; filename=\"{0}\"".FormatCurrent(PathHelper.SanitizeFileName(FileName)));
-            }
-
-            response.AddHeader("Content-Type", ContentType);
-
-            return response;
-        }
-
-        public override void ExecuteResult(ControllerContext context)
+        public Task ExecuteResultAsync(ActionContext context)
         {
             var buffer = Converter.Convert(Settings);
-            var response = PrepareResponse(context.HttpContext.Response);
-            response.OutputStream.Write(buffer, 0, buffer.Length);
+
+            // FileContentResult sets Content-Type and, with a name, Content-Disposition: attachment.
+            var result = new FileContentResult(buffer, ContentType);
+            if (FileName.HasValue())
+            {
+                result.FileDownloadName = PathHelper.SanitizeFileName(FileName);
+            }
+
+            return result.ExecuteResultAsync(context);
         }
     }
 }

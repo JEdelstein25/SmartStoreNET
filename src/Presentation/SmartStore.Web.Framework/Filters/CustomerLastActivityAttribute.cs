@@ -1,17 +1,16 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Services.Customers;
 
 namespace SmartStore.Web.Framework.Filters
 {
-    public class CustomerLastActivityAttribute : FilterAttribute, IActionFilter
+    public class CustomerLastActivityAttribute : ActionFilterAttribute
     {
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<ICustomerService> CustomerService { get; set; }
-
-        public virtual void OnActionExecuting(ActionExecutingContext filterContext)
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             if (!DataSettings.DatabaseIsInstalled())
                 return;
@@ -19,13 +18,11 @@ namespace SmartStore.Web.Framework.Filters
             if (filterContext?.HttpContext?.Request == null)
                 return;
 
-            if (filterContext.IsChildAction)
+            if (!HttpMethods.IsGet(filterContext.HttpContext.Request.Method))
                 return;
 
-            if (!String.Equals(filterContext.HttpContext.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
-                return;
-
-            var customer = WorkContext.Value.CurrentCustomer;
+            var services = filterContext.HttpContext.RequestServices;
+            var customer = services.GetRequiredService<IWorkContext>().CurrentCustomer;
 
             // Update last activity date.
             if (customer != null && !customer.Deleted && !customer.IsSystemAccount && customer.LastActivityDateUtc.AddMinutes(1.0) < DateTime.UtcNow)
@@ -33,7 +30,7 @@ namespace SmartStore.Web.Framework.Filters
                 try
                 {
                     customer.LastActivityDateUtc = DateTime.UtcNow;
-                    CustomerService.Value.UpdateCustomer(customer);
+                    services.GetRequiredService<ICustomerService>().UpdateCustomer(customer);
                 }
                 catch (InvalidOperationException ioe)
                 {
@@ -44,10 +41,6 @@ namespace SmartStore.Web.Framework.Filters
                     }
                 }
             }
-        }
-
-        public virtual void OnActionExecuted(ActionExecutedContext filterContext)
-        {
         }
     }
 }

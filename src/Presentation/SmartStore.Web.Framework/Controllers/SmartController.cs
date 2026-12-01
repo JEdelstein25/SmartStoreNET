@@ -1,19 +1,20 @@
-﻿using System;
-using System.Web;
-using System.Web.Mvc;
+using System;
+using System.Net;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Services;
 using SmartStore.Web.Framework.Filters;
-using SmartStore.Web.Framework.Localization;
-using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Controllers
 {
     /// <remarks>
-    /// <see cref="FilterAttribute.Order"/> for <see cref="JsonNetAttribute"/> must be -1, otherwise <see cref="JsonNetResult.ExecuteResult(ControllerContext)"/> is not executed.
+    /// <see cref="JsonNetAttribute"/> has order -1 so that it replaces a <see cref="JsonResult"/> after every other action filter ran.
+    /// <see cref="HandleExceptionFilter"/> is added to every SmartController by <see cref="SmartMvcOptionsSetup"/>.
     /// </remarks>
-    [SetWorkingCulture(Order = 2)]
+    // #152: [SetWorkingCulture(Order = 2)] (Localization/).
     [JsonNet(Order = -1)] // Run first (OnActionExecuted)
     [Notify(Order = 1000)] // Run last (OnResultExecuting)
     public abstract partial class SmartController : Controller
@@ -93,7 +94,7 @@ namespace SmartStore.Web.Framework.Controllers
                 LogException(exception);
             }
 
-            Services.Notifier.Error(HttpUtility.HtmlEncode(exception.ToAllMessages()), durable);
+            Services.Notifier.Error(WebUtility.HtmlEncode(exception.ToAllMessages()), durable);
         }
 
         /// <summary>
@@ -139,14 +140,15 @@ namespace SmartStore.Web.Framework.Controllers
         protected virtual ActionResult RedirectToReferrer(string referrer, Func<ActionResult> fallbackResult)
         {
             bool skipLocalCheck = false;
+            var urlReferrer = Request.GetTypedHeaders().Referer;
 
-            if (referrer.IsEmpty() && Request.UrlReferrer != null && Request.UrlReferrer.ToString().HasValue())
+            if (referrer.IsEmpty() && urlReferrer != null && urlReferrer.IsAbsoluteUri)
             {
-                referrer = Request.UrlReferrer.ToString();
+                referrer = urlReferrer.ToString();
                 if (referrer.HasValue())
                 {
-                    var domain1 = (new Uri(referrer)).GetLeftPart(UriPartial.Authority);
-                    var domain2 = this.Request.Url.GetLeftPart(UriPartial.Authority);
+                    var domain1 = urlReferrer.GetLeftPart(UriPartial.Authority);
+                    var domain2 = Request.Scheme + Uri.SchemeDelimiter + Request.Host.Value;
                     if (domain1.IsCaseInsensitiveEqual(domain2))
                     {
                         // always allow fully qualified urls from local host
@@ -175,7 +177,7 @@ namespace SmartStore.Web.Framework.Controllers
                 return fallbackResult();
             }
 
-            return HttpNotFound();
+            return NotFound();
         }
 
         /// <summary>
@@ -189,27 +191,20 @@ namespace SmartStore.Web.Framework.Controllers
 
             var actionName = isPlugin ? "ConfigurePlugin" : "ConfigureProvider";
 
-            if (ControllerContext.IsChildAction)
-            {
-                var url = Url.Action(actionName, "Plugin", new { systemName, area = "Admin" });
-                return new PermissiveRedirectResult(url);
-            }
-
             return RedirectToAction(actionName, "Plugin", new { systemName, area = "Admin" });
         }
 
         /// <summary>
-        /// On exception
+        /// Logs an exception that the action threw.
         /// </summary>
-        /// <param name="filterContext">Filter context</param>
-        protected override void OnException(ExceptionContext filterContext)
+        public override void OnActionExecuted(ActionExecutedContext context)
         {
-            if (filterContext.Exception != null)
+            if (context.Exception != null)
             {
-                LogException(filterContext.Exception);
+                LogException(context.Exception);
             }
 
-            base.OnException(filterContext);
+            base.OnActionExecuted(context);
         }
 
         /// <summary>
@@ -220,28 +215,5 @@ namespace SmartStore.Web.Framework.Controllers
         {
             Logger.Error(ex);
         }
-
-        ///// <summary>
-        ///// Creates a <see cref="JsonResult"/> object that serializes the specified object to JavaScript Object Notation (JSON) format using the content type, 
-        ///// content encoding, and the JSON request behavior.
-        ///// </summary>
-        ///// <param name="data">The JavaScript object graph to serialize.</param>
-        ///// <param name="contentType">The content type (MIME type).</param>
-        ///// <param name="contentEncoding">The content encoding.</param>
-        ///// <param name="behavior">The JSON request behavior</param>
-        ///// <returns>The result object that serializes the specified object to JSON format.</returns>
-        ///// <remarks>
-        ///// This overridden method internally uses the Json.NET library for serialization.
-        ///// </remarks>
-        //protected override JsonResult Json(object data, string contentType, Encoding contentEncoding, JsonRequestBehavior behavior)
-        //{
-        //	return new JsonNetResult(Services.DateTimeHelper)
-        //	{
-        //		Data = data,
-        //		ContentType = contentType,
-        //		ContentEncoding = contentEncoding,
-        //		JsonRequestBehavior = behavior
-        //	};
-        //}
     }
 }

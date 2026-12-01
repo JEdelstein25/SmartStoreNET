@@ -1,22 +1,36 @@
-﻿using System;
+using System;
 using System.Net;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Logging;
 
 namespace SmartStore.Web.Framework.Filters
 {
+    /// <summary>
+    /// Renders the Error view for an unhandled exception of a <see cref="Controllers.SmartController"/> action
+    /// and the NotFound view for a 404 result. In development, exceptions go to the developer exception page instead,
+    /// as MVC 5 did with custom errors off.
+    /// </summary>
     public class HandleExceptionFilter : IActionFilter, IExceptionFilter
     {
         private readonly ILoggerFactory _loggerFactory;
         private readonly Lazy<IWorkContext> _workContext;
+        private readonly IWebHostEnvironment _hostEnvironment;
 
-        public HandleExceptionFilter(ILoggerFactory loggerFactory, Lazy<IWorkContext> workContext)
+        public HandleExceptionFilter(ILoggerFactory loggerFactory, Lazy<IWorkContext> workContext, IWebHostEnvironment hostEnvironment)
         {
             _loggerFactory = loggerFactory;
             _workContext = workContext;
+            _hostEnvironment = hostEnvironment;
         }
 
         public virtual void OnActionExecuting(ActionExecutingContext filterContext)
@@ -25,22 +39,18 @@ namespace SmartStore.Web.Framework.Filters
 
         public virtual void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            if (filterContext.IsChildAction)
-                return;
-
-            if (filterContext.Result is HttpStatusCodeResult statusCodeResult && statusCodeResult.StatusCode == 404)
+            if (filterContext.Result is IStatusCodeActionResult statusCodeResult && statusCodeResult.StatusCode == 404 && !(filterContext.Result is ViewResult))
             {
-                // Handle not found (404) from within the MVC pipeline (only called when HttpNotFoundResult is returned from actions)
+                // Handle not found (404) from within the MVC pipeline (only called when NotFound() is returned from actions)
                 filterContext.Result = Create404Result(filterContext);
 
                 _workContext.Value.IsAdmin = false;
-
             }
         }
 
         public void OnException(ExceptionContext filterContext)
         {
-            if (filterContext.ExceptionHandled || !filterContext.HttpContext.IsCustomErrorEnabled)
+            if (filterContext.ExceptionHandled || _hostEnvironment.IsDevelopment())
                 return;
 
             var exception = filterContext.Exception;
@@ -50,72 +60,60 @@ namespace SmartStore.Web.Framework.Filters
                 LogException(exception, filterContext);
             }
 
-            if (!filterContext.IsChildAction)
+            var controllerName = (string)filterContext.RouteData.Values["controller"];
+            var actionName = (string)filterContext.RouteData.Values["action"];
+
+            // if the request is AJAX return JSON data
+            if (filterContext.HttpContext.Request.IsAjaxRequest())
             {
-                var controllerName = filterContext.RouteData.GetRequiredString("controller");
-                var actionName = filterContext.RouteData.GetRequiredString("action");
-
-                // if the request is AJAX return JSON data
-                if (filterContext.HttpContext.Request.IsAjaxRequest())
+                filterContext.Result = new JsonResult(new
                 {
-                    filterContext.Result = new JsonResult
-                    {
-                        JsonRequestBehavior = JsonRequestBehavior.AllowGet,
-                        Data = new
-                        {
-                            error = true,
-                            controller = controllerName,
-                            action = actionName,
-                            message = exception.Message
-                        }
-                    };
-                }
-                else
+                    error = true,
+                    controller = controllerName,
+                    action = actionName,
+                    message = exception.Message
+                })
                 {
-                    filterContext.Result = new ViewResult
-                    {
-                        ViewName = "Error",
-                        MasterName = (string)null,
-                        ViewData = new ViewDataDictionary<HandleErrorInfo>(new HandleErrorInfo(exception, controllerName, actionName)),
-                        TempData = filterContext.Controller.TempData
-                    };
-
-                    _workContext.Value.IsAdmin = false;
-                }
-
-                filterContext.ExceptionHandled = true;
-
-                var response = filterContext.RequestContext.HttpContext.Response;
-
-                response.Clear();
-                response.StatusCode = 500;
-                // Truncate message to avoid ArgumentOutOfRangeException.
-                response.StatusDescription = exception.Message?.Truncate(512);
-                response.TrySkipIisCustomErrors = true;
+                    StatusCode = StatusCodes.Status500InternalServerError
+                };
             }
+            else
+            {
+                filterContext.Result = CreateViewResult(filterContext, "Error", new HandleErrorInfo(exception, controllerName, actionName), StatusCodes.Status500InternalServerError);
+
+                _workContext.Value.IsAdmin = false;
+            }
+
+            filterContext.ExceptionHandled = true;
         }
 
-        protected internal static ActionResult Create404Result(ControllerContext context)
+        protected internal static IActionResult Create404Result(ActionContext context)
         {
-            var controllerName = context.RouteData.GetRequiredString("controller");
-            var actionName = context.RouteData.GetRequiredString("action");
+            var controllerName = (string)context.RouteData.Values["controller"];
+            var actionName = (string)context.RouteData.Values["action"];
 
-            var response = context.RequestContext.HttpContext.Response;
+            return CreateViewResult(
+                context,
+                "NotFound",
+                // Same argument order as MVC 5 (action name in the controller name slot).
+                new HandleErrorInfo(new InvalidOperationException("The resource does not exist."), actionName, controllerName),
+                (int)HttpStatusCode.NotFound);
+        }
 
-            //response.Clear();
-            response.StatusCode = (int)HttpStatusCode.NotFound;
-            response.TrySkipIisCustomErrors = true;
+        private static ViewResult CreateViewResult(ActionContext context, string viewName, HandleErrorInfo model, int statusCode)
+        {
+            var services = context.HttpContext.RequestServices;
 
             return new ViewResult
             {
-                ViewName = "NotFound",
-                MasterName = (string)null,
-                ViewData = new ViewDataDictionary<HandleErrorInfo>(new HandleErrorInfo(new HttpException(404, "The resource does not exist."), actionName, controllerName)),
-                TempData = context.Controller.TempData
+                ViewName = viewName,
+                StatusCode = statusCode,
+                ViewData = new ViewDataDictionary<HandleErrorInfo>(services.GetRequiredService<IModelMetadataProvider>(), context.ModelState) { Model = model },
+                TempData = services.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(context.HttpContext)
             };
         }
 
-        protected void LogException(Exception exception, ControllerContext context)
+        protected void LogException(Exception exception, ExceptionContext context)
         {
             if (exception == null)
                 return;
@@ -123,14 +121,10 @@ namespace SmartStore.Web.Framework.Filters
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            //// ignore 404 HTTP errors
-            //var httpException = exception as HttpException;
-            //if (httpException != null && httpException.GetHttpCode() == 404)
-            //	return;
-
             try
             {
-                var logger = _loggerFactory.GetLogger(context.Controller.GetType());
+                var controllerType = (context.ActionDescriptor as Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor)?.ControllerTypeInfo.AsType() ?? typeof(HandleExceptionFilter);
+                var logger = _loggerFactory.GetLogger(controllerType);
                 logger.Error(exception);
             }
             catch

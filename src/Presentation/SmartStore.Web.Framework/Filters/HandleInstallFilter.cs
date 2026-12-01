@@ -1,15 +1,15 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Data;
 
 namespace SmartStore.Web.Framework.Filters
 {
     public class HandleInstallFilter : IAuthorizationFilter
     {
-        public void OnAuthorization(AuthorizationContext filterContext)
+        public void OnAuthorization(AuthorizationFilterContext filterContext)
         {
-            var controllerName = filterContext.ActionDescriptor.ControllerDescriptor.ControllerName;
-            var actionName = filterContext.ActionDescriptor.ActionName;
+            var controllerName = (string)filterContext.RouteData.Values["controller"];
+            var actionName = (string)filterContext.RouteData.Values["action"];
 
             if (controllerName == "Install" && actionName != "Index" && filterContext.HttpContext.Request.IsAjaxRequest())
             {
@@ -19,11 +19,7 @@ namespace SmartStore.Web.Framework.Filters
 
             if (!DataSettings.DatabaseIsInstalled() && controllerName != "Install")
             {
-                filterContext.Result = new RedirectToRouteResult(
-                    new RouteValueDictionary {
-                        { "Controller", "Install" },
-                        { "Action", "Index" }
-                    });
+                filterContext.Result = new RedirectToActionResult("Index", "Install", null);
             }
         }
     }

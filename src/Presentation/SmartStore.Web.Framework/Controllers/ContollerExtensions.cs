@@ -1,62 +1,29 @@
-﻿using System.Globalization;
 using System.IO;
-using System.Web.Mvc;
-using System.Web.Mvc.Html;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services.Common;
 using SmartStore.Services.Stores;
 using SmartStore.Utilities;
-using SmartStore.Web.Framework.Modelling.Results;
 
 #pragma warning disable 1573
 
 namespace SmartStore.Web.Framework.Controllers
 {
+    // InvokeAction and RootActionView are gone: ASP.NET Core has no child actions (view components replace them, #157).
     public static class ContollerExtensions
     {
-        #region InvokeAction
-
-        public static MvcHtmlString InvokeAction(this ControllerBase controller, string actionName, string controllerName = null, RouteValueDictionary routeValues = null)
-        {
-            Guard.NotNull(controller, nameof(controller));
-            Guard.NotEmpty(actionName, nameof(actionName));
-
-            using (StringWriter writer = new StringWriter(CultureInfo.CurrentCulture))
-            {
-                InvokeAction(controller, writer, actionName, controllerName, routeValues);
-                return MvcHtmlString.Create(writer.ToString());
-            }
-        }
-
-        public static void InvokeAction(this ControllerBase controller, TextWriter writer, string actionName, string controllerName = null, RouteValueDictionary routeValues = null)
-        {
-            Guard.NotNull(controller, nameof(controller));
-            Guard.NotNull(writer, nameof(writer));
-            Guard.NotEmpty(actionName, nameof(actionName));
-
-            var viewContext = new ViewContext(
-                controller.ControllerContext,
-                new WebFormView(controller.ControllerContext, "tmp"),
-                controller.ViewData,
-                controller.TempData,
-                writer
-            );
-
-            var htmlHelper = new HtmlHelper(viewContext, new ViewPage());
-            htmlHelper.RenderAction(actionName, controllerName, routeValues);
-        }
-
-        #endregion
-
         #region Render view
 
         /// <summary>
         /// Render partial view to string
         /// </summary>
         /// <returns>Result</returns>
-        public static string RenderPartialViewToString(this ControllerBase controller)
+        public static string RenderPartialViewToString(this Controller controller)
         {
             return RenderPartialViewToString(controller, null, null, null);
         }
@@ -67,7 +34,7 @@ namespace SmartStore.Web.Framework.Controllers
         /// <param name="controller"></param>
         /// <param name="viewName">View name</param>
         /// <returns>Result</returns>
-        public static string RenderPartialViewToString(this ControllerBase controller, string viewName)
+        public static string RenderPartialViewToString(this Controller controller, string viewName)
         {
             return RenderPartialViewToString(controller, viewName, null, null);
         }
@@ -78,7 +45,7 @@ namespace SmartStore.Web.Framework.Controllers
         /// <param name="controller"></param>
         /// <param name="model">Model</param>
         /// <returns>Result</returns>
-        public static string RenderPartialViewToString(this ControllerBase controller, object model)
+        public static string RenderPartialViewToString(this Controller controller, object model)
         {
             return RenderPartialViewToString(controller, null, model, null);
         }
@@ -90,7 +57,7 @@ namespace SmartStore.Web.Framework.Controllers
         /// <param name="viewName">View name</param>
         /// <param name="model">Model</param>
         /// <returns>Result</returns>
-        public static string RenderPartialViewToString(this ControllerBase controller, string viewName, object model)
+        public static string RenderPartialViewToString(this Controller controller, string viewName, object model)
         {
             return RenderPartialViewToString(controller, viewName, model, null);
         }
@@ -103,11 +70,8 @@ namespace SmartStore.Web.Framework.Controllers
         /// <param name="model">Model</param>
         /// <param name="additionalViewData">Additional view data</param>
         /// <returns>Result</returns>
-        public static string RenderPartialViewToString(this ControllerBase controller, string viewName, object model, object additionalViewData)
+        public static string RenderPartialViewToString(this Controller controller, string viewName, object model, object additionalViewData)
         {
-            if (viewName.IsEmpty())
-                viewName = controller.ControllerContext.RouteData.GetRequiredString("action");
-
             controller.ViewData.Model = model;
 
             if (additionalViewData != null)
@@ -120,26 +84,16 @@ namespace SmartStore.Web.Framework.Controllers
                 }
             }
 
-            using (var sw = new StringWriter())
-            {
-                ViewEngineResult viewResult = System.Web.Mvc.ViewEngines.Engines.FindPartialView(controller.ControllerContext, viewName.EmptyNull());
-
-                ThrowIfViewNotFound(viewResult, viewName);
-
-                var viewContext = new ViewContext(controller.ControllerContext, viewResult.View, controller.ViewData, controller.TempData, sw);
-                viewResult.View.Render(viewContext, sw);
-
-                return sw.GetStringBuilder().ToString();
-            }
+            return RenderView(controller, viewName, false);
         }
 
         /// <summary>
         /// Render view to string
         /// </summary>
         /// <returns>Result</returns>
-        public static string RenderViewToString(this ControllerBase controller)
+        public static string RenderViewToString(this Controller controller)
         {
-            return RenderViewToString(controller, null, null, null);
+            return RenderViewToString(controller, null, null);
         }
 
         /// <summary>
@@ -147,9 +101,9 @@ namespace SmartStore.Web.Framework.Controllers
         /// </summary>
         /// <param name="model">Model</param>
         /// <returns>Result</returns>
-        public static string RenderViewToString(this ControllerBase controller, object model)
+        public static string RenderViewToString(this Controller controller, object model)
         {
-            return RenderViewToString(controller, null, null, model);
+            return RenderViewToString(controller, null, model);
         }
 
         /// <summary>
@@ -157,135 +111,55 @@ namespace SmartStore.Web.Framework.Controllers
         /// </summary>
         /// <param name="viewName">View name</param>
         /// <returns>Result</returns>
-        public static string RenderViewToString(this ControllerBase controller, string viewName)
+        public static string RenderViewToString(this Controller controller, string viewName)
         {
-            return RenderViewToString(controller, viewName, null, null);
+            return RenderViewToString(controller, viewName, null);
         }
 
         /// <summary>
-        /// Render view to string
+        /// Render view to string. The view sets its layout (ASP.NET Core has no master name).
         /// </summary>
         /// <param name="viewName">View name</param>
         /// <param name="model">Model</param>
         /// <returns>Result</returns>
-        public static string RenderViewToString(this ControllerBase controller, string viewName, string masterName)
+        public static string RenderViewToString(this Controller controller, string viewName, object model)
         {
-            return RenderViewToString(controller, viewName, masterName, null);
-        }
-
-        /// <summary>
-        /// Render view to string
-        /// </summary>
-        /// <param name="viewName">View name</param>
-        /// <param name="masterName">Master name</param>
-        /// <param name="model">Model</param>
-        /// <returns>Result</returns>
-        public static string RenderViewToString(this ControllerBase controller, string viewName, string masterName, object model)
-        {
-            if (viewName.IsEmpty())
-                viewName = controller.ControllerContext.RouteData.GetRequiredString("action");
-
             controller.ViewData.Model = model;
 
-            using (var sw = new StringWriter())
-            {
-                var viewResult = System.Web.Mvc.ViewEngines.Engines.FindView(controller.ControllerContext, viewName.EmptyNull(), masterName.EmptyNull());
-
-                ThrowIfViewNotFound(viewResult, viewName);
-
-                var viewContext = new ViewContext(controller.ControllerContext, viewResult.View, controller.ViewData, controller.TempData, sw);
-                viewResult.View.Render(viewContext, sw);
-
-                return sw.GetStringBuilder().ToString();
-            }
+            return RenderView(controller, viewName, true);
         }
 
-        private static void ThrowIfViewNotFound(ViewEngineResult viewResult, string viewName)
+        private static string RenderView(Controller controller, string viewName, bool isMainPage)
         {
+            var context = controller.ControllerContext;
+
+            if (viewName.IsEmpty())
+                viewName = context.ActionDescriptor.ActionName;
+
+            var viewEngine = context.HttpContext.RequestServices.GetRequiredService<ICompositeViewEngine>();
+
+            // A path ("~/Views/..." or "Product.cshtml") is found by GetView, a name by FindView.
+            var viewResult = viewEngine.GetView(null, viewName, isMainPage);
+            if (!viewResult.Success)
+            {
+                viewResult = viewEngine.FindView(context, viewName, isMainPage);
+            }
+
             // if view not found, throw an exception with searched locations
-            if (viewResult.View == null)
+            if (!viewResult.Success)
             {
                 throw new ViewNotFoundException(viewName, viewResult.SearchedLocations);
             }
-        }
 
-        #endregion
-
-        #region RootActionView
-
-        /// <summary>
-        /// Creates a <see cref="ViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static ViewResult RootActionView(this Controller controller, string viewName)
-        {
-            return RootActionView(controller, viewName, (string)null, null);
-        }
-
-        /// <summary>
-        /// Creates a <see cref="ViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static ViewResult RootActionView(this Controller controller, string viewName, string masterName)
-        {
-            return RootActionView(controller, viewName, masterName, null);
-        }
-
-        /// <summary>
-        /// Creates a <see cref="ViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static ViewResult RootActionView(this Controller controller, string viewName, object model)
-        {
-            return RootActionView(controller, viewName, (string)null, model);
-        }
-
-        /// <summary>
-        /// Creates a <see cref="ViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static ViewResult RootActionView(this Controller controller, string viewName, string masterName, object model)
-        {
-            Guard.NotEmpty(viewName, nameof(viewName));
-
-            if (model != null)
+            using (var sw = new StringWriter())
             {
-                controller.ViewData.Model = model;
+                var viewContext = new ViewContext(context, viewResult.View, controller.ViewData, controller.TempData, sw, new HtmlHelperOptions());
+
+                // Razor writes the view into the StringWriter; there is no request I/O to block on.
+                viewResult.View.RenderAsync(viewContext).GetAwaiter().GetResult();
+
+                return sw.ToString();
             }
-
-            return new RootActionViewResult
-            {
-                ViewName = viewName,
-                MasterName = masterName,
-                ViewData = controller.ViewData,
-                TempData = controller.TempData,
-                ViewEngineCollection = controller.ViewEngineCollection
-            };
-        }
-
-        /// <summary>
-        /// Creates a <see cref="PartialViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static PartialViewResult RootActionPartialView(this Controller controller, string viewName)
-        {
-            return RootActionPartialView(controller, viewName, null);
-        }
-
-        /// <summary>
-        /// Creates a <see cref="PartialViewResult"/> object using the root actions's <see cref="ControllerContext"/> for view resolution.
-        /// </summary>
-        public static PartialViewResult RootActionPartialView(this Controller controller, string viewName, object model)
-        {
-            Guard.NotEmpty(viewName, nameof(viewName));
-
-            if (model != null)
-            {
-                controller.ViewData.Model = model;
-            }
-
-            return new RootActionPartialViewResult
-            {
-                ViewName = viewName,
-                ViewData = controller.ViewData,
-                TempData = controller.TempData,
-                ViewEngineCollection = controller.ViewEngineCollection
-            };
         }
 
         #endregion
@@ -297,7 +171,7 @@ namespace SmartStore.Web.Framework.Controllers
         /// <param name="storeService">Store service</param>
         /// <param name="workContext">Work context</param>
         /// <returns>Store ID; 0 if we are in a shared mode</returns>
-        public static int GetActiveStoreScopeConfiguration(this IController controller, IStoreService storeService, IWorkContext workContext)
+        public static int GetActiveStoreScopeConfiguration(this ControllerBase controller, IStoreService storeService, IWorkContext workContext)
         {
             //ensure that we have 2 (or more) stores
             if (storeService.GetAllStores().Count < 2)

@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Moq;
+using NUnit.Framework;
+using SmartStore.Core.Data;
+using SmartStore.Core.Localization;
+using SmartStore.Core.Plugins;
+using SmartStore.Web.Framework.Controllers;
+using SmartStore.Web.Framework.Filters;
+
+namespace SmartStore.Web.Framework.Tests.Filters
+{
+    public class FilterTestSmartController : SmartController
+    {
+        public IActionResult Throw() => throw new InvalidOperationException("boom");
+
+        public IActionResult HasServices() => Content(Services == null ? "no" : "yes");
+    }
+
+    public class FilterTestPublicController : PublicControllerBase
+    {
+        public IActionResult Index() => Content("");
+    }
+
+    public class FilterTestPlainController : Controller
+    {
+        public IActionResult Index() => Content("");
+    }
+
+    [TestFixture]
+    public class MvcFilterRegistrationTests
+    {
+        private WebApplication _app;
+
+        [OneTimeSetUp]
+        public async Task SetUp()
+        {
+            // An installed shop: the framework adds its controller filters only then.
+            DataSettings.Current.DataProvider = "sqlserver";
+            DataSettings.Current.DataConnectionString = "Data Source=unreachable.invalid;Initial Catalog=smartstore;Connect Timeout=1";
+
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environments.Production });
+            builder.WebHost.UseTestServer();
+            builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["sm:EnableDynamicDiscovery"] = "false" });
+            builder.Services.AddControllers().AddApplicationPart(typeof(MvcFilterRegistrationTests).Assembly);
+            builder.Services.AddScoped(_ => new Mock<IProviderManager>().Object);
+            builder.Services.AddScoped<LocalizerEx>(_ => (key, languageId, args) => new LocalizedString(key));
+            builder.Host.UseSmartStoreEngine();
+
+            _app = builder.Build();
+            _app.MapControllerRoute("default", "{controller}/{action}");
+            await _app.StartAsync();
+        }
+
+        [OneTimeTearDown]
+        public async Task TearDown()
+        {
+            await _app.DisposeAsync();
+            DataSettings.Reload();
+        }
+
+        private IList<Type> FilterTypes<TController>()
+        {
+            var actions = _app.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
+            var action = actions.OfType<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()
+                .First(x => x.ControllerTypeInfo == typeof(TController));
+
+            return action.FilterDescriptors.Select(x => x.Filter is ServiceFilterAttribute sf ? sf.ServiceType : x.Filter.GetType()).ToList();
+        }
+
+        [Test]
+        public void Adds_framework_filters_by_controller_type()
+        {
+            Assert.That(FilterTypes<FilterTestSmartController>(), Does.Contain(typeof(HandleExceptionFilter)).And.Not.Contain(typeof(CookieConsentFilter)));
+            Assert.That(FilterTypes<FilterTestPublicController>(), Does.Contain(typeof(HandleExceptionFilter)).And.Contain(typeof(CookieConsentFilter)));
+            Assert.That(FilterTypes<FilterTestPlainController>(), Does.Not.Contain(typeof(HandleExceptionFilter)).And.Not.Contain(typeof(CookieConsentFilter)));
+        }
+
+        [Test]
+        public async Task Exception_of_an_ajax_action_becomes_json_error()
+        {
+            var client = _app.GetTestClient();
+            var request = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, "/FilterTestSmart/Throw");
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+
+            var response = await client.SendAsync(request);
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError), body);
+            Assert.That(body, Does.Contain("\"error\":true").And.Contain("boom"));
+        }
+
+        [Test]
+        public async Task Controllers_come_from_the_container()
+        {
+            var body = await _app.GetTestClient().GetStringAsync("/FilterTestSmart/HasServices");
+            Assert.That(body, Is.EqualTo("yes"));
+        }
+    }
+}
