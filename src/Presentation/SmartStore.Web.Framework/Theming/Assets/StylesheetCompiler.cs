@@ -2,8 +2,10 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
+using SmartStore.Core.Data;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Themes;
 using SmartStore.Utilities.Threading;
@@ -21,36 +23,34 @@ namespace SmartStore.Web.Framework.Theming.Assets
     {
         private readonly ISassCompiler _sassCompiler;
         private readonly IAssetCache _assetCache;
-        private readonly IThemeContext _themeContext;
-        private readonly IStoreContext _storeContext;
         private readonly IThemeRegistry _themeRegistry;
-        private readonly IThemeVariablesService _themeVarService;
         private readonly ICacheManager _cacheManager;
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IServiceProvider _services;
 
+        /// <param name="services">
+        /// Resolves the working theme, the store and the theme variables, which read the database, only once the shop is installed.
+        /// </param>
         public StylesheetCompiler(
             ISassCompiler sassCompiler,
             IAssetCache assetCache,
-            IThemeContext themeContext,
-            IStoreContext storeContext,
             IThemeRegistry themeRegistry,
-            IThemeVariablesService themeVarService,
             ICacheManager cacheManager,
-            IHttpContextAccessor httpContextAccessor)
+            IHttpContextAccessor httpContextAccessor,
+            IServiceProvider services)
         {
             _sassCompiler = sassCompiler;
             _assetCache = assetCache;
-            _themeContext = themeContext;
-            _storeContext = storeContext;
             _themeRegistry = themeRegistry;
-            _themeVarService = themeVarService;
             _cacheManager = cacheManager;
             _httpContextAccessor = httpContextAccessor;
+            _services = services;
         }
 
         /// <summary>
         /// Returns the CSS of the Sass file at <paramref name="path"/> (app-rooted or app-relative).
         /// A style validation request (<c>?validate</c>) compiles without the cache.
+        /// Before install, nothing is read from the database: a theme stylesheet compiles with its theme's default variables.
         /// </summary>
         /// <exception cref="DartSassHost.SassCompilationException">The stylesheet has an error.</exception>
         public string Compile(string path, bool minify)
@@ -61,8 +61,22 @@ namespace SmartStore.Web.Framework.Theming.Assets
             var validationMode = ThemeHelper.IsStyleValidationRequest(_httpContextAccessor.HttpContext);
             var isAdmin = appRelativePath.StartsWith("~/Administration/", StringComparison.OrdinalIgnoreCase);
 
-            var theme = _themeContext.CurrentTheme;
-            var themeVars = GetThemeVars(theme);
+            ThemeManifest theme;
+            string themeVars;
+
+            if (DataSettings.DatabaseIsInstalled())
+            {
+                theme = _services.GetRequiredService<IThemeContext>().CurrentTheme;
+                themeVars = GetThemeVars(theme);
+            }
+            else
+            {
+                // Before install, the working theme and the stored theme variables are unknown: a theme stylesheet compiles
+                // with its own theme's default variables, any other stylesheet without a theme.
+                theme = GetThemeOfPath(appRelativePath);
+                themeVars = theme != null ? ThemeVarsRepository.GetDefaultPreprocessorCss(theme) : string.Empty;
+            }
+
             var variablesHash = Hash(themeVars + "|" + minify + "|" + isAdmin);
 
             if (!validationMode)
@@ -111,8 +125,19 @@ namespace SmartStore.Web.Framework.Theming.Assets
                 return string.Empty;
             }
 
-            var repo = new ThemeVarsRepository(_themeVarService, _cacheManager, _httpContextAccessor.HttpContext);
-            return repo.GetPreprocessorCss(".scss", theme.ThemeName, _storeContext.CurrentStore.Id);
+            var repo = new ThemeVarsRepository(_services.GetRequiredService<IThemeVariablesService>(), _cacheManager, _httpContextAccessor.HttpContext);
+            return repo.GetPreprocessorCss(".scss", theme.ThemeName, _services.GetRequiredService<IStoreContext>().CurrentStore.Id);
+        }
+
+        private ThemeManifest GetThemeOfPath(string appRelativePath)
+        {
+            if (!ThemeHelper.PathIsInheritableThemeFile(appRelativePath))
+            {
+                return null;
+            }
+
+            ThemeHelper.TokenizePath(appRelativePath, out var themeName, out _, out _);
+            return _themeRegistry.GetThemeManifest(themeName);
         }
 
         /// <summary>

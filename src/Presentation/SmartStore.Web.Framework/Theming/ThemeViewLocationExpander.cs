@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Common;
 using SmartStore.Utilities;
@@ -63,7 +64,10 @@ namespace SmartStore.Web.Framework.Theming
             var actionContext = context.ActionContext;
             var services = actionContext.HttpContext.RequestServices;
 
-            var theme = services.GetService<IThemeContext>()?.CurrentTheme;
+            // The theme, the device and the language come from the database. Before install only the app's views are searched.
+            var installed = DataSettings.DatabaseIsInstalled();
+
+            var theme = installed ? services.GetService<IThemeContext>()?.CurrentTheme : null;
             if (theme != null)
             {
                 context.Values[ThemeKey] = theme.ThemeName;
@@ -79,6 +83,11 @@ namespace SmartStore.Web.Framework.Theming
                 {
                     context.Values[AdminKey] = "true";
                 }
+            }
+
+            if (!installed)
+            {
+                return;
             }
 
             if (services.GetService<IMobileDeviceHelper>()?.IsMobileDevice() == true)

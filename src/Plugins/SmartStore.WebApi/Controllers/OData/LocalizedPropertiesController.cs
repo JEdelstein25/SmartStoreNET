@@ -1,10 +1,10 @@
-﻿using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Services.Localization;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.OData
 {
@@ -13,44 +13,44 @@ namespace SmartStore.WebApi.Controllers.OData
     public class LocalizedPropertiesController : WebApiEntityController<LocalizedProperty, ILocalizedEntityService>
     {
         [WebApiQueryable]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Post(LocalizedProperty entity)
+        public IActionResult Post([FromBody] LocalizedProperty entity)
         {
             var result = Insert(entity, () => Service.InsertLocalizedProperty(entity));
             return result;
         }
 
         [WebApiQueryable]
-        public async Task<IHttpActionResult> Put(int key, LocalizedProperty entity)
+        public async Task<IActionResult> Put(int key, [FromBody] LocalizedProperty entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateLocalizedProperty(entity));
             return result;
         }
 
         [WebApiQueryable]
-        public async Task<IHttpActionResult> Patch(int key, Delta<LocalizedProperty> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<LocalizedProperty> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateLocalizedProperty(entity));
             return result;
         }
 
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteLocalizedProperty(entity));
             return result;
@@ -59,7 +59,7 @@ namespace SmartStore.WebApi.Controllers.OData
         #region Navigation properties
 
         [WebApiQueryable]
-        public IHttpActionResult GetLanguage(int key)
+        public IActionResult GetLanguage(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.Language));
         }

@@ -1,11 +1,10 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Directory
 {
@@ -20,11 +19,9 @@ namespace SmartStore.Admin.Models.Directory
         public IList<MeasureWeightLocalizedModel> Locales { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Measures.Weights.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Measures.Weights.Fields.SystemKeyword")]
-        [AllowHtml]
         public string SystemKeyword { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Measures.Weights.Fields.Ratio")]
@@ -42,7 +39,7 @@ namespace SmartStore.Admin.Models.Directory
     {
         public int LanguageId { get; set; }
 
-        [AllowHtml, SmartResourceDisplayName("Admin.Configuration.Measures.Weights.Fields.Name")]
+        [SmartResourceDisplayName("Admin.Configuration.Measures.Weights.Fields.Name")]
         public string Name { get; set; }
     }
 

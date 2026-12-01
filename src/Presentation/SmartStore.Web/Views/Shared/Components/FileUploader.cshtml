@@ -87,52 +87,54 @@
                  data-media-name="@file.MediaFile.Name"
                  @Html.Attr("data-entity-media-id", entityMediaId.ToString(), entityMediaId != 0)>
 
-                @FilePreviewTemplate(previewUrl, file.MediaFile.Name, file.MediaFile.MediaType)
+                @{ FilePreviewTemplate(previewUrl, file.MediaFile.Name, file.MediaFile.MediaType); }
             </div>
         }
     </div>
 
     <div class="file-preview-template d-none">
         <div class="fu-file-preview dz-image-preview shadow-sm">
-            @FilePreviewTemplate("", "", "")
+            @{ FilePreviewTemplate("", "", ""); }
         </div>
     </div>
 }
 
-@helper FilePreviewTemplate(string previewUrl, string fileName, string dataType)
-{
-    <span class="main-pic-badge badge badge-success">@T("FileUploader.MultiFiles.MainMediaFile")</span>
+@functions {
+    void FilePreviewTemplate(string previewUrl, string fileName, string dataType)
+    {
+        <span class="main-pic-badge badge badge-success">@T("FileUploader.MultiFiles.MainMediaFile")</span>
 
-    <figure class="file-figure d-flex m-0 align-items-center justify-content-center file-thumb show loaded" data-type="@dataType">
-        <i class="file-icon fa-fw show d-none"></i>
-        @*Append number of ticks because otherwise when an image is updated via API or import, the old image will still be displayed.*@
-        <img class="file-img" data-dz-thumbnail @Html.Attr("src", previewUrl + "&num=" + DateTime.UtcNow.Ticks, previewUrl.HasValue()) />
-    </figure>
+        <figure class="file-figure d-flex m-0 align-items-center justify-content-center file-thumb show loaded" data-type="@dataType">
+            <i class="file-icon fa-fw show d-none"></i>
+            @*Append number of ticks because otherwise when an image is updated via API or import, the old image will still be displayed.*@
+            <img class="file-img" data-dz-thumbnail @Html.Attr("src", previewUrl + "&num=" + DateTime.UtcNow.Ticks, previewUrl.HasValue()) />
+        </figure>
 
-    <!-- Media gallery preview overlay -->
-    <div class="fu-file-info-container d-flex flex-column w-100 h-100 justify-content-between">
-        <div class="drag-gripper align-middle">
-            <i class="drag-icon fas fa-grip-vertical fs-h5 text-white p-0 text-center"></i>
+        <!-- Media gallery preview overlay -->
+        <div class="fu-file-info-container d-flex flex-column w-100 h-100 justify-content-between">
+            <div class="drag-gripper align-middle">
+                <i class="drag-icon fas fa-grip-vertical fs-h5 text-white p-0 text-center"></i>
+            </div>
+            <div class="fu-file-info h-100 w-100 d-flex position-absolute justify-content-center align-items-center">
+                <div class="fu-file-info-name text-white font-weight-medium text-center">@fileName</div>
+            </div>
+            <div class="fu-preview-control-menu w-100 d-flex flex-wrap justify-content-between px-2 pb-2 pt-0">
+                <a href="#" class="fu-preview-control-set set-main-picture btn btn-sm btn-clear btn-3d btn-action btn-icon" title="@T("FileUploader.Preview.SetMainMedia.Title")">
+                    <i class="fa fa-image fs-h6"></i>
+                </a>
+                <a href="#" class="fu-preview-control-remove delete-entity-picture btn btn-sm btn-clear btn-3d btn-action" title="@T("FileUploader.Preview.DeleteEntityMedia.Title")">
+                    <span class="fs-sm">@T("Common.Remove")</span>
+                </a>
+            </div>
         </div>
-        <div class="fu-file-info h-100 w-100 d-flex position-absolute justify-content-center align-items-center">
-            <div class="fu-file-info-name text-white font-weight-medium text-center">@fileName</div>
-        </div>
-        <div class="fu-preview-control-menu w-100 d-flex flex-wrap justify-content-between px-2 pb-2 pt-0">
-            <a href="#" class="fu-preview-control-set set-main-picture btn btn-sm btn-clear btn-3d btn-action btn-icon" title="@T("FileUploader.Preview.SetMainMedia.Title")">
-                <i class="fa fa-image fs-h6"></i>
-            </a>
-            <a href="#" class="fu-preview-control-remove delete-entity-picture btn btn-sm btn-clear btn-3d btn-action" title="@T("FileUploader.Preview.DeleteEntityMedia.Title")">
-                <span class="fs-sm">@T("Common.Remove")</span>
-            </a>
-        </div>
-    </div>
 
-    <div class="fu-progress">
-        <!-- The file progress bar -->
-        <div class="progress">
-            <div class="progress-bar" role="progressbar" style="width: 0%" aria-valuemin="0" aria-valuemax="100"></div>
+        <div class="fu-progress">
+            <!-- The file progress bar -->
+            <div class="progress">
+                <div class="progress-bar" role="progressbar" style="width: 0%" aria-valuemin="0" aria-valuemax="100"></div>
+            </div>
         </div>
-    </div>
+    }
 }
 
 <script data-origin="FileUploader">

@@ -8,10 +8,12 @@
   </PropertyGroup>
 
   <!--
-    The database runs (SMARTSTORE_TEST_DB set, as in CI's database step) repeat the whole project once per database.
-    Tests that call live web services already ran in the plain run; repeating them hits the services' rate limits.
+    Tests in the Network category call live web services, such as the EU VIES VAT service, and fail when it is busy
+    or rate limited. CI (CI=true, set by GitHub Actions) never runs them; neither do the database runs
+    (SMARTSTORE_TEST_DB set), which repeat the whole project once per database.
+    Run them by hand by passing the test filter TestCategory=Network to dotnet test, which overrides this one.
   -->
-  <PropertyGroup Condition="'$(SMARTSTORE_TEST_DB)' != ''">
+  <PropertyGroup Condition="'$(CI)' == 'true' Or '$(SMARTSTORE_TEST_DB)' != ''">
     <VSTestTestCaseFilter>TestCategory!=Network</VSTestTestCaseFilter>
   </PropertyGroup>
 

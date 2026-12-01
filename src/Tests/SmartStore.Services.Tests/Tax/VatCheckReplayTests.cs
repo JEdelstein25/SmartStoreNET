@@ -142,16 +142,49 @@ namespace SmartStore.Services.Tests.Tax
             _waits.Count.ShouldEqual(0);
         }
 
+        [Test]
+        public void Unreachable_service_returns_unknown_not_invalid()
+        {
+            _handler.Enqueue(new HttpRequestException("No such host is known. (ec.europa.eu:443)"));
+
+            var status = _taxService.DoVatCheck("DE", "814160246", out var name, out var address, out var ex);
+
+            status.ShouldEqual(VatNumberStatus.Unknown);
+            name.ShouldEqual(string.Empty);
+            address.ShouldEqual(string.Empty);
+            Assert.That(ex, Is.InstanceOf<HttpRequestException>());
+        }
+
+        [Test]
+        public void Error_page_instead_of_soap_returns_unknown_not_invalid()
+        {
+            // A gateway in front of VIES answers with HTML, not a SOAP envelope.
+            _handler.Enqueue(HttpStatusCode.ServiceUnavailable, "<html><body><h1>503 Service Unavailable</h1></body></html>");
+
+            var status = _taxService.DoVatCheck("DE", "814160246", out var name, out var address, out var ex);
+
+            status.ShouldEqual(VatNumberStatus.Unknown);
+            name.ShouldEqual(string.Empty);
+            address.ShouldEqual(string.Empty);
+            ex.ShouldNotBeNull();
+            Assert.That(ex.Message, Does.Contain("503"));
+        }
+
         /// <summary>
         /// Answers each request with the next queued response and records the request bodies.
         /// </summary>
         class ReplayHandler : HttpMessageHandler
         {
-            readonly Queue<(HttpStatusCode Status, string Body)> _responses = new();
+            readonly Queue<(HttpStatusCode Status, string Body, Exception Error)> _responses = new();
 
             public List<string> Requests { get; } = new();
 
-            public void Enqueue(HttpStatusCode status, string body) => _responses.Enqueue((status, body));
+            public void Enqueue(HttpStatusCode status, string body) => _responses.Enqueue((status, body, null));
+
+            /// <summary>
+            /// Fails the request the way HttpClient does when the service cannot be reached.
+            /// </summary>
+            public void Enqueue(Exception error) => _responses.Enqueue((default, null, error));
 
             protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
             {
@@ -162,7 +195,12 @@ namespace SmartStore.Services.Tests.Tax
                     throw new InvalidOperationException("No recorded VIES response left to replay.");
                 }
 
-                var (status, body) = _responses.Dequeue();
+                var (status, body, error) = _responses.Dequeue();
+                if (error != null)
+                {
+                    throw error;
+                }
+
                 return new HttpResponseMessage(status)
                 {
                     Content = new StringContent(body, Encoding.UTF8, "text/xml")
