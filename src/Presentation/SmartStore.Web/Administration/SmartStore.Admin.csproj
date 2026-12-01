@@ -41,35 +41,29 @@
     <Compile Remove="Controllers/ForumController.cs" />
     <Compile Remove="Controllers/PollController.cs" />
     <Compile Remove="Controllers/TopicController.cs" />
-    <Compile Remove="Controllers/MenuController.cs" />
     <Compile Remove="Controllers/CampaignController.cs" />
     <Compile Remove="Controllers/NewsLetterSubscriptionController.cs" />
     <Compile Remove="Controllers/MessageTemplateController.cs" />
     <Compile Remove="Controllers/QueuedEmailController.cs" />
     <Compile Remove="Controllers/EmailAccountController.cs" />
-    <Compile Remove="Controllers/DiscountController.cs" />
     <Compile Remove="Controllers/WidgetController.cs" />
     <Compile Remove="Models/Blogs/**" />
     <Compile Remove="Models/News/**" />
     <Compile Remove="Models/Forums/**" />
     <Compile Remove="Models/Polls/**" />
     <Compile Remove="Models/Topics/**" />
-    <Compile Remove="Models/Menus/**" />
     <Compile Remove="Models/Messages/**" />
-    <Compile Remove="Models/Discounts/**" />
     <Compile Remove="Models/Cms/**" />
     <Content Remove="Views/Blog/**" />
     <Content Remove="Views/News/**" />
     <Content Remove="Views/Forum/**" />
     <Content Remove="Views/Poll/**" />
     <Content Remove="Views/Topic/**" />
-    <Content Remove="Views/Menu/**" />
     <Content Remove="Views/Campaign/**" />
     <Content Remove="Views/NewsLetterSubscription/**" />
     <Content Remove="Views/MessageTemplate/**" />
     <Content Remove="Views/QueuedEmail/**" />
     <Content Remove="Views/EmailAccount/**" />
-    <Content Remove="Views/Discount/**" />
     <Content Remove="Views/Widget/**" />
 
     <!-- #64 Configuration (#58 ported QuantityUnit, the reference page for these tasks) -->

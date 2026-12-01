@@ -27,6 +27,6 @@
         </div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdate", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdate", Model);
 }
 @Html.DeleteConfirmation("discount-delete")

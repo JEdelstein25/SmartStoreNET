@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Menus;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Data;
@@ -19,7 +19,9 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.UI;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -72,7 +74,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Menu.Read)]
         public ActionResult List(GridCommand command, MenuRecordListModel model)
         {
@@ -90,11 +92,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = menus.TotalCount;
 
-            return new JsonResult
-            {
-                MaxJsonLength = int.MaxValue,
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cms.Menu.Create)]
@@ -107,10 +105,10 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Menu.Create)]
-        public ActionResult Create(MenuRecordModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(MenuRecordModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -140,7 +138,7 @@ namespace SmartStore.Admin.Controllers
             var menu = _menuStorage.GetMenuById(id);
             if (menu == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = MiniMapper.Map<MenuRecord, MenuRecordModel>(menu);
@@ -155,15 +153,15 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Menu.Update)]
-        public ActionResult Edit(MenuRecordModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(MenuRecordModel model, bool continueEditing, IFormCollection form)
         {
             var menu = _menuStorage.GetMenuById(model.Id);
             if (menu == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -196,7 +194,7 @@ namespace SmartStore.Admin.Controllers
             var menu = _menuStorage.GetMenuById(id);
             if (menu == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (menu.IsSystemMenu)
@@ -232,7 +230,7 @@ namespace SmartStore.Admin.Controllers
             var menu = _menuStorage.GetMenuById(menuId);
             if (menu == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new MenuItemRecordModel
@@ -250,10 +248,10 @@ namespace SmartStore.Admin.Controllers
         }
 
         // Do not name parameter "model" because of property of same name.
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-item-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-item-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Menu.Update)]
-        public ActionResult CreateItem(MenuItemRecordModel itemModel, bool continueEditing, FormCollection form)
+        public ActionResult CreateItem(MenuItemRecordModel itemModel, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -289,7 +287,7 @@ namespace SmartStore.Admin.Controllers
             var item = _menuStorage.GetMenuItemById(id);
             if (item == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = MiniMapper.Map<MenuItemRecord, MenuItemRecordModel>(item);
@@ -307,15 +305,15 @@ namespace SmartStore.Admin.Controllers
         }
 
         // Do not name parameter "model" because of property of same name.
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-item-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-item-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Menu.Update)]
-        public ActionResult EditItem(MenuItemRecordModel itemModel, bool continueEditing, FormCollection form)
+        public ActionResult EditItem(MenuItemRecordModel itemModel, bool continueEditing, IFormCollection form)
         {
             var item = _menuStorage.GetMenuItemById(itemModel.Id);
             if (item == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -403,7 +401,7 @@ namespace SmartStore.Admin.Controllers
                     return new EmptyResult();
                 }
 
-                return HttpNotFound();
+                return NotFound();
             }
 
             var menuId = item.MenuId;

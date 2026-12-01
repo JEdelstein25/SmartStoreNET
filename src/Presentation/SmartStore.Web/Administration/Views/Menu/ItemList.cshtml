@@ -8,7 +8,7 @@
 	<div class="list-group list-group-flush">
 		@foreach (var item in Model.ItemTree.Children)
 		{
-			@ItemGroup(item, 0, 42)
+			ItemGroup(item, 0, 42);
 		}
 	</div>
 }
@@ -19,8 +19,10 @@ else
 	</div>
 }
 
-@helper ItemGroup(TreeNode<SmartStore.Web.Framework.UI.MenuItem> node, int level, int padding)
-{
+@functions {
+	// MVC 5's recursive @helper as a Razor method that writes markup.
+	void ItemGroup(TreeNode<SmartStore.Web.Framework.UI.MenuItem> node, int level, int padding)
+	{
 	var item = node.Value;
     var parentId = node.Parent != null ? node.Parent.Value.EntityId : 0;
 	var indentStyle = " style=\"padding-left: {0}px;\"".FormatInvariant(padding);
@@ -84,8 +86,9 @@ else
 		<div class="list-group">
 			@foreach (var child in node.Children)
 			{
-				@ItemGroup(child, level + 1, padding + 40);
+				ItemGroup(child, level + 1, padding + 40);
 			}
 		</div>
 	}
+}
 }

@@ -39,13 +39,13 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<MenuRecordModel>()
+	@(Html.SmartStore().Grid<MenuRecordModel>()
 			.Name("menus-grid")
 			.Columns(columns =>
 			{
 				columns.Bound(x => x.SystemName)
 					.Width(280)
-					.ClientTemplate("<a href='Edit/<#= Id #>'><#= SystemName #></a>");
+					.ClientTemplate("<a href='Edit/<#= Id #>'><#: SystemName #></a>");
 				columns.Bound(x => x.Title);
 				columns.Bound(x => x.Published)
 					.ClientTemplate(@Html.SymbolForBool("Published"))
@@ -67,7 +67,7 @@
 <script>
 	$(function() {
 		$('#btnSearch').click(function () {
-			var grid = $('#menus-grid').data('tGrid');
+			var grid = $('#menus-grid').data('smartGrid');
 			grid.currentPage = 1;
 			grid.ajaxRequest();
 			return false;

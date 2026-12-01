@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Discounts;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Discounts;
@@ -15,7 +15,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -107,7 +107,7 @@ namespace SmartStore.Admin.Controllers
                 })
                 .ToList();
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -121,7 +121,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Discount.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -146,10 +146,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = discounts.Count();
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Promotion.Discount.Create)]
@@ -257,7 +254,7 @@ namespace SmartStore.Admin.Controllers
                 _customerActivityService.InsertActivity("EditDiscount", T("ActivityLog.EditDiscount"), discount.Name);
 
                 NotifySuccess(T("Admin.Promotions.Discounts.Updated"));
-                return continueEditing ? RedirectToAction("Edit", discount.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = discount.Id }) : RedirectToAction("List");
             }
 
             PrepareDiscountModel(model, discount);
@@ -296,7 +293,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Discount usage history
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Discount.Read)]
         public ActionResult UsageHistoryList(int discountId, GridCommand command)
         {
@@ -314,13 +311,10 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = discountHistories.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Discount.Update)]
         public ActionResult UsageHistoryDelete(int discountId, int id, GridCommand command)
         {
