@@ -101,7 +101,7 @@
 							.Centered();
 						columns.Bound(x => x.ViewEditUrl)
 							.ClientTemplate(
-								"<a id='EditOptionsLink<#= Id #>' href='<#= ViewEditUrl #>' class='text-truncate'><#= ViewEditText #></a>" +
+								"<a id='EditOptionsLink<#= Id #>' href='<#= ViewEditUrl #>' class='text-truncate'><#: ViewEditText #></a>" +
 								"<div id='OptionsSetsContainer<#= Id #>' style='display:none'><select class='form-control' id='OptionsSetsChoice<#= Id #>' data-valcount='<#= ValueCount #>'><#= OptionsSets #></select></div>"
 							)
 							.ReadOnly()
@@ -212,7 +212,7 @@
 					.Columns(columns =>
 					{
 						columns.Bound(x => x.AttributesXml)
-							.ClientTemplate("<a href=\"#\" onclick=\"" + "openPopup('" + @Url.Content("~/Admin/Product/AttributeCombinationEditPopup/") + "<#= Id #>?btnId=btnRefreshCombinations&formId=product-form'); return false;\"><#= AttributesXml #></a><br /><span style=\"color: red\"><#= Warnings #></span>")
+							.ClientTemplate("<a href=\"#\" onclick=\"" + "openPopup('" + @Url.Content("~/Admin/Product/AttributeCombinationEditPopup/") + "<#= Id #>?btnId=btnRefreshCombinations&formId=product-form'); return false;\"><#= AttributesXml #></a><br /><span style=\"color: red\"><#: Warnings #></span>")
 							.Width(460)
 							.Encoded(false)
 							.ReadOnly();
@@ -223,7 +223,7 @@
 						columns.Bound(x => x.ProductUrl)
 							.Width(120)
 							.Centered()
-							.ClientTemplate("<a href=\"<#= ProductUrl #>\" target=\"_blank\"><#= ProductUrlTitle #></a>");
+							.ClientTemplate("<a href=\"<#= ProductUrl #>\" target=\"_blank\"><#: ProductUrlTitle #></a>");
 						columns.Bound(x => x.Sku);
 						columns.Bound(x => x.Price)
 							.Format("{0:0.00}")

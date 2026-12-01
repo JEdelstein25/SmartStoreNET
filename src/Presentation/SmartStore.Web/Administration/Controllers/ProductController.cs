@@ -2944,7 +2944,7 @@ namespace SmartStore.Admin.Controllers
                         if (x.ProductAttribute.ProductAttributeOptionsSets.Any())
                         {
                             var optionsSets = new StringBuilder($"<option>{T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.CopyOptions")}</option>");
-                            x.ProductAttribute.ProductAttributeOptionsSets.Each(set => optionsSets.Append($"<option value=\"{set.Id}\">{set.Name}</option>"));
+                            x.ProductAttribute.ProductAttributeOptionsSets.Each(set => optionsSets.Append($"<option value=\"{set.Id}\">{System.Net.WebUtility.HtmlEncode(set.Name)}</option>"));
                             pvaModel.OptionsSets = optionsSets.ToString();
                         }
                     }
@@ -3101,7 +3101,7 @@ namespace SmartStore.Admin.Controllers
                     Id = x.Id,
                     ProductVariantAttributeId = x.ProductVariantAttributeId,
                     Name = x.Name,
-                    NameString = System.Net.WebUtility.HtmlEncode(x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color)),
+                    NameString = x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color),
                     Alias = x.Alias,
                     Color = x.Color,
                     PictureId = x.MediaFileId,

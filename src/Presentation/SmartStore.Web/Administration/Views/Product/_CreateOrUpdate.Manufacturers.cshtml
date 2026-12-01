@@ -34,7 +34,7 @@
 					.Title(T("Admin.Catalog.Products.Manufacturers.Fields.Manufacturer").Text)
 					.Editor((IEnumerable<SelectListItem>)ViewBag.AvailableManufacturers)
 					.Width("60%")
-					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Manufacturer/Edit/") + "<#= ManufacturerId #>\"><#= Manufacturer #></a>");
+					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Manufacturer/Edit/") + "<#= ManufacturerId #>\"><#: Manufacturer #></a>");
 				columns.Bound(x => x.IsFeaturedProduct)
 					.Width(100)
 					.ClientTemplate(Html.SymbolForBool("IsFeaturedProduct"))

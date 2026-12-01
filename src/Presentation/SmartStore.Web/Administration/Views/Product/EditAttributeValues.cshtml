@@ -40,12 +40,12 @@
 				columns.Bound(x => x.Name)
 					.ReadOnly()
 					.ClientTemplate(
-						"<i class='<#= TypeNameClass #>' title='<#= TypeName #>'></i>" +
+						"<i class='<#= TypeNameClass #>' title='<#: TypeName #>'></i>" +
 						"<# if(Color && Color.length > 0) {#>" +
-						"<span class=\"color-container\"><span class=\"color\" style=\"background:<#= Color #>\">&nbsp;</span></span>" +
-						"<span><#= NameString #><#= QuantityInfo #></span>" +
+						"<span class=\"color-container\"><span class=\"color\" style=\"background:<#: Color #>\">&nbsp;</span></span>" +
+						"<span><#: NameString #><#: QuantityInfo #></span>" +
 						"<# } else { #>" +
-						"<span><#= NameString #><#= QuantityInfo #></span>" +
+						"<span><#: NameString #><#: QuantityInfo #></span>" +
 						"<# } #>");
 				columns.Bound(x => x.Alias);
 				columns.Bound(x => x.LinkedProductName)
