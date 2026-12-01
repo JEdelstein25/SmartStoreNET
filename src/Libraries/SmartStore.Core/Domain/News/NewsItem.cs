@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Seo;
@@ -11,6 +11,7 @@ namespace SmartStore.Core.Domain.News
     /// <summary>
     /// Represents a news item
     /// </summary>
+	[Index(nameof(LanguageId), Name = "IX_LanguageId")]
 	public partial class NewsItem : BaseEntity, ISlugSupported, IStoreMappingSupported, ILocalizedEntity
     {
         #region static
@@ -130,7 +131,6 @@ namespace SmartStore.Core.Domain.News
         /// <summary>
         /// Gets or sets a language identifier for which the news item should be displayed.
         /// </summary>
-        [Index]
         public int? LanguageId { get; set; }
 
         /// <summary>

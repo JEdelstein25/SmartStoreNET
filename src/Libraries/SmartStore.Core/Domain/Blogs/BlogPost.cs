@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Seo;
@@ -13,6 +13,7 @@ namespace SmartStore.Core.Domain.Blogs
     /// Represents a blog post
     /// </summary>
     [DataContract]
+    [Index(nameof(LanguageId), Name = "IX_LanguageId")]
     public partial class BlogPost : BaseEntity, ISlugSupported, IStoreMappingSupported, ILocalizedEntity
     {
         #region static
@@ -167,7 +168,6 @@ namespace SmartStore.Core.Domain.Blogs
         /// Gets or sets a language identifier for which the blog post should be displayed.
         /// </summary>
         [DataMember]
-        [Index]
         public int? LanguageId { get; set; }
 
         /// <summary>

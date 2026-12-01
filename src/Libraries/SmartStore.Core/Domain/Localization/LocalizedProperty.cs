@@ -1,5 +1,5 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Localization
 {
@@ -7,35 +7,32 @@ namespace SmartStore.Core.Domain.Localization
     /// Represents a localized property
     /// </summary>
 	[DataContract]
+    [Index(nameof(EntityId), nameof(LocaleKey), nameof(LocaleKeyGroup), nameof(LanguageId), Name = "IX_LocalizedProperty_Compound")]
+    [Index(nameof(LocaleKeyGroup), Name = "IX_LocalizedProperty_LocaleKeyGroup")]
     public partial class LocalizedProperty : BaseEntity
     {
         /// <summary>
         /// Gets or sets the entity identifier
         /// </summary>
 		[DataMember]
-        [Index("IX_LocalizedProperty_Compound", Order = 1)]
         public int EntityId { get; set; }
 
         /// <summary>
         /// Gets or sets the language identifier
         /// </summary>
 		[DataMember]
-        [Index("IX_LocalizedProperty_Compound", Order = 4)]
         public int LanguageId { get; set; }
 
         /// <summary>
         /// Gets or sets the locale key group
         /// </summary>
 		[DataMember]
-        [Index("IX_LocalizedProperty_Compound", Order = 3)]
-        [Index("IX_LocalizedProperty_LocaleKeyGroup")]
         public string LocaleKeyGroup { get; set; }
 
         /// <summary>
         /// Gets or sets the locale key
         /// </summary>
 		[DataMember]
-        [Index("IX_LocalizedProperty_Compound", Order = 2)]
         public string LocaleKey { get; set; }
 
         /// <summary>

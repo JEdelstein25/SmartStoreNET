@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Core.Domain.Forums
@@ -8,6 +8,8 @@ namespace SmartStore.Core.Domain.Forums
     /// <summary>
     /// Represents a forum post
     /// </summary>
+    [Index(nameof(CreatedOnUtc), Name = "IX_CreatedOnUtc")]
+    [Index(nameof(Published), Name = "IX_Published")]
     public partial class ForumPost : BaseEntity, IAuditable
     {
         private ICollection<ForumPostVote> _forumPostVotes;
@@ -35,7 +37,6 @@ namespace SmartStore.Core.Domain.Forums
         /// <summary>
         /// Gets or sets the date and time of instance creation
         /// </summary>
-        [Index]
         public DateTime CreatedOnUtc { get; set; }
 
         /// <summary>
@@ -46,7 +47,6 @@ namespace SmartStore.Core.Domain.Forums
         /// <summary>
         /// Gets or sets a value indicating whether the entity is published
         /// </summary>
-        [Index]
         public bool Published { get; set; }
 
         /// <summary>

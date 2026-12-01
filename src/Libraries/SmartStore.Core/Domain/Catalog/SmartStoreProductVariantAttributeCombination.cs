@@ -1,7 +1,7 @@
 using System;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Directory;
 
 namespace SmartStore.Core.Domain.Catalog
@@ -9,6 +9,9 @@ namespace SmartStore.Core.Domain.Catalog
     /// <summary>
     /// Represents a product variant attribute combination
     /// </summary>
+	[Index(nameof(Gtin), Name = "IX_Gtin")]
+	[Index(nameof(ManufacturerPartNumber), Name = "IX_ManufacturerPartNumber")]
+	[Index(nameof(IsActive), Name = "IX_IsActive")]
 	public partial class ProductVariantAttributeCombination
     {
         public ProductVariantAttributeCombination()
@@ -20,11 +23,9 @@ namespace SmartStore.Core.Domain.Catalog
         public string Sku { get; set; }
 
         [DataMember]
-        [Index]
         public string Gtin { get; set; }
 
         [DataMember]
-        [Index]
         public string ManufacturerPartNumber { get; set; }
 
         [DataMember]
@@ -61,7 +62,6 @@ namespace SmartStore.Core.Domain.Catalog
         public virtual QuantityUnit QuantityUnit { get; set; }
 
         [DataMember]
-        [Index]
         public bool IsActive { get; set; }
         //public bool IsDefaultCombination { get; set; }
 

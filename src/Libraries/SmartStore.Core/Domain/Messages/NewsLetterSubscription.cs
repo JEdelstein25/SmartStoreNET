@@ -1,6 +1,6 @@
 ﻿using System;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Messages
 {
@@ -8,6 +8,8 @@ namespace SmartStore.Core.Domain.Messages
     /// Represents NewsLetterSubscription entity
     /// </summary>
     [DataContract]
+    [Index(nameof(Email), nameof(StoreId), Name = "IX_NewsletterSubscription_Email_StoreId")]
+    [Index(nameof(Active), Name = "IX_Active")]
     public partial class NewsLetterSubscription : BaseEntity
     {
         /// <summary>
@@ -20,14 +22,12 @@ namespace SmartStore.Core.Domain.Messages
         /// Gets or sets the subcriber email
         /// </summary>
         [DataMember]
-        [Index("IX_NewsletterSubscription_Email_StoreId", 1)]
         public string Email { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether subscription is active
         /// </summary>
         [DataMember]
-        [Index]
         public bool Active { get; set; }
 
         /// <summary>
@@ -40,7 +40,6 @@ namespace SmartStore.Core.Domain.Messages
         /// Gets or sets the store identifier
         /// </summary>
         [DataMember]
-        [Index("IX_NewsletterSubscription_Email_StoreId", 2)]
         public int StoreId { get; set; }
 
         /// <summary>

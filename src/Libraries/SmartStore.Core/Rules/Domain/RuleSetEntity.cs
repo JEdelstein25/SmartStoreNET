@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
@@ -12,6 +12,8 @@ using SmartStore.Core.Domain.Shipping;
 
 namespace SmartStore.Rules.Domain
 {
+    [Index(nameof(IsActive), nameof(Scope), Name = "IX_RuleSetEntity_Scope")]
+    [Index(nameof(IsSubGroup), Name = "IX_IsSubGroup")]
     public partial class RuleSetEntity : BaseEntity, IAuditable
     {
         private ICollection<RuleEntity> _rules;
@@ -29,18 +31,15 @@ namespace SmartStore.Rules.Domain
         [StringLength(400)]
         public string Description { get; set; }
 
-        [Index("IX_RuleSetEntity_Scope", Order = 0)]
         public bool IsActive { get; set; } = true;
 
         [Required]
-        [Index("IX_RuleSetEntity_Scope", Order = 1)]
         public RuleScope Scope { get; set; }
 
 
         /// <summary>
         /// True when this set is an internal composite container for rules within another ruleset.
         /// </summary>
-        [Index]
         public bool IsSubGroup { get; set; }
 
         public LogicalRuleOperator LogicalOperator { get; set; }

@@ -1,11 +1,14 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 using SmartStore.Core;
 
 namespace SmartStore.Rules.Domain
 {
+    [Index(nameof(RuleType), Name = "IX_PageBuilder_RuleType")]
+    [Index(nameof(DisplayOrder), Name = "IX_PageBuilder_DisplayOrder")]
     public partial class RuleEntity : BaseEntity
     {
         [Required]
@@ -17,7 +20,6 @@ namespace SmartStore.Rules.Domain
 
         [DataMember]
         [Required, StringLength(100)]
-        [Index("IX_PageBuilder_RuleType")]
         public string RuleType { get; set; }
 
         //[DataMember]
@@ -33,7 +35,6 @@ namespace SmartStore.Rules.Domain
         public string Value { get; set; }
 
         [DataMember]
-        [Index("IX_PageBuilder_DisplayOrder")]
         public int DisplayOrder { get; set; }
 
         [NotMapped]

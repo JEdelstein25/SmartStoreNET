@@ -1,10 +1,11 @@
 ﻿using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Media
 {
     [DataContract]
+    [Index(nameof(ParentId), nameof(Name), Name = "IX_NameParentId", IsUnique = true)]
     public partial class MediaFolder : BaseEntity
     {
         private ICollection<MediaFile> _files;
@@ -14,7 +15,6 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the parent folder id.
         /// </summary>
         [DataMember]
-        [Index("IX_NameParentId", Order = 0, IsUnique = true)]
         public int? ParentId { get; set; }
 
         /// <summary>
@@ -26,7 +26,6 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the media folder name.
         /// </summary>
         [DataMember]
-        [Index("IX_NameParentId", Order = 1, IsUnique = true)]
         public string Name { get; set; }
 
         /// <summary>

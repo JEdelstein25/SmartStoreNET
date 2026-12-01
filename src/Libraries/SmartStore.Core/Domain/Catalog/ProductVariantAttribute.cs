@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 
 namespace SmartStore.Core.Domain.Catalog
@@ -10,6 +11,8 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a product variant attribute mapping
     /// </summary>
     [DataContract]
+    [Index(nameof(ProductId), nameof(DisplayOrder), Name = "IX_Product_ProductAttribute_Mapping_ProductId_DisplayOrder")]
+    [Index(nameof(AttributeControlTypeId), Name = "IX_AttributeControlTypeId")]
     public partial class ProductVariantAttribute : BaseEntity, ILocalizedEntity
     {
         private ICollection<ProductVariantAttributeValue> _productVariantAttributeValues;
@@ -18,7 +21,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets the product identifier
         /// </summary>
 		[DataMember]
-        [Index("IX_Product_ProductAttribute_Mapping_ProductId_DisplayOrder", 1)]
         public int ProductId { get; set; }
 
         /// <summary>
@@ -51,14 +53,12 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets the attribute control type identifier
         /// </summary>
 		[DataMember]
-        [Index]
         public int AttributeControlTypeId { get; set; }
 
         /// <summary>
         /// Gets or sets the display order
         /// </summary>
 		[DataMember]
-        [Index("IX_Product_ProductAttribute_Mapping_ProductId_DisplayOrder", 2)]
         public int DisplayOrder { get; set; }
 
         /// <summary>
