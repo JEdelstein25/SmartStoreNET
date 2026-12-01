@@ -196,7 +196,7 @@ namespace SmartStore.Services.Catalog
                                             pvaValue.ValueType == ProductVariantAttributeValueType.ProductLinkage &&
                                             pvaValue.Quantity > 1)
                                         {
-                                            pvaAttribute += string.Format(" × {0}", pvaValue.Quantity);
+                                            pvaAttribute += string.Format(" Ã— {0}", pvaValue.Quantity);
                                         }
 
                                         if (_catalogSettings.ShowVariantCombinationPriceAdjustment)

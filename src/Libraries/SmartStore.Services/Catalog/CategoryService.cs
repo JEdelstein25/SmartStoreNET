@@ -749,7 +749,7 @@ namespace SmartStore.Services.Catalog
             TreeNode<ICategoryNode> treeNode,
             int? languageId = null,
             string aliasPattern = null,
-            string separator = " » ")
+            string separator = " Â» ")
         {
             Guard.NotNull(treeNode, nameof(treeNode));
 

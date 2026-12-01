@@ -67,6 +67,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check that source files are UTF-8
+        if: matrix.os == 'ubuntu-latest'
+        run: .github/check-utf8.sh
+
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json

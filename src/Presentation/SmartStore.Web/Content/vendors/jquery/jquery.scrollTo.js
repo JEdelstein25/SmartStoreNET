@@ -1,6 +1,6 @@
 /*!
  * jQuery.scrollTo
- * Copyright (c) 2007 Ariel Flesler - aflesler ? gmail • com | https://github.com/flesler
+ * Copyright (c) 2007 Ariel Flesler - aflesler ? gmail â€¢ com | https://github.com/flesler
  * Licensed under MIT
  * https://github.com/flesler/jquery.scrollTo
  * @projectDescription Lightweight, cross-browser and highly customizable animated scrolling with jQuery

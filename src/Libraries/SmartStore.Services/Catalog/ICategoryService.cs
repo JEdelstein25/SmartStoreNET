@@ -208,7 +208,7 @@ namespace SmartStore.Services.Catalog
             TreeNode<ICategoryNode> treeNode,
             int? languageId = null,
             string aliasPattern = null,
-            string separator = " » ");
+            string separator = " Â» ");
 
         /// <summary>
         /// Gets the tree representation of categories
@@ -249,7 +249,7 @@ namespace SmartStore.Services.Catalog
             Product product,
             int? languageId = null,
             int? storeId = null,
-            string separator = " » ")
+            string separator = " Â» ")
         {
             Guard.NotNull(product, nameof(product));
 

@@ -185,7 +185,7 @@ namespace SmartStore.Services.Catalog
             ICategoryService categoryService,
             int? languageId = null,
             string aliasPattern = null,
-            string separator = " » ")
+            string separator = " Â» ")
         {
             Guard.NotNull(categoryNode, nameof(categoryNode));
 
