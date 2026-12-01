@@ -132,7 +132,7 @@
 			$.ajax({
 				cache: false,
 				type: 'POST',
-				url: '@Url.Action("AddShippingByWeightRecord")',
+				url: '@Url.Action("AddShippingByWeightRecord", "ShippingByWeight", new { area = "SmartStore.ShippingByWeight" })',
 				data: form.serialize(),
 				dataType: 'json',
 				success: function (data) {
