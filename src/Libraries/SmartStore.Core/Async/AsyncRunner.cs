@@ -2,8 +2,8 @@
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Hosting;
 using Autofac;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core.Infrastructure;
 
 namespace SmartStore.Core.Async
@@ -114,6 +114,17 @@ namespace SmartStore.Core.Async
         /// Gets the global cancellation token which signals the application shutdown
         /// </summary>
         public static CancellationToken AppShutdownCancellationToken => _host.ShutdownCancellationTokenSource.Token;
+
+        /// <summary>
+        /// Signals <see cref="AppShutdownCancellationToken"/> when the application stops, and lets running
+        /// background work finish before the host shuts down. The host calls this once at startup.
+        /// </summary>
+        public static void RegisterApplicationLifetime(IHostApplicationLifetime lifetime)
+        {
+            Guard.NotNull(lifetime, nameof(lifetime));
+
+            lifetime.ApplicationStopping.Register(_host.Stop);
+        }
 
         public static AsyncRunner Create()
         {
@@ -344,30 +355,27 @@ namespace SmartStore.Core.Async
         }
     }
 
-    internal class BackgroundWorkHost : IRegisteredObject
+    internal class BackgroundWorkHost
     {
-        private readonly CancellationTokenSource _shutdownCancellationTokenSource = new CancellationTokenSource();
-        private int _numRunningWorkItems;
+        /// <summary>
+        /// How long <see cref="Stop"/> waits for running work items. Matches the default HostOptions.ShutdownTimeout.
+        /// </summary>
+        private static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(30);
 
-        public BackgroundWorkHost()
-        {
-            HostingEnvironment.RegisterObject(this);
-        }
+        private readonly CancellationTokenSource _shutdownCancellationTokenSource = new CancellationTokenSource();
+        private readonly ManualResetEventSlim _drained = new ManualResetEventSlim(true);
+        private int _numRunningWorkItems;
 
         public CancellationTokenSource ShutdownCancellationTokenSource => _shutdownCancellationTokenSource;
 
-        public void Stop(bool immediate)
+        public void Stop()
         {
-            int num;
             lock (this)
             {
                 _shutdownCancellationTokenSource.Cancel();
-                num = _numRunningWorkItems;
             }
-            if (num == 0)
-            {
-                FinalShutdown();
-            }
+
+            _drained.Wait(DrainTimeout);
         }
 
         public CancellationTokenSource CreateCompositeCancellationTokenSource(CancellationToken userCancellationToken)
@@ -390,6 +398,7 @@ namespace SmartStore.Core.Async
                         return;
                     }
                     _numRunningWorkItems++;
+                    _drained.Reset();
                 }
 
                 work.ContinueWith(
@@ -402,23 +411,13 @@ namespace SmartStore.Core.Async
 
         private void WorkItemComplete(Task work)
         {
-            int num;
-            bool isCancellationRequested;
             lock (this)
             {
-                num = --_numRunningWorkItems;
-                isCancellationRequested = _shutdownCancellationTokenSource.IsCancellationRequested;
-            }
-            if (num == 0 && isCancellationRequested)
-            {
-                FinalShutdown();
+                if (--_numRunningWorkItems == 0)
+                {
+                    _drained.Set();
+                }
             }
         }
-
-        private void FinalShutdown()
-        {
-            HostingEnvironment.UnregisterObject(this);
-        }
-
     }
 }

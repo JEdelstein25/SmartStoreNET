@@ -1,7 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
-using System.Web.Caching;
+using Microsoft.Extensions.Primitives;
 
 namespace SmartStore.Core.IO
 {
@@ -15,8 +14,14 @@ namespace SmartStore.Core.IO
         bool DirectoryExists(string virtualPath);
         bool FileExists(string virtualPath);
 
-        CacheDependency GetCacheDependency(string virtualPath, IEnumerable<string> dependencies, DateTime utcStart);
-        string GetCacheKey(string virtualPath);
+        /// <summary>
+        /// Gets a change token that fires when any of the files or directories in <paramref name="dependencies"/> changes.
+        /// </summary>
+        IChangeToken GetChangeToken(string virtualPath, IEnumerable<string> dependencies);
+
+        /// <summary>
+        /// Gets a hash of the size and last write time of the files and directories in <paramref name="dependencies"/>.
+        /// </summary>
         string GetFileHash(string virtualPath, IEnumerable<string> dependencies);
 
         IEnumerable<string> ListDirectories(string virtualPath);
@@ -32,9 +37,9 @@ namespace SmartStore.Core.IO
             return vpp.GetFileHash(virtualPath, new[] { virtualPath });
         }
 
-        public static CacheDependency GetCacheDependency(this IVirtualPathProvider vpp, string virtualPath, DateTime utcStart)
+        public static IChangeToken GetChangeToken(this IVirtualPathProvider vpp, string virtualPath)
         {
-            return vpp.GetCacheDependency(virtualPath, new[] { virtualPath }, utcStart);
+            return vpp.GetChangeToken(virtualPath, new[] { virtualPath });
         }
     }
 }

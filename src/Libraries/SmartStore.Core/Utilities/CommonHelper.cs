@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Configuration;
 using System.Dynamic;
 using System.Globalization;
 using System.IO;
@@ -10,8 +9,9 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Serialization.Formatters.Binary;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web.Hosting;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Newtonsoft.Json;
 using SmartStore.ComponentModel;
 
@@ -20,6 +20,8 @@ namespace SmartStore.Utilities
     public static partial class CommonHelper
     {
         private static bool? _isDevEnvironment;
+        private static IHostEnvironment _hostEnvironment;
+        private static IConfiguration _configuration;
 
         [ThreadStatic]
         private static Random _random;
@@ -64,6 +66,58 @@ namespace SmartStore.Utilities
         }
 
         /// <summary>
+        /// Makes the host environment and the application configuration available to code that runs
+        /// outside of dependency injection or before the container is built.
+        /// The host calls this once at startup, before the engine starts.
+        /// </summary>
+        public static void InitializeHosting(IHostEnvironment hostEnvironment, IConfiguration configuration)
+        {
+            Guard.NotNull(hostEnvironment, nameof(hostEnvironment));
+            Guard.NotNull(configuration, nameof(configuration));
+
+            _hostEnvironment = hostEnvironment;
+            _configuration = configuration;
+            _isDevEnvironment = null;
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the application runs in a host that called <see cref="InitializeHosting"/>.
+        /// <c>false</c> in unit tests and design-time tools.
+        /// </summary>
+        public static bool IsHosted => _hostEnvironment != null;
+
+        /// <summary>
+        /// Gets the host environment, or <c>null</c> when not hosted.
+        /// </summary>
+        public static IHostEnvironment HostEnvironment => _hostEnvironment;
+
+        /// <summary>
+        /// Gets the physical path of the application root ("~/").
+        /// </summary>
+        public static string ContentRootPath => MapPath("~/");
+
+        /// <summary>
+        /// Gets the application configuration. When not hosted, the configuration is built from
+        /// appsettings.json in the application base directory and from environment variables.
+        /// </summary>
+        public static IConfiguration Configuration
+        {
+            get
+            {
+                if (_configuration == null)
+                {
+                    _configuration = new ConfigurationBuilder()
+                        .SetBasePath(AppContext.BaseDirectory)
+                        .AddJsonFile("appsettings.json", optional: true)
+                        .AddEnvironmentVariables()
+                        .Build();
+                }
+
+                return _configuration;
+            }
+        }
+
+        /// <summary>
         /// Maps a virtual path to a physical disk path.
         /// </summary>
         /// <param name="path">The path to map. E.g. "~/bin"</param>
@@ -78,16 +132,17 @@ namespace SmartStore.Utilities
             if (path == null)
                 throw new ArgumentNullException(nameof(path));
 
-            if (HostingEnvironment.IsHosted)
+            path = path.TrimStart('~').TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
+
+            if (IsHosted)
             {
                 // hosted
-                return HostingEnvironment.MapPath(path);
+                return Path.Combine(_hostEnvironment.ContentRootPath, path);
             }
             else
             {
                 // not hosted. For example, running in unit tests or EF tooling
                 string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-                path = path.Replace("~/", "").TrimStart('/').Replace('/', '\\');
 
                 var testPath = Path.Combine(baseDirectory, path);
 
@@ -100,7 +155,7 @@ namespace SmartStore.Utilities
                     // concat the web root
                     if (dir != null)
                     {
-                        baseDirectory = Path.Combine(dir.FullName, "Presentation\\SmartStore.Web");
+                        baseDirectory = Path.Combine(dir.FullName, "Presentation", "SmartStore.Web");
                         testPath = Path.Combine(baseDirectory, path);
                     }
                 }
@@ -124,18 +179,18 @@ namespace SmartStore.Utilities
 
         private static bool IsDevEnvironmentInternal()
         {
-            if (!HostingEnvironment.IsHosted)
+            if (!IsHosted)
                 return true;
 
-            if (HostingEnvironment.IsDevelopmentEnvironment)
+            if (_hostEnvironment.IsDevelopment())
                 return true;
 
             if (System.Diagnostics.Debugger.IsAttached)
                 return true;
 
-            // if there's a 'SmartStore.NET.sln' in one of the parent folders,
+            // if there's a 'SmartStoreNET.slnx' in one of the parent folders,
             // then we're likely in a dev environment
-            if (FindSolutionRoot(HostingEnvironment.MapPath("~/")) != null)
+            if (FindSolutionRoot(_hostEnvironment.ContentRootPath) != null)
                 return true;
 
             return false;
@@ -157,7 +212,7 @@ namespace SmartStore.Utilities
 
         private static bool IsSolutionRoot(DirectoryInfo dir)
         {
-            return File.Exists(Path.Combine(dir.FullName, "SmartStoreNET.sln"));
+            return File.Exists(Path.Combine(dir.FullName, "SmartStoreNET.slnx"));
         }
 
         public static bool TryConvert<T>(object value, out T convertedValue)
@@ -269,8 +324,12 @@ namespace SmartStore.Utilities
         }
 
         /// <summary>
-        /// Gets a setting from the application's <c>web.config</c> <c>appSettings</c> node
+        /// Gets a setting from the application configuration (appsettings.json).
         /// </summary>
+        /// <remarks>
+        /// The key is read from the configuration root, so "sm:MediaStoragePath" is
+        /// <c>{ "sm": { "MediaStoragePath": "..." } }</c> in appsettings.json.
+        /// </remarks>
         /// <typeparam name="T">The type to convert the setting value to</typeparam>
         /// <param name="key">The key of the setting</param>
         /// <param name="defValue">The default value to return if the setting does not exist</param>
@@ -279,7 +338,7 @@ namespace SmartStore.Utilities
         {
             Guard.NotEmpty(key, nameof(key));
 
-            var setting = ConfigurationManager.AppSettings[key];
+            var setting = Configuration[key];
 
             if (setting == null)
             {
@@ -291,13 +350,7 @@ namespace SmartStore.Utilities
 
         public static bool HasConnectionString(string connectionStringName)
         {
-            var conString = ConfigurationManager.ConnectionStrings[connectionStringName];
-            if (conString != null && conString.ConnectionString.HasValue())
-            {
-                return true;
-            }
-
-            return false;
+            return Configuration.GetConnectionString(connectionStringName).HasValue();
         }
 
         private static bool TryAction<T>(Func<T> func, out T output)

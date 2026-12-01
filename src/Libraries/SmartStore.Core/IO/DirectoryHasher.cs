@@ -2,7 +2,6 @@
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Web.Hosting;
 using SmartStore.Core.Data;
 using SmartStore.Utilities;
 
@@ -24,7 +23,7 @@ namespace SmartStore.Core.IO
 
         static DirectoryHasher()
         {
-            _appRootPath = HostingEnvironment.ApplicationPhysicalPath;
+            _appRootPath = CommonHelper.ContentRootPath;
             _defaultStoragePath = Path.Combine(CommonHelper.MapPath(DataSettings.Current.TenantPath), "Hash");
             Directory.CreateDirectory(_defaultStoragePath);
         }
