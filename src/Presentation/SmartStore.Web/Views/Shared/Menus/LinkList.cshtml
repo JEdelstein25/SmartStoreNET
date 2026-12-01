@@ -24,7 +24,7 @@
             }
 
             var itemText = node.GetItemText(T);
-            var itemUrl = item.GenerateUrl(this.ViewContext.RequestContext);
+            var itemUrl = item.GenerateUrl(this.ViewContext);
 
             if (item.IsGroupHeader)
             {

@@ -27,7 +27,7 @@
                 var item = node.Value;
                 var itemState = node.GetNodePathState(Model.Path);
                 var itemText = node.GetItemText(T);
-                var itemUrl = item.GenerateUrl(this.ViewContext.RequestContext);
+                var itemUrl = item.GenerateUrl(this.ViewContext);
 
                 var attrs = item.GetCombinedAttributes();
                 attrs.PrependCssClass("list-group-item list-group-item-action menu-link" + ((itemState & NodePathState.Selected) == NodePathState.Selected ? " active" : ""));

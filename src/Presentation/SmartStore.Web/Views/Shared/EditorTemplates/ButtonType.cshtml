@@ -33,7 +33,7 @@
 }
 
 @{
-    var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+    var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
     var name = ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty);
 }
 

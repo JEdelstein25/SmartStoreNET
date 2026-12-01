@@ -19,7 +19,7 @@
 <script>
     $(function () {
 		if (window.CodeMirror !== undefined) {
-            var el = $('#@ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty)');
+            var el = $('#@Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty))');
             var cm = CodeMirror.fromTextArea(el[0], {
 				mode: "liquid-html",
 				theme: "eclipse",

@@ -8,7 +8,7 @@
 @{
     var rtl = WorkContext.WorkingLanguage.Rtl;
     var rnd = CommonHelper.GenerateRandomInteger();
-    var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+    var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
     var link = this.CommonServices.Resolve<ILinkResolver>().Resolve(Value);
     var hideQueryString = GetMetadata<bool>("hideQueryString");
 

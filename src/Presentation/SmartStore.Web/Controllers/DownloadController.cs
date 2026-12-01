@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Media;
@@ -63,7 +62,7 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(productId);
             if (product == null)
-                return HttpNotFound();
+                return NotFound();
 
             if (!product.HasSampleDownload)
             {
@@ -87,11 +86,11 @@ namespace SmartStore.Web.Controllers
         public ActionResult GetDownload(Guid id, bool agree = false, string fileVersion = "")
         {
             if (id == Guid.Empty)
-                return HttpNotFound();
+                return NotFound();
 
             var orderItem = _orderService.GetOrderItemByGuid(id);
             if (orderItem == null)
-                return HttpNotFound();
+                return NotFound();
 
             var order = orderItem.Order;
             var product = orderItem.Product;
@@ -106,7 +105,7 @@ namespace SmartStore.Web.Controllers
             if (_customerSettings.DownloadableProductsValidateUser)
             {
                 if (_workContext.CurrentCustomer == null)
-                    return new HttpUnauthorizedResult();
+                    return Unauthorized();
 
                 if (order.CustomerId != _workContext.CurrentCustomer.Id)
                 {
@@ -175,11 +174,11 @@ namespace SmartStore.Web.Controllers
         public ActionResult GetLicense(Guid id)
         {
             if (id == Guid.Empty)
-                return HttpNotFound();
+                return NotFound();
 
             var orderItem = _orderService.GetOrderItemByGuid(id);
             if (orderItem == null)
-                return HttpNotFound();
+                return NotFound();
 
             var order = orderItem.Order;
             var product = orderItem.Product;
@@ -194,7 +193,7 @@ namespace SmartStore.Web.Controllers
             if (_customerSettings.DownloadableProductsValidateUser)
             {
                 if (_workContext.CurrentCustomer == null)
-                    return new HttpUnauthorizedResult();
+                    return Unauthorized();
 
                 if (order.CustomerId != _workContext.CurrentCustomer.Id)
                 {
@@ -245,7 +244,7 @@ namespace SmartStore.Web.Controllers
             if (asPlainText ?? false)
             {
                 var agreement = HtmlUtils.ConvertHtmlToPlainText(product.UserAgreementText);
-                agreement = HtmlUtils.StripTags(HttpUtility.HtmlDecode(agreement));
+                agreement = HtmlUtils.StripTags(System.Net.WebUtility.HtmlDecode(agreement));
 
                 return Content(agreement);
             }

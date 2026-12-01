@@ -340,8 +340,7 @@ namespace SmartStore.Web.Controllers
             model.AvailableMediaStorages.Add(new SelectListItem { Value = "fs", Text = _locService.GetResource("MediaStorage.FS"), Selected = true });
             model.AvailableMediaStorages.Add(new SelectListItem { Value = "db", Text = _locService.GetResource("MediaStorage.DB") });
 
-            // By path: finding a view by name asks the theme context, which needs the database.
-            return View("~/Views/Install/Index.cshtml", model);
+            return View(model);
         }
 
         [HttpPost]

@@ -1,9 +1,10 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Themes;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
+using SmartStore.Web.Infrastructure;
 
 namespace SmartStore.Web.Controllers
 {

@@ -8,7 +8,7 @@
 	Html.AppendCssFileParts(true, "~/Content/editors/summernote/summernote-bs4.css");
 
 	var lazy = ViewData["lazy"].Convert<bool?>() ?? true;
-	var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+	var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
 	var html = ((string)ViewData.TemplateInfo.FormattedModelValue);
 	var htmlIsEmpty = !html.HasValue() || html == "<p></p>" || html == "<p>&nbsp;</p>" || html == "<p><br></p>";
 
