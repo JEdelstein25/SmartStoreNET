@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
-@{    
+﻿@{    
     ViewBag.Title = T("Admin.Catalog.Attributes.SpecificationAttributes").Text;
 }
 
@@ -23,7 +22,7 @@
 		</div>
 	</div>
 	<div>
-		@(Html.Telerik().Grid<SpecificationAttributeModel>()
+		@(Html.SmartStore().Grid<SpecificationAttributeModel>()
 				.Name("specificationattributes-grid")
 				.ClientEvents(events => events.OnDataBound("onDataBound"))
 				.Columns(columns =>
@@ -36,7 +35,7 @@
 						.HtmlAttributes(new { style = "text-align:center" })
 						.HeaderHtmlAttributes(new { style = "text-align:center" });
 					columns.Bound(x => x.Name)
-						.ClientTemplate("<a href='Edit/<#= Id #>'><#= Name #></a>");
+						.ClientTemplate("<a href='Edit/<#= Id #>'><#: Name #></a>");
 					columns.Bound(x => x.Alias);
 					columns.Bound(x => x.AllowFiltering)
 						.Filterable(false)
@@ -77,7 +76,7 @@
 				url: "@(Url.Action("DeleteSelected", "SpecificationAttribute"))",
 				data: { selectedIds: selectedIds, __RequestVerificationToken: token  },
 				complete: function (data) {
-					var grid = $('#specificationattributes-grid').data('tGrid');
+					var grid = $('#specificationattributes-grid').data('smartGrid');
 					grid.currentPage = 1;
 					grid.ajaxRequest();
 

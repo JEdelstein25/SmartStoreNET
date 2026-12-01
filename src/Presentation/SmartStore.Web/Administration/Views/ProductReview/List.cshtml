@@ -1,5 +1,4 @@
 ﻿@model ProductReviewListModel
-@using Telerik.Web.Mvc.UI
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
 
@@ -52,7 +51,7 @@
 
 <div class="adminContent mt-3">
 
-	@(Html.Telerik().Grid<ProductReviewModel>()
+	@(Html.SmartStore().Grid<ProductReviewModel>()
 			.Name("productreviews-grid")
 					.ClientEvents(events => events.OnDataBinding("onDataBinding").OnDataBound("onDataBound"))
 			.Columns(columns =>
@@ -65,14 +64,13 @@
 					.HeaderHtmlAttributes(new { style = "text-align:center" });
 
 				columns.Bound(x => x.ProductName)
-					.Template(x => @Html.LabeledProductName(x.ProductId, x.ProductName, x.ProductTypeName, x.ProductTypeLabelHint))
 					.ClientTemplate(@Html.LabeledProductName("ProductId", "ProductName"));
 				columns.Bound(x => x.CustomerId)
-					.Template(x => Html.ActionLink(x.CustomerName, "Edit", "Customer", new { id = x.CustomerId }, new { }))
-					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#= CustomerName #></a>");
+					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: CustomerName #></a>");
 				columns.Bound(x => x.Title);
 				columns.Bound(x => x.ReviewText)
 					.Width(500)
+					// The list action sends ReviewText HTML-encoded, with <br /> for line breaks, so it is written raw.
 					.ClientTemplate("<#= _.str.truncate(ReviewText, 400, ' [...]') #>")
 					.Encoded(false);
 				columns.Bound(x => x.Rating)
@@ -80,7 +78,6 @@
 					.Centered();
 				columns.Bound(x => x.IsApproved)
 					.Width(80)
-					.Template(item => @Html.SymbolForBool(item.IsApproved))
 					.ClientTemplate(@Html.SymbolForBool("IsApproved"))
 					.Centered();
 				columns.Bound(x => x.CreatedOn)
@@ -88,8 +85,7 @@
 					.Width(140);
 				columns.Bound(x => x.Id)
 					.Width(120)
-					.Template(x => Html.ActionLink(T("Admin.Common.Edit").Text, "Edit", new { id = x.Id }, new { @class = "t-button" }))
-					.ClientTemplate("<a href=\"Edit/<#= Id #>\" class=\"t-button\">" + T("Admin.Common.Edit").Text + "</a>")
+					.ClientTemplate("<a href=\"Edit/<#= Id #>\" class=\"btn btn-secondary btn-sm\">" + T("Admin.Common.Edit").Text + "</a>")
 					.Title(String.Empty)
 					.HtmlAttributes(new { align = "right" });
 			})
@@ -107,7 +103,7 @@
 
         $('#btnSearch').click(function () {
             //search
-            var grid = $('#productreviews-grid').data('tGrid');
+            var grid = $('#productreviews-grid').data('smartGrid');
             grid.currentPage = 1; //new search. Set page size to 1
             grid.ajaxRequest();
             //clear selected checkboxes
@@ -141,7 +137,7 @@
                 },
                 complete: function (data) {
                     //reload grid
-                    var grid = $('#productreviews-grid').data('tGrid');
+                    var grid = $('#productreviews-grid').data('smartGrid');
                     grid.ajaxRequest();
                     //clear selected checkboxes
                     $('.checkboxGroups').attr('checked', false).change();

@@ -1,0 +1,98 @@
+@using SmartStore.Core.Domain.Catalog;
+@model CheckoutAttributeModel
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> CheckoutAttributeGridCommands =
+	@<text>
+	<button type="button" id="btnAddNewValue" name="btnAddNewValue" class="btn btn-warning">
+		<i class="fa fa-plus"></i>
+		<span>@T("Admin.Catalog.Attributes.CheckoutAttributes.Values.AddNew")</span>
+	</button>
+	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+	</text>;
+}
+
+	@if (Model.Id > 0)
+	{
+		/*
+		 * TODO: display the following warning if values are not supported by selected attribute control type
+		 * Values are not required for this attribute control type'
+		*/
+
+		<div>
+			@(Html.SmartStore().Grid<CheckoutAttributeValueModel>()
+				.Name("checkoutattributevalues-grid")
+					.DataKeys(x =>
+					{
+						x.Add(y => y.Id);
+						x.Add(y => y.CheckoutAttributeId).RouteKey("checkoutAttributeId");
+					})
+					.Columns(columns =>
+					{
+						columns.Bound(x => x.Name)
+							.ClientTemplate(
+                                "<# if(Color && Color.length > 0) {#>" +
+                                "<span class='color-container'><span class='color' style='background:<#: Color #>\'>&nbsp;</span></span>" +
+                                "<span><#= NameString #></span>" +
+                                "<# } else { #>" +
+                                "<span><#= NameString #></span>" +
+                                "<# } #>");
+						columns.Bound(x => x.PriceAdjustment)
+							.Format("{0:0.00}")
+							.RightAlign()
+							.Width(200);
+						columns.Bound(x => x.WeightAdjustment)
+							.Format("{0:0.00}")
+							.Centered()
+							.Width(200);
+						columns.Bound(x => x.IsPreSelected)
+							.Width(140)
+							.ClientTemplate(Html.SymbolForBool("IsPreSelected"))
+							.Centered();
+						columns.Bound(x => x.DisplayOrder)
+							.Width(140)
+							.Centered();
+						columns.Command(commands =>
+						{
+							commands.Custom("edit-attr-value").Text(T("Common.Edit"));
+							commands.Delete().Localize(T);
+						})
+						.HtmlAttributes(new { align = "right" })
+						.Width(180);
+					})
+					.ToolBar(commands => commands.Template(CheckoutAttributeGridCommands(null)))
+					.DataBinding(dataBinding =>	dataBinding.Ajax()
+                        .Select("ValueList", "CheckoutAttribute", new { checkoutAttributeId = Model.Id })
+						.Delete("ValueDelete", "CheckoutAttribute"))
+					.EnableCustomBinding(true))
+		</div>
+
+        <script>
+            $(function() {
+				$("#btnAddNewValue").on("click", function (e) {
+					openPopup('@(Url.Action("ValueCreatePopup", "CheckoutAttribute", new { checkoutAttributeId = Model.Id, btnId = "btnRefresh", formId = "checkoutattribute-form" }))', true);
+					return false;
+				});
+
+				$('#btnRefresh').on("click", function () {
+					var valuesGrid = $("#checkoutattributevalues-grid");
+					valuesGrid.data('smartGrid').ajaxRequest();
+					return false;
+				});
+
+				$('#checkoutattributevalues-grid').on('click', '.grid-cmd-edit-attr-value', function (e) {
+					e.preventDefault();
+					var grid = $('#checkoutattributevalues-grid').data('smartGrid');
+					var id = grid.dataItem(this).Id;
+					var href = '@Url.Content("~/Admin/CheckoutAttribute/ValueEditPopup/")' + id + '?btnId=btnRefresh&formId=checkoutattribute-form';
+
+					openPopup(href, true);
+					return false;
+				});
+			});
+		</script>
+	}
+	else
+	{
+        @T("Admin.Catalog.Attributes.CheckoutAttributes.Values.SaveBeforeEdit")
+    }

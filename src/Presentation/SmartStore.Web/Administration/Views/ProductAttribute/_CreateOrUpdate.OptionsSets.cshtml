@@ -1,0 +1,193 @@
+@using SmartStore.Core.Search.Facets;
+@model ProductAttributeModel
+@* Telerik's detail view is gone (see Views/ShoppingCart/_CartGrid.cshtml): the toggle button in a set's row loads its options
+   from OptionsSetListDetails and shows them in a table below the row. *@
+@if (Model.Id > 0)
+	{
+		<div>
+			@(Html.SmartStore().Grid<ProductAttributeOptionsSetModel>()
+                .Name("productattributeoptionsset-grid")
+                .DataKeys(keys =>
+                {
+                    keys.Add(x => x.Id);
+                    keys.Add(x => x.ProductAttributeId).RouteKey("productAttributeId");
+                })
+                .ToolBar(commands => commands.Insert())
+                .Columns(columns =>
+                {
+                    columns.Template()
+                        .Width(50)
+                        .Centered()
+                        .ClientTemplate("<button type='button' class='btn btn-light btn-sm options-toggle' data-set-id='<#= Id #>'><i class='fa fa-fw fa-plus'></i></button>");
+                    columns.Bound(x => x.Name);
+                    columns.Command(commands =>
+                    {
+                        commands.Edit().Localize(T);
+                        commands.Delete().Localize(T);
+                    })
+                    .HtmlAttributes(new { align = "right" })
+                    .Width(220);
+                })
+                .DataBinding(dataBinding => dataBinding.Ajax()
+                    .Select("OptionsSetList", "ProductAttribute", new { productAttributeId = Model.Id, area = "Admin" })
+                    .Insert("OptionsSetInsert", "ProductAttribute", new { productAttributeId = Model.Id, area = "Admin" })
+                    .Update("OptionsSetUpdate", "ProductAttribute", new { area = "Admin" })
+                    .Delete("OptionsSetDelete", "ProductAttribute", new { area = "Admin" })
+                )
+                .EnableCustomBinding(true))
+		</div>
+
+		<input type="button" id="btnOptionRefresh" name="btnOptionRefresh" value="" class="d-none" />
+
+		<script>
+			$(function() {
+				var $grid = $('#productattributeoptionsset-grid');
+				var esc = _.escape;
+				var detailsUrl = '@Url.Action("OptionsSetListDetails", "ProductAttribute", new { area = "Admin" })';
+				var createUrl = '@Url.Content("~/Admin/ProductAttribute/OptionCreatePopup/")';
+				var editUrl = '@Url.Content("~/Admin/ProductAttribute/OptionEditPopup/")';
+				var deleteUrl = '@Url.Content("~/Admin/ProductAttribute/OptionDelete/")';
+				var productUrl = '@Url.Content("~/Admin/Product/Edit/")';
+				var text = {
+					name: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.Name").JsText,
+					alias: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.Alias").JsText,
+					linkedProduct: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.LinkedProduct").JsText,
+					price: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.PriceAdjustment").JsText,
+					weight: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.WeightAdjustment").JsText,
+					preSelected: @T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Values.Fields.IsPreSelected").JsText,
+					displayOrder: @T("Common.DisplayOrder").JsText,
+					add: @T("Common.Options.Add").JsText,
+					edit: @T("Admin.Common.Edit").JsText,
+					del: @T("Admin.Common.Delete").JsText,
+					ask: @T("Admin.Common.AskToProceed").JsText
+				};
+
+				function renderOptions(setId, items) {
+					var html = '<button type="button" class="btn btn-warning btn-sm mb-2 insert-option" data-set-id="' + esc(setId) + '"><i class="fa fa-plus"></i> <span>' + esc(text.add) + '</span></button>';
+					html += '<table class="table table-sm mb-0"><thead><tr>' +
+						'<th>' + esc(text.name) + '</th><th>' + esc(text.alias) + '</th><th>' + esc(text.linkedProduct) + '</th>' +
+						'<th class="text-center">' + esc(text.price) + '</th><th class="text-center">' + esc(text.weight) + '</th>' +
+						'<th class="text-center">' + esc(text.preSelected) + '</th><th class="text-center">' + esc(text.displayOrder) + '</th><th></th>' +
+						'</tr></thead><tbody>';
+					_.each(items, function (x) {
+						// NameString is HTML-encoded by the controller.
+						var name = '<i class="' + esc(x.TypeNameClass || '') + '" title="' + esc(x.TypeName || '') + '"></i>';
+						if (x.Color) {
+							name += '<span class="color-container"><span class="color" style="background:' + esc(x.Color) + '">&nbsp;</span></span>';
+						}
+						name += '<span>' + (x.NameString || '') + esc(x.QuantityInfo || '') + '</span>';
+						var linked = x.LinkedProductId
+							? '<span class="badge badge-' + esc(x.LinkedProductTypeLabelHint || '') + ' mr-1">' + esc(x.LinkedProductTypeName || '') + '</span>' +
+								'<a href="' + productUrl + esc(x.LinkedProductId) + '">' + esc(x.LinkedProductName || '') + '</a>'
+							: '';
+						html += '<tr>' +
+							'<td>' + name + '</td>' +
+							'<td>' + esc(x.Alias || '') + '</td>' +
+							'<td>' + linked + '</td>' +
+							'<td class="text-center">' + esc(x.PriceAdjustmentString || '') + '</td>' +
+							'<td class="text-center">' + esc(x.WeightAdjustmentString || '') + '</td>' +
+							'<td class="text-center">' + (x.IsPreSelected ? '<i class="fa fa-check text-success"></i>' : '<i class="fa fa-times text-muted"></i>') + '</td>' +
+							'<td class="text-center">' + esc(x.DisplayOrder) + '</td>' +
+							'<td class="text-right text-nowrap">' +
+								'<a href="' + editUrl + esc(x.Id) + '?btnId=btnOptionRefresh" class="btn btn-secondary btn-sm edit-option" data-set-id="' + esc(setId) + '">' + esc(text.edit) + '</a>' +
+								'<a href="' + deleteUrl + esc(x.Id) + '" class="btn btn-danger btn-sm ml-1 delete-option" data-set-id="' + esc(setId) + '">' + esc(text.del) + '</a>' +
+							'</td>' +
+							'</tr>';
+					});
+					return html + '</tbody></table>';
+				}
+
+				// Tabulator sizes rows and the table body itself, so it measures again after the options change a row's height.
+				function resize(rowEl) {
+					var table = $grid.data('smartGrid').table;
+					var row = _.find(table.getRows(), function (r) { return r.getElement() === rowEl; });
+					if (row) {
+						row.normalizeHeight();
+					}
+					table.redraw();
+				}
+
+				function rowOf(setId) {
+					return $grid.find('.options-toggle[data-set-id="' + setId + '"]').closest('.tabulator-row');
+				}
+
+				function loadOptions(setId) {
+					var $row = rowOf(setId);
+					$.ajax({
+						type: 'POST',
+						url: detailsUrl,
+						data: {
+							optionsSetId: setId,
+							__RequestVerificationToken: $('input[name="__RequestVerificationToken"]').first().val()
+						},
+						success: function (response) {
+							var $details = $row.children('.options-details');
+							if (!$details.length) {
+								$details = $('<div class="options-details w-100 px-4 pb-3"></div>').appendTo($row);
+								$row.find('.options-toggle i').removeClass('fa-plus').addClass('fa-minus');
+							}
+							$details.html(renderOptions(setId, response.data || [])).show();
+							resize($row[0]);
+						}
+					});
+				}
+
+				$grid.on('click', '.options-toggle', function (e) {
+					e.preventDefault();
+					var $btn = $(this);
+					var $row = $btn.closest('.tabulator-row');
+					var $details = $row.children('.options-details');
+
+					if ($details.length) {
+						$details.toggle();
+						$btn.find('i').toggleClass('fa-plus fa-minus');
+						resize($row[0]);
+					}
+					else {
+						loadOptions($btn.data('set-id'));
+					}
+					return false;
+				});
+
+				// The option popups click this button when they saved; its value is the set whose options to reload.
+				$('#btnOptionRefresh').click(function () {
+					loadOptions($(this).val());
+					return false;
+				});
+
+				$grid.on('click', '.insert-option', function (e) {
+					e.preventDefault();
+					var setId = $(this).data('set-id');
+					$('#btnOptionRefresh').val(setId);
+					openPopup(createUrl + setId + '?btnId=btnOptionRefresh', true);
+					return false;
+				});
+
+				$grid.on('click', 'a.edit-option', function (e) {
+					e.preventDefault();
+					$('#btnOptionRefresh').val($(this).data('set-id'));
+					openPopup($(this).attr('href'), true);
+					return false;
+				});
+
+				$grid.on('click', 'a.delete-option', function (e) {
+					e.preventDefault();
+					var setId = $(this).data('set-id');
+					$(this).doAjax({
+						type: 'POST',
+						ask: text.ask,
+						callbackSuccess: function () {
+							loadOptions(setId);
+						}
+					});
+					return false;
+				});
+			});
+		</script>
+	}
+	else
+	{
+		<div class="alert alert-warning">
+			@T("Admin.SaveBeforeEdit")
+		</div>
+	}

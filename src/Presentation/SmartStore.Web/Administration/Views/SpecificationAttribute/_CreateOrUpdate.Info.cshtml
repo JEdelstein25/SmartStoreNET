@@ -1,0 +1,130 @@
+@using SmartStore.Core.Search.Facets;
+@model SpecificationAttributeModel
+
+	@if (Model.Id != 0)
+	{
+		<table class="adminContent">
+			<tr>
+				<td class="adminTitle">
+					@Html.SmartLabelFor(model => model.Id)
+				</td>
+				<td class="adminData">
+					@Html.TextBoxFor(model => model.Id, new { @readonly = "readonly", @class = "form-control-plaintext" })
+					@Html.ValidationMessageFor(model => model.Id)
+				</td>
+			</tr>
+		</table>
+	}
+
+    @(Html.LocalizedEditor<SpecificationAttributeModel, SpecificationAttributeLocalizedModel>("specificationattribute-localized",
+    @<table class="adminContent">
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.Locales[item].Name)
+            </td>
+            <td class="adminData">
+				@*IMPORTANT: Do not delete, this hidden element contains the id to assign localized values to the corresponding language *@
+				@Html.HiddenFor(model => model.Locales[item].LanguageId)
+
+                @Html.EditorFor(model => Model.Locales[item].Name)
+                @Html.ValidationMessageFor(model => model.Locales[item].Name)
+            </td>
+        </tr>
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.Locales[item].Alias)
+            </td>
+            <td class="adminData">
+                @Html.EditorFor(model => Model.Locales[item].Alias)
+                @Html.ValidationMessageFor(model => model.Locales[item].Alias)
+            </td>
+        </tr>
+    </table>
+    ,
+    @<table class="adminContent">
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.Name)
+            </td>
+            <td class="adminData">
+                @Html.EditorFor(model => model.Name)
+                @Html.ValidationMessageFor(model => model.Name)
+            </td>
+        </tr>
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.Alias)
+            </td>
+            <td class="adminData">
+                @Html.EditorFor(model => model.Alias)
+                @Html.ValidationMessageFor(model => model.Alias)
+            </td>
+        </tr>
+    </table>
+    ))
+    <table id="SpecificationAttributeTable" class="adminContent">
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.DisplayOrder)
+            </td>
+            <td class="adminData">
+                @Html.EditorFor(model => model.DisplayOrder)
+                @Html.ValidationMessageFor(model => model.DisplayOrder)
+            </td>
+        </tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.ShowOnProductPage)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(model => model.ShowOnProductPage)
+				@Html.ValidationMessageFor(model => model.ShowOnProductPage)
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.AllowFiltering)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(model => model.AllowFiltering)
+				@Html.ValidationMessageFor(model => model.AllowFiltering)
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.FacetTemplateHint)
+			</td>
+			<td class="adminData">
+				@Html.DropDownListFor(model => model.FacetTemplateHint, Model.FacetTemplateHint.ToSelectList().ToList())
+				@Html.ValidationMessageFor(model => model.FacetTemplateHint)
+			</td>
+		</tr>
+		<tr class="facet-sorting">
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.FacetSorting)
+			</td>
+			<td class="adminData">
+				@Html.DropDownListFor(model => model.FacetSorting, Model.FacetSorting.ToSelectList().ToList())
+				@Html.ValidationMessageFor(model => model.FacetSorting)
+			</td>
+		</tr>
+        <tr>
+            <td class="adminTitle">
+                @Html.SmartLabelFor(model => model.IndexOptionNames)
+            </td>
+            <td class="adminData">
+                @Html.EditorFor(model => model.IndexOptionNames)
+                @Html.ValidationMessageFor(model => model.IndexOptionNames)
+            </td>
+        </tr>
+    </table>
+
+	<script>
+        $(function () {
+			// Facet template hint.
+			$('#@(Html.FieldIdFor(x => x.FacetTemplateHint))').change(function () {
+				var sorting = $(this).val() !== '@((int)FacetTemplateHint.NumericRange)';
+				$('#SpecificationAttributeTable').find('.facet-sorting').toggle(sorting);
+			}).trigger('change');
+		});
+	</script>

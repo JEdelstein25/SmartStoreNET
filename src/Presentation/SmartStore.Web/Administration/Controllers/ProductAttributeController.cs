@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -15,7 +17,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -60,7 +62,7 @@ namespace SmartStore.Admin.Controllers
             // TODO: DRY, similar code in ProductController (ProductAttributeValueList, ProductAttributeValueEditPopup...)
             if (option != null)
             {
-                model.NameString = Server.HtmlEncode(option.Color.IsEmpty() ? option.Name : $"{option.Name} - {option.Color}");
+                model.NameString = System.Net.WebUtility.HtmlEncode(option.Color.IsEmpty() ? option.Name : $"{option.Name} - {option.Color}");
                 model.PriceAdjustmentString = (option.ValueType == ProductVariantAttributeValueType.Simple ? option.PriceAdjustment.ToString("G29") : "");
                 model.WeightAdjustmentString = (option.ValueType == ProductVariantAttributeValueType.Simple ? option.WeightAdjustment.ToString("G29") : "");
                 model.TypeName = option.ValueType.GetLocalizedEnum(Services.Localization, Services.WorkContext);
@@ -150,7 +152,7 @@ namespace SmartStore.Admin.Controllers
                 });
             }
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -166,7 +168,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -181,10 +183,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = data.PagedForCommand(command);
             gridModel.Total = data.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Catalog.Variant.Create)]
@@ -313,7 +312,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Product attribute options sets
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.Read)]
         public ActionResult OptionsSetList(int productAttributeId)
         {
@@ -331,13 +330,10 @@ namespace SmartStore.Admin.Controllers
                 };
             });
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.Read)]
         public ActionResult OptionsSetListDetails(int optionsSetId)
         {
@@ -352,13 +348,10 @@ namespace SmartStore.Admin.Controllers
                 return model;
             });
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.EditSet)]
         public ActionResult OptionsSetInsert(ProductAttributeOptionsSetModel model)
         {
@@ -373,7 +366,7 @@ namespace SmartStore.Admin.Controllers
             return OptionsSetList(model.ProductAttributeId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.EditSet)]
         public ActionResult OptionsSetUpdate(ProductAttributeOptionsSetModel model)
         {
@@ -385,7 +378,7 @@ namespace SmartStore.Admin.Controllers
             return OptionsSetList(model.ProductAttributeId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Variant.EditSet)]
         public ActionResult OptionsSetDelete(int id, int productAttributeId)
         {

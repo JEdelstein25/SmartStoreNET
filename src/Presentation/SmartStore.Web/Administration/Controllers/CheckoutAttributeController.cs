@@ -1,5 +1,7 @@
 ﻿using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Orders;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
@@ -16,7 +18,7 @@ using SmartStore.Services.Tax;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -141,7 +143,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.CheckoutAttribute.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -159,10 +161,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = pagedList.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Cart.CheckoutAttribute.Create)]
@@ -267,7 +266,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Checkout attribute values
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.CheckoutAttribute.Read)]
         public ActionResult ValueList(int checkoutAttributeId, GridCommand command)
         {
@@ -277,7 +276,7 @@ namespace SmartStore.Admin.Controllers
                 .Select(x =>
                 {
                     var m = x.ToModel();
-                    m.NameString = Server.HtmlEncode(x.Color.IsEmpty() ? x.Name : $"{x.Name} - {x.Color}");
+                    m.NameString = System.Net.WebUtility.HtmlEncode(x.Color.IsEmpty() ? x.Name : $"{x.Name} - {x.Color}");
 
                     return m;
                 })
@@ -289,10 +288,7 @@ namespace SmartStore.Admin.Controllers
                 Total = values.Count()
             };
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Cart.CheckoutAttribute.Update)]
@@ -392,7 +388,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.CheckoutAttribute.Update)]
         public ActionResult ValueDelete(int id, int checkoutAttributeId, GridCommand command)
         {

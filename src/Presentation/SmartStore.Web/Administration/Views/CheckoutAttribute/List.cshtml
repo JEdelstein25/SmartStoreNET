@@ -1,5 +1,4 @@
 ﻿@model CheckoutAttributeListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.Catalog.Attributes.CheckoutAttributes").Text;
 }
@@ -17,13 +16,13 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<CheckoutAttributeModel>()
+	@(Html.SmartStore().Grid<CheckoutAttributeModel>()
 		.Name("checkoutattributes-grid")
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
 				.Width(500)
-				.ClientTemplate("<a href='Edit/<#= Id #>'><#= Name #></a>");
+				.ClientTemplate("<a href='Edit/<#= Id #>'><#: Name #></a>");
 			columns.Bound(x => x.TextPrompt);
 			columns.Bound(x => x.AttributeControlTypeName);
 			columns.Bound(x => x.IsActive)

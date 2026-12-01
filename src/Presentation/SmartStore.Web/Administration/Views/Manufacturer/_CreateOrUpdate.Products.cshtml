@@ -1,0 +1,69 @@
+@model ManufacturerModel
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> ManufacturerGridCommands =
+	@<text>
+	@(Html.SmartStore().EntityPicker()
+		.IconCssClass("fa fa-plus")
+		.HtmlAttribute("class", "btn btn-warning")
+		.DialogTitle(T("Admin.Catalog.Manufacturers.Products.AddNew").Text.EncodeJsString('\'', false))
+		.Caption(T("Admin.Catalog.Manufacturers.Products.AddNew").Text.EncodeJsString('\'', false))
+		.OnSelectionCompleted("PickProducts_Completed"))
+	</text>;
+}
+
+    @if (Model.Id > 0)
+    {
+		<div>
+			@(Html.SmartStore().Grid<ManufacturerModel.ManufacturerProductModel>()
+				.Name("products-grid")
+				.DataKeys(keys =>
+				{
+					keys.Add(x => x.Id);
+				})
+				.DataBinding(dataBinding =>
+				{
+					dataBinding.Ajax()
+						.Select("ProductList", "Manufacturer", new { manufacturerId = Model.Id })
+						.Update("ProductUpdate", "Manufacturer")
+						.Delete("ProductDelete", "Manufacturer");
+				})
+				.Columns(columns =>
+				{
+					columns.Bound(x => x.ProductName)
+						.ReadOnly()
+						.Width("40%")
+						.ClientTemplate(@Html.LabeledProductName("ProductId", "ProductName"));
+					columns.Bound(x => x.Sku)
+						.ReadOnly()
+						.Width("15%");
+					columns.Bound(x => x.Published)
+						.ReadOnly()
+						.Width("10%")
+						.ClientTemplate(@Html.SymbolForBool("Published"))
+						.Centered();
+					columns.Bound(x => x.IsFeaturedProduct)
+						.Width("10%")
+						.ClientTemplate(@Html.SymbolForBool("IsFeaturedProduct"))
+						.Centered();
+					columns.Bound(x => x.DisplayOrder1)
+						.Width("10%")
+						.Centered();
+					columns.Command(commands =>
+					{
+						commands.Edit().Localize(T);
+						commands.Delete().Localize(T);
+					})
+					.HtmlAttributes(new { align = "right" })
+					.Width("15%");
+				})
+				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
+				.PreserveGridState()
+				.ToolBar(commands => commands.Template(ManufacturerGridCommands(null)))
+				.EnableCustomBinding(true))
+		</div>
+    }
+    else
+    {
+		@T("Admin.Catalog.Manufacturers.Products.SaveBeforeEdit")
+    }
