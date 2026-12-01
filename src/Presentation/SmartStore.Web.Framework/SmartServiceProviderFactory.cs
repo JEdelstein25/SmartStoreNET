@@ -21,6 +21,8 @@ namespace SmartStore.Web.Framework
         {
             // LiquidTemplateEngine caches parsed templates in IMemoryCache.
             services.AddMemoryCache();
+            // IHttpClientFactory for services and plugins that call external APIs.
+            services.AddHttpClient();
             // Localized routes, SEO slugs and the language-keeping link generator.
             services.AddSmartRouting();
             services.AddSmartStoreAssets();
