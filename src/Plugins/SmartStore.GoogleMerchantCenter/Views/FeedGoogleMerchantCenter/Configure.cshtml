@@ -182,13 +182,14 @@
 
 @functions {
 	// The x-editable link of a grid cell, as a client template: each cell saves on its own through GoogleProductEdit.
+	// <#: #> HTML-encodes the admin-entered values; the browser decodes the attributes, so x-editable reads and posts the plain value.
 	string XEditableLink(string fieldName, string type)
 	{
 		var displayText = fieldName == "Gender" || fieldName == "AgeGroup" || fieldName == "Export2" || fieldName == "IsBundle" || fieldName == "IsAdult"
-			? "<#= {0}Localize #>".FormatInvariant(fieldName)
-			: "<#= {0} #>".FormatInvariant(fieldName);
+			? "<#: {0}Localize #>".FormatInvariant(fieldName)
+			: "<#: {0} #>".FormatInvariant(fieldName);
 
-		return "<a href=\"#\" class=\"edit-link-{0}\" data-pk=\"<#= ProductId #>\" data-name=\"{1}\" data-value=\"<#= {1} #>\" data-inputclass=\"form-control form-control-sm edit-{0}\" data-type=\"{2}\">{3}</a>"
+		return "<a href=\"#\" class=\"edit-link-{0}\" data-pk=\"<#: ProductId #>\" data-name=\"{1}\" data-value=\"<#: {1} #>\" data-inputclass=\"form-control form-control-sm edit-{0}\" data-type=\"{2}\">{3}</a>"
 			.FormatInvariant(fieldName.ToLower(), fieldName, type, displayText);
 	}
 }
