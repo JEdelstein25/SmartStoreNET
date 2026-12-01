@@ -28,15 +28,17 @@
 
     @(Html.SmartStore().TabStrip().Name("catalogsettings-edit").Style(TabsStyle.Material).Items(x =>
 	{
-		x.Add().Text(T("Admin.Configuration.Settings.Catalog.MiscSettings").Text).Content(@TabMiscSettings()).Selected(true);
-		x.Add().Text(T("Admin.Configuration.Settings.Catalog.ProductListSettings").Text).Content(@TabProductListSettings());
-		x.Add().Text(T("Admin.Configuration.Settings.Catalog.ProductDetailSettings").Text).Content(@TabProductDetailSettings());
-		x.Add().Text(T("Admin.Configuration.Settings.Catalog.UserSettings").Text).Content(@TabUserSettings());
-        x.Add().Text(T("Admin.Catalog.Manufacturers").Text).Content(@TabBrandsSettings());
+		x.Add().Text(T("Admin.Configuration.Settings.Catalog.MiscSettings").Text).Content(@Helper(TabMiscSettings)).Selected(true);
+		x.Add().Text(T("Admin.Configuration.Settings.Catalog.ProductListSettings").Text).Content(@Helper(TabProductListSettings));
+		x.Add().Text(T("Admin.Configuration.Settings.Catalog.ProductDetailSettings").Text).Content(@Helper(TabProductDetailSettings));
+		x.Add().Text(T("Admin.Configuration.Settings.Catalog.UserSettings").Text).Content(@Helper(TabUserSettings));
+        x.Add().Text(T("Admin.Catalog.Manufacturers").Text).Content(@Helper(TabBrandsSettings));
 	}))
     
-@helper TabMiscSettings()
+@functions {
+void TabMiscSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td colspan="2">
@@ -316,10 +318,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabProductListSettings()
+@functions {
+void TabProductListSettings()
 {
+<text>
 	<table class="adminContent">
 		<tr>
 			<td class="adminTitle">
@@ -604,10 +610,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabUserSettings()
+@functions {
+void TabUserSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -693,10 +703,14 @@
 			</tr>
 		</tbody>
     </table>
+</text>
+}
 }
 
-@helper TabProductDetailSettings()
+@functions {
+void TabProductDetailSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -870,10 +884,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabBrandsSettings()
+@functions {
+void TabBrandsSettings()
 {
+<text>
     <table class="adminContent">
         <tr id="pnlShowManufacturersOnHomepage">
             <td class="adminTitle">
@@ -939,5 +957,7 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 }

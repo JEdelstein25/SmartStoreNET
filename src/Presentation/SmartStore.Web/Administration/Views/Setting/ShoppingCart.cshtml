@@ -36,14 +36,16 @@
 
     @(Html.SmartStore().TabStrip().Name("catalogsettings-edit").Style(TabsStyle.Material).Items(x =>
      {
-         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.CartSettings").Text).Content(@TabCartSettings()).Selected(true);
-         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.Checkout").Text).Content(@TabCheckoutSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.WishlistSettings").Text).Content(@TabWishlistSettings());
+         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.CartSettings").Text).Content(@Helper(TabCartSettings)).Selected(true);
+         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.Checkout").Text).Content(@Helper(TabCheckoutSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.ShoppingCart.WishlistSettings").Text).Content(@Helper(TabWishlistSettings));
      }))
 }
 
-@helper TabCartSettings()
+@functions {
+void TabCartSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -186,10 +188,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabWishlistSettings()
+@functions {
+void TabWishlistSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -255,10 +261,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabCheckoutSettings()
+@functions {
+void TabCheckoutSettings()
 {
+<text>
     <table class="adminContent mb-3">
         <tr>
             <td colspan="2">
@@ -364,4 +374,6 @@
                         </table>
         ))
     </div>
+</text>
+}
 }

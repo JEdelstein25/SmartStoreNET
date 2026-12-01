@@ -1,8 +1,7 @@
-﻿using System.Web.Mvc;
-using FluentValidation;
-using FluentValidation.Attributes;
+﻿using FluentValidation;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Settings
 {
@@ -10,11 +9,9 @@ namespace SmartStore.Admin.Models.Settings
     public class SettingModel : EntityModelBase
     {
         [SmartResourceDisplayName("Admin.Configuration.Settings.AllSettings.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Settings.AllSettings.Fields.Value")]
-        [AllowHtml]
         public string Value { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Settings.AllSettings.Fields.StoreName")]

@@ -122,19 +122,16 @@
     <Content Remove="Views/Widget/**" />
 
     <!-- #64 Configuration (#58 ported QuantityUnit, the reference page for these tasks) -->
-    <Compile Remove="Controllers/SettingController.cs" />
     <Compile Remove="Controllers/TaxController.cs" />
     <Compile Remove="Controllers/ShippingController.cs" />
     <Compile Remove="Controllers/PaymentController.cs" />
     <Compile Remove="Controllers/ExternalAuthenticationController.cs" />
     <Compile Remove="Controllers/ThemeController.cs" />
-    <Compile Remove="Models/Settings/**" />
     <Compile Remove="Models/Tax/**" />
     <Compile Remove="Models/Shipping/**" />
     <Compile Remove="Models/Payments/**" />
     <Compile Remove="Models/ExternalAuthentication/**" />
     <Compile Remove="Models/Themes/**" />
-    <Content Remove="Views/Setting/**" />
     <Content Remove="Views/Tax/**" />
     <Content Remove="Views/Shipping/**" />
     <Content Remove="Views/Payment/**" />
