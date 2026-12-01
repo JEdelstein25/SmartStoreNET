@@ -8,23 +8,11 @@
   <ItemGroup>
     <!-- Not ported to EF Core yet; the tasks that port them remove these exclusions. -->
     <Compile Remove="Caching\**" />
-    <Compile Remove="Extensions\**" />
     <Compile Remove="Migrations\**" />
     <Compile Remove="Setup\**" />
     <Compile Remove="Utilities\**" />
     <EmbeddedResource Remove="Migrations\**" />
-    <None Remove="Caching\**;Extensions\**;Migrations\**;Setup\**;Utilities\**" />
-
-    <!-- IDbContext, the save-hook pipeline, the repository and the data providers (#113). -->
-    <Compile Remove="ObjectContextBase.SaveChanges.cs" />
-    <Compile Remove="SmartObjectContextSaveHook.cs" />
-    <Compile Remove="EfRepository.cs" />
-    <Compile Remove="EfDataProviderFactory.cs" />
-    <Compile Remove="IEfDataProvider.cs" />
-    <Compile Remove="SqlServerDataProvider.cs" />
-    <Compile Remove="SqlCeDataProvider.cs" />
-    <Compile Remove="SmartDbConfiguration.cs" />
-    <Compile Remove="ObjectContextBase.IDbContext.cs" />
+    <None Remove="Caching\**;Migrations\**;Setup\**;Utilities\**" />
   </ItemGroup>
 
   <ItemGroup>

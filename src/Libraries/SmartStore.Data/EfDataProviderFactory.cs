@@ -26,8 +26,10 @@ namespace SmartStore.Data
             {
                 case "sqlserver":
                     return new SqlServerDataProvider();
+                case "postgresql":
+                    return new PostgreSqlDataProvider();
                 case "sqlce":
-                    return new SqlCeDataProvider();
+                    throw new SmartException("SQL Server Compact is no longer supported. Move the shop's database to SQL Server or PostgreSQL and set DataProvider in Settings.txt to 'sqlserver' or 'postgresql'.");
                 default:
                     throw new SmartException(string.Format("Unsupported dataprovider name: {0}", providerName));
             }

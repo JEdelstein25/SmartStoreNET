@@ -1,21 +1,20 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
-using System.Data.Entity.Validation;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Data;
-using EfState = System.Data.Entity.EntityState;
+using EfState = Microsoft.EntityFrameworkCore.EntityState;
 
 namespace SmartStore.Data
 {
     public partial class EfRepository<T> : IRepository<T> where T : BaseEntity
     {
         private readonly IDbContext _context;
-        private IDbSet<T> _entities;
+        private DbSet<T> _entities;
 
         public EfRepository(IDbContext context)
         {
@@ -49,10 +48,16 @@ namespace SmartStore.Data
             get => this.Entities.Local;
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual T Create()
         {
-            return this.Entities.Create();
+            // EF6's DbSet.Create() returned a proxy when proxy creation was enabled.
+            var ctx = InternalContext;
+            if (ctx != null && ctx.ProxyCreationEnabled && ctx.ProxiesConfigured)
+            {
+                return ctx.CreateProxy<T>();
+            }
+
+            return Activator.CreateInstance<T>();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -64,13 +69,13 @@ namespace SmartStore.Data
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual Task<T> GetByIdAsync(object id)
         {
-            return this.Entities.FindAsync(id);
+            return this.Entities.FindAsync(id).AsTask();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual T Attach(T entity)
         {
-            return this.Entities.Attach(entity);
+            return this.Entities.Attach(entity).Entity;
         }
 
         public virtual void Insert(T entity)
@@ -95,18 +100,11 @@ namespace SmartStore.Data
         {
             Guard.NotNull(entities, nameof(entities));
 
-            try
+            foreach (var batch in entities.Slice(batchSize <= 0 ? int.MaxValue : batchSize))
             {
-                foreach (var batch in entities.Slice(batchSize <= 0 ? int.MaxValue : batchSize))
-                {
-                    this.Entities.AddRange(batch);
-                    if (this.AutoCommitEnabledInternal)
-                        _context.SaveChanges();
-                }
-            }
-            catch (DbEntityValidationException ex)
-            {
-                throw ex;
+                this.Entities.AddRange(batch);
+                if (this.AutoCommitEnabledInternal)
+                    _context.SaveChanges();
             }
         }
 
@@ -114,18 +112,11 @@ namespace SmartStore.Data
         {
             Guard.NotNull(entities, nameof(entities));
 
-            try
+            foreach (var batch in entities.Slice(batchSize <= 0 ? int.MaxValue : batchSize))
             {
-                foreach (var batch in entities.Slice(batchSize <= 0 ? int.MaxValue : batchSize))
-                {
-                    this.Entities.AddRange(batch);
-                    if (this.AutoCommitEnabledInternal)
-                        await _context.SaveChangesAsync();
-                }
-            }
-            catch (DbEntityValidationException ex)
-            {
-                throw ex;
+                this.Entities.AddRange(batch);
+                if (this.AutoCommitEnabledInternal)
+                    await _context.SaveChangesAsync();
             }
         }
 
@@ -190,16 +181,8 @@ namespace SmartStore.Data
                 // This unfortunately sets all properties to modified.
                 entry.State = EfState.Modified;
             }
-            else if (entry.State == EfState.Unchanged)
-            {
-                // We simply do nothing here, because it is ensured now that DetectChanges()
-                // gets implicitly called prior SaveChanges().
 
-                //if (this.AutoCommitEnabledInternal && !ctx.Configuration.AutoDetectChangesEnabled)
-                //{
-                //	_context.DetectChanges();
-                //}
-            }
+            // Unchanged: nothing to do, SaveChanges() detects changes before saving.
         }
 
         public virtual void Delete(T entity)
@@ -280,20 +263,8 @@ namespace SmartStore.Data
 
         protected internal ObjectContextBase InternalContext => _context as ObjectContextBase;
 
-        private DbSet<T> Entities
-        {
-            get
-            {
-                if (_entities == null)
-                {
-                    _entities = _context.Set<T>();
-                }
-
-                return _entities as DbSet<T>;
-            }
-        }
+        private DbSet<T> Entities => _entities ??= _context.Set<T>();
 
         #endregion
-
     }
 }

@@ -1,17 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Data.Entity.Infrastructure;
-using System.Data.Entity.Validation;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using SmartStore.Core;
 using SmartStore.Core.Data.Hooks;
 using SmartStore.Utilities;
-using SmartStore.Utilities.ObjectPools;
-using EfState = System.Data.Entity.EntityState;
+using EfState = Microsoft.EntityFrameworkCore.EntityState;
+using EntityState = SmartStore.Core.Data.EntityState;
 
 namespace SmartStore.Data
 {
@@ -27,16 +25,12 @@ namespace SmartStore.Data
             PostSave
         }
 
-        private IEnumerable<DbEntityEntry> GetChangedEntries()
+        private IEnumerable<EntityEntry> GetChangedEntries()
         {
-            return ChangeTracker.Entries().Where(x => x.State > EfState.Unchanged);
+            return ChangeTracker.Entries().Where(x => x.State == EfState.Added || x.State == EfState.Modified || x.State == EfState.Deleted);
         }
 
-        public IDbHookHandler DbHookHandler
-        {
-            get;
-            set;
-        }
+        public IDbHookHandler DbHookHandler { get; set; } = NullDbHookHandler.Instance;
 
         public override int SaveChanges()
         {
@@ -46,7 +40,7 @@ namespace SmartStore.Data
             {
                 if (op.Stage == SaveStage.PreSave)
                 {
-                    // This was called from within a PRE action hook. We must get out:... 
+                    // This was called from within a PRE action hook. We must get out:...
                     // 1.) to prevent cyclic calls
                     // 2.) we want new entities in the state tracker (added by pre hooks) to be committed atomically in the core SaveChanges() call later on.
                     return 0;
@@ -64,19 +58,26 @@ namespace SmartStore.Data
 
             _currentSaveOperation = new SaveChangesOperation(this, this.DbHookHandler);
 
-            Action endExecute = () =>
-            {
-                _currentSaveOperation?.Dispose();
-                _currentSaveOperation = null;
-            };
-
-            using (new ActionDisposable(endExecute))
+            try
             {
                 return _currentSaveOperation.Execute();
             }
+            finally
+            {
+                _currentSaveOperation?.Dispose();
+                _currentSaveOperation = null;
+            }
         }
 
-        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken)
+        /// <summary>
+        /// Implements <see cref="Core.Data.IDbContext.SaveChangesAsync"/>.
+        /// </summary>
+        public Task<int> SaveChangesAsync()
+        {
+            return SaveChangesAsync(CancellationToken.None);
+        }
+
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var op = _currentSaveOperation;
 
@@ -84,33 +85,28 @@ namespace SmartStore.Data
             {
                 if (op.Stage == SaveStage.PreSave)
                 {
-                    // This was called from within a PRE action hook. We must get out:... 
-                    // 1.) to prevent cyclic calls
-                    // 2.) we want new entities in the state tracker (added by pre hooks) to be committed atomically in the core SaveChanges() call later on.
-                    return Task.FromResult(0);
+                    // Called from within a PRE action hook, see SaveChanges().
+                    return 0;
                 }
                 else if (op.Stage == SaveStage.PostSave)
                 {
-                    // This was called from within a POST action hook. Core SaveChanges() has already been called,
-                    // but new entities could have been added to the state tracker by hooks.
-                    // Therefore we need to commit them and get outta here, otherwise: cyclic nightmare!
-                    // DetectChanges() here is important, 'cause we turned it off for the save process.
+                    // Called from within a POST action hook, see SaveChanges().
                     base.ChangeTracker.DetectChanges();
-                    return SaveChangesCoreAsync(cancellationToken);
+                    return await SaveChangesCoreAsync(cancellationToken);
                 }
             }
 
             _currentSaveOperation = new SaveChangesOperation(this, this.DbHookHandler);
 
-            var result = _currentSaveOperation.ExecuteAsync(cancellationToken);
-
-            result.ContinueWith(t =>
+            try
+            {
+                return await _currentSaveOperation.ExecuteAsync(cancellationToken);
+            }
+            finally
             {
                 _currentSaveOperation?.Dispose();
                 _currentSaveOperation = null;
-            });
-
-            return result;
+            }
         }
 
         /// <summary>
@@ -119,7 +115,7 @@ namespace SmartStore.Data
         /// <returns>The number of affected records</returns>
         protected internal int SaveChangesCore()
         {
-            return base.SaveChanges();
+            return base.SaveChanges(true);
         }
 
         /// <summary>
@@ -128,7 +124,7 @@ namespace SmartStore.Data
         /// <returns>The number of affected records</returns>
         protected internal Task<int> SaveChangesCoreAsync(CancellationToken cancellationToken)
         {
-            return base.SaveChangesAsync(cancellationToken);
+            return base.SaveChangesAsync(true, cancellationToken);
         }
 
         private void IgnoreMergedData(IEnumerable<IMergedData> entries, bool ignore)
@@ -161,28 +157,28 @@ namespace SmartStore.Data
         class SaveChangesOperation : IDisposable
         {
             private SaveStage _stage;
-            private IEnumerable<DbEntityEntry> _changedEntries;
+            private IEnumerable<EntityEntry> _changedEntries;
             private ObjectContextBase _ctx;
             private IDbHookHandler _hookHandler;
 
             public SaveChangesOperation(ObjectContextBase ctx, IDbHookHandler hookHandler)
             {
                 _ctx = ctx;
-                _hookHandler = hookHandler;
+                _hookHandler = hookHandler ?? NullDbHookHandler.Instance;
             }
 
-            public IEnumerable<DbEntityEntry> ChangedEntries => _changedEntries;
+            public IEnumerable<EntityEntry> ChangedEntries => _changedEntries;
 
             public SaveStage Stage => _stage;
 
             private IDisposable ExecuteCore()
             {
-                var autoDetectChanges = _ctx.Configuration.AutoDetectChangesEnabled;
+                var autoDetectChanges = _ctx.ChangeTracker.AutoDetectChangesEnabled;
                 IEnumerable<IMergedData> mergeableEntities = null;
 
                 // Suppress implicit DetectChanges() calls by EF,
                 // e.g. called by SaveChanges(), ChangeTracker.Entries() etc.
-                _ctx.Configuration.AutoDetectChangesEnabled = false;
+                _ctx.ChangeTracker.AutoDetectChangesEnabled = false;
 
                 // Get all attached entries implementing IMergedData,
                 // we need to ignore merge on them. Otherwise
@@ -198,8 +194,8 @@ namespace SmartStore.Data
                 // implicit DetectChanges() call by EF and call it here explicitly.
                 _ctx.ChangeTracker.DetectChanges();
 
-                // Now get changed entries
-                _changedEntries = _ctx.GetChangedEntries();
+                // Now get changed entries. Materialized, because states change during saving.
+                _changedEntries = _ctx.GetChangedEntries().ToArray();
 
                 // pre
                 PreExecute(out IEnumerable<IHookedEntity> changedHookEntries);
@@ -215,7 +211,7 @@ namespace SmartStore.Data
                     }
                     finally
                     {
-                        _ctx.Configuration.AutoDetectChangesEnabled = autoDetectChanges;
+                        _ctx.ChangeTracker.AutoDetectChangesEnabled = autoDetectChanges;
                         _ctx.IgnoreMergedData(mergeableEntities, false);
                     }
                 }
@@ -264,13 +260,13 @@ namespace SmartStore.Data
 
                     changedHookEntries = _changedEntries
                         .Select(x => new HookedEntity(contextType, x))
-                        .Where(x => IsHookableEntityType(x.EntityType))
+                        .Where(x => x.EntityType != null && IsHookableEntityType(x.EntityType))
                         .ToArray();
 
                     // Regardless of validation (possible fixing validation errors too)
                     processedHooks = _hookHandler.TriggerPreSaveHooks(changedHookEntries, importantHooksOnly, out anyStateChanged);
 
-                    if (processedHooks.Any() && changedHookEntries.Any(x => x.State == SmartStore.Core.Data.EntityState.Modified))
+                    if (processedHooks.Any() && changedHookEntries.Any(x => x.State == EntityState.Modified || x.State == EntityState.Added))
                     {
                         // Because at least one pre action hook has been processed,
                         // we must assume that entity properties has been changed.
@@ -283,7 +279,9 @@ namespace SmartStore.Data
                 {
                     // because the state of at least one entity has been changed during pre hooking
                     // we have to further reduce the set of hookable entities (for the POST hooks)
-                    changedHookEntries = changedHookEntries.Where(x => x.InitialState > SmartStore.Core.Data.EntityState.Unchanged);
+                    changedHookEntries = changedHookEntries
+                        .Where(x => x.InitialState == EntityState.Added || x.InitialState == EntityState.Modified || x.InitialState == EntityState.Deleted)
+                        .ToArray();
                 }
 
                 return processedHooks ?? Enumerable.Empty<IDbSaveHook>();
@@ -301,32 +299,6 @@ namespace SmartStore.Data
                 var importantHooksOnly = !_ctx.HooksEnabled && _hookHandler.HasImportantSaveHooks();
 
                 return _hookHandler.TriggerPostSaveHooks(changedHookEntries, importantHooksOnly);
-            }
-
-            private string FormatValidationExceptionMessage(IEnumerable<DbEntityValidationResult> results)
-            {
-                var psb = PooledStringBuilder.Rent();
-                var sb = (StringBuilder)psb;
-
-                sb.Append("Entity validation failed" + Environment.NewLine);
-
-                foreach (var res in results)
-                {
-                    var baseEntity = res.Entry.Entity as BaseEntity;
-                    sb.AppendFormat("Entity Name: {0} - Id: {0} - State: {1}",
-                        res.Entry.Entity.GetType().Name,
-                        baseEntity != null ? baseEntity.Id.ToString() : "N/A",
-                        res.Entry.State.ToString());
-                    sb.AppendLine();
-
-                    foreach (var validationError in res.ValidationErrors)
-                    {
-                        sb.AppendFormat("\tProperty: {0} Error: {1}", validationError.PropertyName, validationError.ErrorMessage);
-                        sb.AppendLine();
-                    }
-                }
-
-                return psb.ToStringAndReturn();
             }
 
             public void Dispose()

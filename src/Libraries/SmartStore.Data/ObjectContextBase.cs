@@ -10,14 +10,17 @@ namespace SmartStore.Data
     /// on SQL Server, and the same PascalCase schema on PostgreSQL.
     /// </summary>
     /// <remarks>
-    /// The EF6 IDbContext implementation in ObjectContextBase.IDbContext.cs and ObjectContextBase.SaveChanges.cs is not compiled yet;
-    /// #113 ports it onto this class.
+    /// IDbContext is implemented in ObjectContextBase.IDbContext.cs, the save-hook pipeline in ObjectContextBase.SaveChanges.cs.
+    /// Connection, provider, command timeout and lazy-loading proxies come from the options (see <see cref="IEfDataProvider"/>).
     /// </remarks>
     public abstract partial class ObjectContextBase : DbContext
     {
         protected ObjectContextBase(DbContextOptions options)
             : base(options)
         {
+            // Read by IMergedData through IsDetectingChanges().
+            ChangeTracker.DetectingAllChanges += (s, e) => _isDetectingChanges = true;
+            ChangeTracker.DetectedAllChanges += (s, e) => _isDetectingChanges = false;
         }
 
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

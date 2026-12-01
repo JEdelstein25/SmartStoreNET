@@ -1,18 +1,22 @@
-﻿using System.Data.Common;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
+using System.Data.Common;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Data
 {
     public class SqlServerDataProvider : IEfDataProvider
     {
-        /// <summary>
-        /// Get connection factory
-        /// </summary>
-        /// <returns>Connection factory</returns>
-        public virtual IDbConnectionFactory GetConnectionFactory()
+        public virtual void ConfigureDbContext(DbContextOptionsBuilder builder, string connectionString)
         {
-            return new SqlConnectionFactory();
+            builder
+                .UseSqlServer(connectionString, o => o.CommandTimeout(ObjectContextBase.CommandTimeoutInSeconds))
+                // Some navigations, e.g. Product.SampleDownload, are not virtual and therefore never lazy-loaded, as in EF6.
+                .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations());
+        }
+
+        public virtual DbConnection CreateConnection(string connectionString)
+        {
+            return new SqlConnection(connectionString);
         }
 
         /// <summary>
@@ -29,6 +33,6 @@ namespace SmartStore.Data
             return new SqlParameter();
         }
 
-        public string ProviderInvariantName => "System.Data.SqlClient";
+        public string ProviderInvariantName => "Microsoft.Data.SqlClient";
     }
 }
