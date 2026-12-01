@@ -26,8 +26,8 @@
     @Html.CanonicalUrls()
     @Html.LinkRels()
     @{
-        @* NOT YET PORTED (#77): Html.RenderAction("RssHeaderLink", "News", new { area = "" }); *@
-        @* NOT YET PORTED (#77): Html.RenderAction("RssHeaderLink", "Blog", new { area = "" }); *@
+        Html.RenderAction("RssHeaderLink", "News", new { area = "" });
+        Html.RenderAction("RssHeaderLink", "Blog", new { area = "" });
     }
     
     @{ Html.RenderAction("Favicon", "Common", new { area = "" }); }

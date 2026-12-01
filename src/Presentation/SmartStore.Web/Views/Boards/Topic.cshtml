@@ -1,4 +1,4 @@
-﻿@using SmartStore.Web.Models.Boards;
+@using SmartStore.Web.Models.Boards;
 @using SmartStore.Web.Models.Common;
 @using SmartStore.Web.Framework.UI;
 @model ForumTopicPageModel
@@ -49,7 +49,7 @@
         </div>
     }
 
-    @ButtonBar()
+    @{ ButtonBar(); }
 
     <div class="posts">
         @foreach (var post in Model.ForumPostModels)
@@ -58,40 +58,38 @@
         }
     </div>
 
-    @ButtonBar()
+    @{ ButtonBar(); }
 </div>
 
-@helper ButtonBar()
-{
-    var pager = Html.SmartStore().Pager(Model.PostsPageIndex, Model.PostsPageSize, Model.PostsTotalRecords)
-        .Name("paginator")
-        .QueryParam("page")
-        .Size(PagerSize.Small)
-        .Alignment(PagerAlignment.Centered)
-        .Route("TopicSlug", new RouteValues { id = Model.Id, slug = Model.SeName });
+@{
+	void ButtonBar()
+	{
+	    var pager = Html.SmartStore().Pager(Model.PostsPageIndex, Model.PostsPageSize, Model.PostsTotalRecords)
+	        .Name("paginator")
+	        .QueryParam("page")
+	        .Size(PagerSize.Small)
+	        .Alignment(PagerAlignment.Centered)
+	        .Route("TopicSlug", new RouteValues { id = Model.Id, slug = Model.SeName });
 
-    <div class="topic-options row my-2">
-		<div class="col">
-			<a class="btn btn-primary" href="@Url.Action("PostCreate", new { id = Model.Id })">
-				<i class="fa fa-share"></i>
-				<span>@T("Forum.Reply")</span>
-			</a>
-		</div>
+	    <div class="topic-options row my-2">
+			<div class="col">
+				<a class="btn btn-primary" href="@Url.Action("PostCreate", new { id = Model.Id })">
+					<i class="fa fa-share"></i>
+					<span>@T("Forum.Reply")</span>
+				</a>
+			</div>
 
-        @if (Model.IsCustomerAllowedToSubscribe)
-        {
-            <div class="col col-auto mt-3">
-                <i class="fa fa-bookmark"></i>
-                @Ajax.ActionLink(Model.WatchTopicText,
-                    "TopicWatch",
-                    new { id = Model.Id },
-                    new AjaxOptions { HttpMethod = "Post", OnSuccess = "handleTopicWatch" },
-                    new { @class = "watch-topic-link-button" })
-            </div>
-        }
+	        @if (Model.IsCustomerAllowedToSubscribe)
+	        {
+	            <div class="col col-auto mt-3">
+	                <i class="fa fa-bookmark"></i>
+	                <a href="@Url.Action("TopicWatch", new { id = Model.Id })" class="watch-topic-link-button" data-ajax="true" data-ajax-method="Post" data-ajax-success="handleTopicWatch">@Model.WatchTopicText</a>
+	            </div>
+	        }
 
-        @pager
-    </div>
+	        @pager
+	    </div>
+	}
 }
 
 <script>

@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel.Syndication;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
@@ -210,7 +211,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_newsSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = PrepareNewsItemListModel(command);
@@ -229,7 +230,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [ActionName("rss")]
-        public ActionResult ListRss()
+        public IActionResult ListRss()
         {
             DateTime? maxAge = null;
             var language = _services.WorkContext.WorkingLanguage;
@@ -289,13 +290,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_newsSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var newsItem = _newsService.GetNewsById(newsItemId);
             if (newsItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (!newsItem.Published ||
@@ -306,7 +307,7 @@ namespace SmartStore.Web.Controllers
             {
                 if (!_services.WorkContext.CurrentCustomer.IsAdmin())
                 {
-                    return HttpNotFound();
+                    return NotFound();
                 }
             }
 
@@ -323,13 +324,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_newsSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var newsItem = _newsService.GetNewsById(newsItemId);
             if (newsItem == null || !newsItem.Published || !newsItem.AllowComments)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_captchaSettings.ShowOnNewsCommentPage && captchaError.HasValue())

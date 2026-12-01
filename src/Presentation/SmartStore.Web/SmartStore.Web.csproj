@@ -39,13 +39,14 @@
   <PropertyGroup>
     <!-- #239 ports these folders (and #235 FileUploader's @helper and the Media editor). -->
     <ViewsNotYetPorted>Views/Shared/EditorTemplates/**/*.cshtml;Views/Shared/DisplayTemplates/**/*.cshtml;Views/Shared/Components/**/*.cshtml</ViewsNotYetPorted>
-    <PortedViews>Views/_ViewImports.cshtml;Views/Install/**/*.cshtml;Views/Shared/**/*.cshtml;Views/Home/**/*.cshtml;Views/Common/**/*.cshtml;Views/Menu/**/*.cshtml;Views/Topic/**/*.cshtml;Views/Entity/**/*.cshtml;Views/Customer/**/*.cshtml;Views/ExternalAuthentication/**/*.cshtml;Views/Profile/**/*.cshtml;Views/PrivateMessages/**/*.cshtml;Views/Newsletter/**/*.cshtml;Views/Catalog/**/*.cshtml;Views/Product/**/*.cshtml;Views/Search/**/*.cshtml</PortedViews>
+    <PortedViews>Views/_ViewImports.cshtml;Views/Install/**/*.cshtml;Views/Shared/**/*.cshtml;Views/Home/**/*.cshtml;Views/Common/**/*.cshtml;Views/Menu/**/*.cshtml;Views/Topic/**/*.cshtml;Views/Entity/**/*.cshtml;Views/Customer/**/*.cshtml;Views/ExternalAuthentication/**/*.cshtml;Views/Profile/**/*.cshtml;Views/PrivateMessages/**/*.cshtml;Views/Newsletter/**/*.cshtml;Views/Catalog/**/*.cshtml;Views/Product/**/*.cshtml;Views/Search/**/*.cshtml;Views/Blog/**/*.cshtml;Views/News/**/*.cshtml;Views/Boards/**/*.cshtml;Views/Poll/**/*.cshtml</PortedViews>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Controllers/**" />
     <Compile Include="Controllers/InstallController.cs" />
     <Compile Include="Controllers/HomeController.cs;Controllers/CommonController.cs;Controllers/MenuController.cs;Controllers/TopicController.cs;Controllers/ErrorController.cs;Controllers/EntityController.cs;Controllers/ThemeController.cs;Controllers/MediaController.cs;Controllers/DownloadController.cs;Controllers/CountryController.cs;Controllers/TaskSchedulerController.cs;Controllers/CatalogHelper.cs;Controllers/CatalogHelper.MapProduct.cs;Controllers/CatalogController.cs;Controllers/ProductController.cs;Controllers/SearchController.cs" />
     <Compile Include="Controllers/CustomerController.cs;Controllers/ExternalAuthenticationController.cs;Controllers/ProfileController.cs;Controllers/PrivateMessagesController.cs;Controllers/NewsletterController.cs" />
+    <Compile Include="Controllers/BlogController.cs;Controllers/NewsController.cs;Controllers/BoardsController.cs;Controllers/PollController.cs" />
     <Content Remove="Views/**/*.cshtml" />
     <Content Include="$(PortedViews)" Exclude="$(ViewsNotYetPorted)" />
     <None Include="Views/**/*.cshtml" Exclude="$(PortedViews)" CopyToPublishDirectory="PreserveNewest" />
