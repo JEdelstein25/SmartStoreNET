@@ -14,7 +14,6 @@ namespace SmartStore.Services.Common
     {
         #region Fields
 
-        private readonly IDataProvider _dataProvider;
         private readonly IDbContext _dbContext;
         private readonly CommonSettings _commonSettings;
         #endregion
@@ -24,13 +23,10 @@ namespace SmartStore.Services.Common
         /// <summary>
         /// Ctor
         /// </summary>
-        /// <param name="dataProvider">Data provider</param>
         /// <param name="dbContext">Database Context</param>
         /// <param name="commonSettings">Common settings</param>
-        public MaintenanceService(IDataProvider dataProvider, IDbContext dbContext,
-            CommonSettings commonSettings)
+        public MaintenanceService(IDbContext dbContext, CommonSettings commonSettings)
         {
-            this._dataProvider = dataProvider;
             this._dbContext = dbContext;
             this._commonSettings = commonSettings;
         }
@@ -46,18 +42,16 @@ namespace SmartStore.Services.Common
         /// <returns>Integer ident; null if cannot get the result</returns>
         public virtual int? GetTableIdent<T>() where T : BaseEntity
         {
-            if (_commonSettings.UseStoredProceduresIfSupported && _dataProvider.StoredProceduresSupported)
+            // SQL Server only.
+            if (_commonSettings.UseStoredProceduresIfSupported && DataSettings.Current.IsSqlServer)
             {
-                //stored procedures are enabled and supported by the database. 
-
                 // TODO: find a better way to get table name
                 var tableName = typeof(T).Name;
-                var result = _dbContext.SqlQuery<decimal>(string.Format("SELECT IDENT_CURRENT('[{0}]')", tableName));
+                var result = _dbContext.SqlQuery<decimal>(string.Format("SELECT IDENT_CURRENT('[{0}]') AS [Value]", tableName));
                 return Convert.ToInt32(result.FirstOrDefault());
             }
             else
             {
-                //stored procedures aren't supported
                 return null;
             }
         }
@@ -69,10 +63,9 @@ namespace SmartStore.Services.Common
         /// <param name="ident">Ident value</param>
         public virtual void SetTableIdent<T>(int ident) where T : BaseEntity
         {
-            if (_commonSettings.UseStoredProceduresIfSupported && _dataProvider.StoredProceduresSupported)
+            // SQL Server only.
+            if (_commonSettings.UseStoredProceduresIfSupported && DataSettings.Current.IsSqlServer)
             {
-                //stored procedures are enabled and supported by the database.
-
                 var currentIdent = GetTableIdent<T>();
                 if (currentIdent.HasValue && ident > currentIdent.Value)
                 {

@@ -51,15 +51,15 @@ namespace SmartStore.Services.Customers
                 var roleIds = ctx.Parameters["CustomerRoleIds"].ToIntArray();
                 roleQuery = roleQuery.Where(x => roleIds.Contains(x.Id));
 
-                numDeleted = _customerRoleMappingRepository.Context.ExecuteSqlCommand(
-                    "Delete From [dbo].[CustomerRoleMapping] Where [CustomerRoleId] In ({0}) And [IsSystemMapping] = 1",
-                    false,
-                    null,
-                    string.Join(",", roleIds));
+                numDeleted = _customerRoleMappingRepository.Table
+                    .Where(x => roleIds.Contains(x.CustomerRoleId) && x.IsSystemMapping)
+                    .ExecuteDelete();
             }
             else
             {
-                numDeleted = _customerRoleMappingRepository.Context.ExecuteSqlCommand("Delete From [dbo].[CustomerRoleMapping] Where [IsSystemMapping] = 1");
+                numDeleted = _customerRoleMappingRepository.Table
+                    .Where(x => x.IsSystemMapping)
+                    .ExecuteDelete();
             }
 
             var roles = await roleQuery

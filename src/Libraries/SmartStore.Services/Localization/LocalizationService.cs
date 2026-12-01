@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -73,8 +74,8 @@ namespace SmartStore.Services.Localization
             {
                 try
                 {
-                    var sqlDelete = "Delete From LocaleStringResource Where ResourceName Like '{0}%'".FormatWith(key.EndsWith(".") || !keyIsRootKey ? key : key + ".");
-                    result = _dbContext.ExecuteSqlCommand(sqlDelete);
+                    var prefix = key.EndsWith(".") || !keyIsRootKey ? key : key + ".";
+                    result = _lsrRepo.Table.Where(x => x.ResourceName.StartsWith(prefix)).ExecuteDelete();
 
                     ClearCacheSegment(null);
                 }
