@@ -20,15 +20,15 @@
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
-				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Name #></a>");
+				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Name #></a>");
 			columns.Bound(x => x.Url)
-				.ClientTemplate("<a href=\"<#= Url #>\" target=\"_blank\"><#= Url #></a>");
+				.ClientTemplate("<a href=\"<#: Url #>\" target=\"_blank\"><#: Url #></a>");
 			columns.Bound(x => x.Hosts)
-				.Encoded(false);
+				.ClientTemplate("<#= _.map(String(Hosts || '').split(','), _.escape).join('<br />') #>");
 			columns.Bound(x => x.PrimaryStoreCurrencyName);
 			columns.Bound(x => x.PrimaryExchangeRateCurrencyName);
 			columns.Bound(x => x.ContentDeliveryNetwork)
-				.ClientTemplate("<a href=\"<#= ContentDeliveryNetwork #>\" target=\"_blank\"><#= ContentDeliveryNetwork #></a>");
+				.ClientTemplate("<a href=\"<#: ContentDeliveryNetwork #>\" target=\"_blank\"><#: ContentDeliveryNetwork #></a>");
 			columns.Bound(x => x.SslEnabled)
 				.ClientTemplate(@Html.SymbolForBool("SslEnabled"))
 				.Centered()

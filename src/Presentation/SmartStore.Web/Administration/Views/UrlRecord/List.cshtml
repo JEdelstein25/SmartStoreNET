@@ -66,17 +66,17 @@
 					.Width(100)
 					.Centered();
 				columns.Bound(x => x.Slug)
-					.ClientTemplate("<a href=\"" + @Url.Content("~/admin/urlrecord/edit/") + "<#= Id #>/\"><#= Slug #></a>");
+					.ClientTemplate("<a href=\"" + @Url.Content("~/admin/urlrecord/edit/") + "<#= Id #>/\"><#: Slug #></a>");
 				columns.Bound(x => x.SlugsPerEntity)
 					.Centered()
 					.Width(180)
-					.ClientTemplate("<a href='javascript:void(0)' onclick='filterPerEntity(\"<#= EntityName #>\", <#= EntityId #>)'><#= SlugsPerEntity #></a>");
+					.ClientTemplate("<a href='javascript:void(0)' onclick='filterPerEntity(<#: JSON.stringify(EntityName) #>, <#= EntityId #>)'><#= SlugsPerEntity #></a>");
 				columns.Bound(x => x.EntityName)
 					.Width(200);
 				columns.Bound(x => x.EntityId)
 					.Width(140)
 					.Centered()
-					.ClientTemplate("<a href='<#= EntityUrl #>'><#= EntityId #></a>");
+					.ClientTemplate("<a href='<#: EntityUrl #>'><#= EntityId #></a>");
 				columns.Bound(x => x.IsActive)
 					.ClientTemplate(@Html.SymbolForBool("IsActive"))
 					.Width(100)
