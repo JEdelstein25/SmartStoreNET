@@ -1,16 +1,17 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Shipping;
 using SmartStore.Shipping.Models;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Shipping.Controllers
 {
+    [Area("SmartStore.Shipping")]
     [AdminAuthorize]
     public class FixedRateController : PluginControllerBase
     {
@@ -23,7 +24,7 @@ namespace SmartStore.Shipping.Controllers
             _settingService = settingService;
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var shippingMethods = _shippingService.GetAllShippingMethods();
             if (shippingMethods.Count == 0)
@@ -38,17 +39,11 @@ namespace SmartStore.Shipping.Controllers
                     Rate = GetShippingRate(shippingMethod.Id)
                 });
 
-            var gridModel = new GridModel<FixedRateModel>
-            {
-                Data = tmp,
-                Total = tmp.Count
-            };
-
-            return View(gridModel);
+            return View(tmp);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult Configure(GridCommand command)
+        [HttpPost]
+        public IActionResult Configure(GridCommand command)
         {
             var tmp = new List<FixedRateModel>();
             foreach (var shippingMethod in _shippingService.GetAllShippingMethods())
@@ -65,14 +60,11 @@ namespace SmartStore.Shipping.Controllers
                 Data = tmp2,
                 Total = tmp2.Count()
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult ShippingRateUpdate(FixedRateModel model, GridCommand command)
+        [HttpPost]
+        public IActionResult ShippingRateUpdate(FixedRateModel model, GridCommand command)
         {
             int shippingMethodId = model.ShippingMethodId;
             decimal rate = model.Rate;
@@ -97,10 +89,7 @@ namespace SmartStore.Shipping.Controllers
                 Data = tmp2,
                 Total = tmp2.Count()
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [NonAction]

@@ -1,10 +1,9 @@
-﻿using System.Data.Entity.Migrations;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
+using SmartStore.Data.Setup.Plugins;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Localization;
 using SmartStore.Shipping.Data;
-using SmartStore.Shipping.Data.Migrations;
 
 namespace SmartStore.Shipping
 {
@@ -47,6 +46,9 @@ namespace SmartStore.Shipping
 
             _localizationService.ImportPluginResourcesFromXml(this.PluginDescriptor);
 
+            // Creates the ShippingByTotal table unless a 4.2 install left it, which keeps its rows and history.
+            PluginDatabase.Install(_objectContext);
+
             base.Install();
 
             _logger.Info(string.Format("Plugin installed: SystemName: {0}, Version: {1}, Description: '{2}'", PluginDescriptor.SystemName, PluginDescriptor.Version, PluginDescriptor.FriendlyName));
@@ -61,8 +63,8 @@ namespace SmartStore.Shipping
 
             _localizationService.DeleteLocaleStringResources(PluginDescriptor.ResourceRootKey);
 
-            var migrator = new DbMigrator(new Configuration());
-            migrator.Update(DbMigrator.InitialDatabase);
+            // Drops the ShippingByTotal table and its __MigrationHistory rows.
+            PluginDatabase.Uninstall(_objectContext);
 
             _localizationService.DeleteLocaleStringResources("Plugins.FriendlyName.Shipping.FixedRateShipping", false);
 

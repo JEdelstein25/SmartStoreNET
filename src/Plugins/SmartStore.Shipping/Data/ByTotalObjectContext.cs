@@ -1,48 +1,37 @@
-﻿using System.Data.Entity;
-using SmartStore.Data;
-using SmartStore.Data.Setup;
-using SmartStore.Shipping.Data.Migrations;
+using Microsoft.EntityFrameworkCore;
+using SmartStore.Data.Setup.Plugins;
+using SmartStore.Shipping.Domain;
 
 namespace SmartStore.Shipping.Data
 {
-
     /// <summary>
-    /// Object context
+    /// The plugin's own context: the ShippingByTotal table that SmartStoreNET 4.2 created with the EF6 migration 201403072202413_Initial.
     /// </summary>
-    public class ByTotalObjectContext : ObjectContextBase
+    public class ByTotalObjectContext : PluginObjectContext
     {
         public const string ALIASKEY = "sm_object_context_shipping_by_total";
 
-        static ByTotalObjectContext()
+        public ByTotalObjectContext(DbContextOptions<ByTotalObjectContext> options)
+            : base(options)
         {
-            var initializer = new MigrateDatabaseInitializer<ByTotalObjectContext, Configuration>
+        }
+
+        // DO NOT CHANGE: the EF6 ContextKey and head migration in __MigrationHistory of shops that installed the plugin on 4.2.
+        public override string ContextKey => "SmartStore.ShippingByTotal";
+
+        public override string HeadMigrationId => "201403072202413_Initial";
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            // Money columns are decimal(18,2), the EF6 default the 4.2 table was created with; the base conventions keep that shape.
+            modelBuilder.Entity<ShippingByTotalRecord>(b =>
             {
-                TablesToCheck = new[] { "ShippingByTotal" }
-            };
-            Database.SetInitializer(initializer);
-        }
+                b.ToTable("ShippingByTotal");
+                b.HasKey(x => x.Id);
+                b.Property(x => x.Zip).HasMaxLength(400);
+            });
 
-        /// <summary>
-        /// For tooling support, e.g. EF Migrations
-        /// </summary>
-        public ByTotalObjectContext()
-            : base()
-        {
-        }
-
-        public ByTotalObjectContext(string nameOrConnectionString)
-            : base(nameOrConnectionString, ALIASKEY)
-        {
-        }
-
-        protected override void OnModelCreating(DbModelBuilder modelBuilder)
-        {
-            modelBuilder.Configurations.Add(new ByTotalRecordMap());
-
-            //disable EdmMetadata generation
-            //modelBuilder.Conventions.Remove<IncludeMetadataConvention>();
             base.OnModelCreating(modelBuilder);
         }
-
     }
 }
