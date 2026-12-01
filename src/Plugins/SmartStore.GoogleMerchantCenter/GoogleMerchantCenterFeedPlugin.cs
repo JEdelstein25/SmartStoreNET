@@ -1,7 +1,7 @@
-﻿using System.Data.Entity.Migrations;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Plugins;
-using SmartStore.GoogleMerchantCenter.Data.Migrations;
+using SmartStore.Data.Setup.Plugins;
+using SmartStore.GoogleMerchantCenter.Data;
 using SmartStore.GoogleMerchantCenter.Providers;
 using SmartStore.Services;
 using SmartStore.Services.DataExchange.Export;
@@ -12,11 +12,13 @@ namespace SmartStore.GoogleMerchantCenter
     {
         private readonly ICommonServices _services;
         private readonly IExportProfileService _exportProfileService;
+        private readonly GoogleProductObjectContext _context;
 
-        public GoogleMerchantCenterFeedPlugin(ICommonServices services, IExportProfileService exportProfileService)
+        public GoogleMerchantCenterFeedPlugin(ICommonServices services, IExportProfileService exportProfileService, GoogleProductObjectContext context)
         {
             _services = services;
             _exportProfileService = exportProfileService;
+            _context = context;
         }
 
         public static string SystemName => "SmartStore.GoogleMerchantCenter";
@@ -39,6 +41,9 @@ namespace SmartStore.GoogleMerchantCenter
         /// </summary>
         public override void Install()
         {
+            // Creates the GoogleProduct table on a new database; a table 4.2 created stays as it is.
+            PluginDatabase.Install(_context);
+
             _services.Localization.ImportPluginResourcesFromXml(this.PluginDescriptor);
 
             base.Install();
@@ -55,9 +60,7 @@ namespace SmartStore.GoogleMerchantCenter
             var profiles = _exportProfileService.GetExportProfilesBySystemName(GmcXmlExportProvider.SystemName);
             profiles.Each(x => _exportProfileService.DeleteExportProfile(x, true));
 
-            // Keep Google product table.
-            //var migrator = new DbMigrator(new Configuration());
-            //migrator.Update(DbMigrator.InitialDatabase);
+            // Keep Google product table, as 4.2 did (PluginDatabase.Uninstall would drop it).
 
             base.Uninstall();
         }
