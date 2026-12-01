@@ -1,0 +1,73 @@
+﻿using FluentValidation.TestHelper;
+using NUnit.Framework;
+using SmartStore.Core.Domain.Customers;
+using SmartStore.Web.Models.Common;
+
+namespace SmartStore.Web.Tests.Public.Validators.Common
+{
+    [TestFixture]
+    public class ContactUsValidatorTests : BaseValidatorTests
+    {
+        private ContactUsValidator _validator;
+        private PrivacySettings _privacySettings;
+
+        [SetUp]
+        public new void Setup()
+        {
+            _privacySettings = new PrivacySettings();
+            _validator = new ContactUsValidator(_privacySettings);
+        }
+
+        [Test]
+        public void Should_have_error_when_email_is_null_or_empty()
+        {
+            var model = new ContactUsModel();
+            model.Email = null;
+            _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.Email);
+            model.Email = "";
+            _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.Email);
+        }
+
+        [Test]
+        public void Should_have_error_when_email_is_wrong_format()
+        {
+            var model = new ContactUsModel();
+            model.Email = "adminexample.com";
+            _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.Email);
+        }
+
+        [Test]
+        public void Should_not_have_error_when_email_is_correct_format()
+        {
+            var model = new ContactUsModel();
+            model.Email = "admin@example.com";
+            _validator.TestValidate(model).ShouldNotHaveValidationErrorFor(x => x.Email);
+        }
+
+        [Test]
+        public void Should_not_have_error_when_fullName_is_specified()
+        {
+            var model = new ContactUsModel();
+            model.FullName = "John Smith";
+            _validator.TestValidate(model).ShouldNotHaveValidationErrorFor(x => x.FullName);
+        }
+
+        [Test]
+        public void Should_have_error_when_enquiry_is_null_or_empty()
+        {
+            var model = new ContactUsModel();
+            model.Enquiry = null;
+            _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.Enquiry);
+            model.Enquiry = "";
+            _validator.TestValidate(model).ShouldHaveValidationErrorFor(x => x.Enquiry);
+        }
+
+        [Test]
+        public void Should_not_have_error_when_enquiry_is_specified()
+        {
+            var model = new ContactUsModel();
+            model.Enquiry = "please call me back";
+            _validator.TestValidate(model).ShouldNotHaveValidationErrorFor(x => x.Enquiry);
+        }
+    }
+}
