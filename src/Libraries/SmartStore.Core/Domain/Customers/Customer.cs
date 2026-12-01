@@ -350,12 +350,15 @@ namespace SmartStore.Core.Domain.Customers
 
         public virtual void RemoveAddress(Address address)
         {
-            if (this.Addresses.Contains(address))
+            // EF Core fills loaded collections with a HashSet that compares references, so look up the collection's own
+            // instance with BaseEntity equality: the same reference, or the same non-zero Id.
+            var loaded = this.Addresses.FirstOrDefault(x => x == address);
+            if (loaded != null)
             {
-                if (this.BillingAddress == address) this.BillingAddress = null;
-                if (this.ShippingAddress == address) this.ShippingAddress = null;
+                if (this.BillingAddress == loaded) this.BillingAddress = null;
+                if (this.ShippingAddress == loaded) this.ShippingAddress = null;
 
-                this.Addresses.Remove(address);
+                this.Addresses.Remove(loaded);
             }
         }
 
