@@ -1,6 +1,8 @@
-﻿using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
 using SmartStore.Services.Authentication.External;
 using SmartStore.Web.Framework.Controllers;

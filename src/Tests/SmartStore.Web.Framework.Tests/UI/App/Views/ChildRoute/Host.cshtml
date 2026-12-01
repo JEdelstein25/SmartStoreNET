@@ -1,0 +1,2 @@
+<child>@await Html.ActionAsync((string)ViewBag.ChildAction, (string)ViewBag.ChildController, new { area = ViewBag.ChildArea })</child>
+<parent>@ViewContext.RouteData.Values["area"]|@ViewContext.RouteData.Values["controller"]|@ViewContext.RouteData.Values["action"]|@ViewContext.RouteData.Values["culture"]|@Url.Action("Y")</parent>

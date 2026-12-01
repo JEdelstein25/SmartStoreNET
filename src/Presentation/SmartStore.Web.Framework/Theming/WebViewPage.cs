@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Razor;
@@ -74,6 +75,29 @@ namespace SmartStore.Web.Framework.Theming
         /// </summary>
         public Localizer T => _helper.T;
 
+        /// <summary>
+        /// Writes <c>@T("...")</c> unencoded, as MVC 5 wrote the former IHtmlString: localized resources may contain markup.
+        /// Without this overload, C# binds <c>Write(T(...))</c> to <c>Write(string)</c> through the implicit string conversion, which encodes.
+        /// </summary>
+        public void Write(LocalizedString value)
+        {
+            base.Write((object)value);
+        }
+
+        // C# drops base-class overloads when one declared here applies, and string converts implicitly to LocalizedString,
+        // so without these @someString (and a dynamic @item) would bind to Write(LocalizedString) and go out unencoded.
+        // They must be declared here (new, not override) to stay in overload resolution.
+
+        public new void Write(string value)
+        {
+            base.Write(value);
+        }
+
+        public new void Write(object value)
+        {
+            base.Write(value);
+        }
+
         public ICommonServices CommonServices => _helper.Services;
 
         public IWorkContext WorkContext => _helper.Services.WorkContext;
@@ -101,6 +125,43 @@ namespace SmartStore.Web.Framework.Theming
 
         // The former Layout override resolved "_Layout" through the theme-aware view engine.
         // ASP.NET Core's view engine finds a layout name through ThemeViewLocationExpander itself.
+
+        /// <summary>
+        /// Replaces MVC 5's <c>@helper</c>: wraps a method of the view that writes markup (declared in <c>@functions</c>)
+        /// as content that renders the method when it is written, e.g. <c>tab.Content(Helper(TabInfo))</c>.
+        /// Unlike a Razor template delegate (<c>@&lt;text&gt;...&lt;/text&gt;</c>) the method may contain templates itself,
+        /// such as the ones Html.LocalizedEditor takes.
+        /// </summary>
+        public IHtmlContent Helper(Action render)
+        {
+            Guard.NotNull(render, nameof(render));
+
+            return Helper(() =>
+            {
+                render();
+                return Task.CompletedTask;
+            });
+        }
+
+        /// <inheritdoc cref="Helper(Action)"/>
+        public IHtmlContent Helper(Func<Task> render)
+        {
+            Guard.NotNull(render, nameof(render));
+
+            return new HelperResult(async writer =>
+            {
+                // The method's markup writes to the page's current writer.
+                PushWriter(writer);
+                try
+                {
+                    await render();
+                }
+                finally
+                {
+                    PopWriter();
+                }
+            });
+        }
 
         /// <summary>
         /// Gets the manifest of the current active theme

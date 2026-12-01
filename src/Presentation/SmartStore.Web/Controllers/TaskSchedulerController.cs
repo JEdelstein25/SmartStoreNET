@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Web.Mvc;
-using System.Web.SessionState;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Collections;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Stores;
@@ -11,7 +10,6 @@ using SmartStore.Services.Tasks;
 
 namespace SmartStore.Web.Controllers
 {
-    [SessionState(SessionStateBehavior.ReadOnly)]
     public class TaskSchedulerController : Controller
     {
         private readonly ITaskScheduler _taskScheduler;
@@ -43,7 +41,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_taskScheduler.VerifyAuthToken(Request.Headers["X-AUTH-TOKEN"]))
             {
-                return new HttpUnauthorizedResult();
+                return Unauthorized();
             }
 
             var pendingTasks = await _scheduleTaskService.GetPendingTasksAsync();
@@ -84,13 +82,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_taskScheduler.VerifyAuthToken(Request.Headers["X-AUTH-TOKEN"]))
             {
-                return new HttpUnauthorizedResult();
+                return Unauthorized();
             }
 
             var task = _scheduleTaskService.GetTaskById(id);
             if (task == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var taskParameters = QueryString.Current.ToDictionary();

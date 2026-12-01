@@ -1,0 +1,139 @@
+@model ProductBundleItemModel
+
+<div id="BundleItemsLocalizedContainer">
+	@(Html.LocalizedEditor<ProductBundleItemModel, ProductBundleItemLocalizedModel>("productbundleitem-localized",
+			@<table class="adminContent">
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(model => model.Locales[item].Name)
+					</td>
+					<td class="adminData">
+						@*IMPORTANT: Do not delete, this hidden element contains the id to assign localized values to the corresponding language *@
+						@Html.HiddenFor(model => model.Locales[item].LanguageId)
+
+						@Html.EditorFor(model => Model.Locales[item].Name)
+						@Html.ValidationMessageFor(model => model.Locales[item].Name)
+					</td>
+				</tr>
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(model => model.Locales[item].ShortDescription)
+					</td>
+					<td class="adminData">
+						@Html.EditorFor(model => model.Locales[item].ShortDescription)
+						@Html.ValidationMessageFor(model => model.Locales[item].ShortDescription)
+					</td>
+				</tr>
+			</table>
+,
+				@<table class="adminContent">
+					<tr>
+						<td class="adminTitle">
+							@Html.SmartLabelFor(model => model.Name)
+						</td>
+						<td class="adminData">
+							@Html.EditorFor(model => model.Name)
+							@Html.ValidationMessageFor(model => model.Name)
+						</td>
+					</tr>
+					<tr>
+						<td class="adminTitle">
+							@Html.SmartLabelFor(model => model.ShortDescription)
+						</td>
+						<td class="adminData">
+							@Html.EditorFor(x => x.ShortDescription)
+							@Html.ValidationMessageFor(model => model.ShortDescription)
+						</td>
+					</tr>
+				</table>
+))
+</div>
+
+<table class="adminContent">
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.Quantity)
+		</td>
+		<td class="adminData">
+			@Html.EditorFor(model => model.Quantity)
+			@Html.ValidationMessageFor(model => model.Quantity)
+		</td>
+	</tr>
+	@if (Model.IsPerItemPricing)
+	{
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.Discount)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(model => model.Discount)
+				@Html.ValidationMessageFor(model => model.Discount)
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(model => model.DiscountPercentage)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(model => model.DiscountPercentage)
+				@Html.ValidationMessageFor(model => model.DiscountPercentage)
+			</td>
+		</tr>
+	}
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.HideThumbnail)
+		</td>
+		<td class="adminData">
+			@Html.EditorFor(model => model.HideThumbnail)
+			@Html.ValidationMessageFor(model => model.HideThumbnail)
+		</td>
+	</tr>
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.Visible)
+		</td>
+		<td class="adminData">
+			@Html.EditorFor(model => model.Visible)
+			@Html.ValidationMessageFor(model => model.Visible)
+		</td>
+	</tr>
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.Published)
+		</td>
+		<td class="adminData">
+			@Html.EditorFor(model => model.Published)
+			@Html.ValidationMessageFor(model => model.Published)
+		</td>
+	</tr>
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.DisplayOrder)
+		</td>
+		<td class="adminData">
+			@Html.EditorFor(model => model.DisplayOrder)
+			@Html.ValidationMessageFor(model => model.DisplayOrder)
+		</td>
+	</tr>
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.CreatedOn)
+		</td>
+		<td class="adminData">
+			<div class="form-control-plaintext">
+				@Html.DisplayFor(model => model.CreatedOn)
+			</div>
+		</td>
+	</tr>
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.UpdatedOn)
+		</td>
+		<td class="adminData">
+			<div class="form-control-plaintext">
+				@Html.DisplayFor(model => model.UpdatedOn)
+			</div>
+		</td>
+	</tr>
+</table>

@@ -85,10 +85,6 @@
             }
         },
 
-        escape: function (str) {
-            return str.replace(/\'/g, "");
-        },
-
         format: function (str) {
             var args;
             if (_.isArray(arguments[1]))

@@ -6,7 +6,7 @@ using SmartStore.Services.Common;
 namespace SmartStore.Admin
 {
     /// <summary>
-    /// Mappings of the ported Models/Common models.
+    /// Mappings of the ported Models/Common models (see MappingExtensions.Directory.cs).
     /// </summary>
     public static partial class MappingExtensions
     {

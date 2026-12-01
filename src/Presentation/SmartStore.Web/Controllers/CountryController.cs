@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Services.Directory;
@@ -44,7 +44,7 @@ namespace SmartStore.Web.Controllers
         /// <summary>
         /// This action method gets called via an ajax request.
         /// </summary>
-        [AcceptVerbs(HttpVerbs.Get)]
+        [HttpGet]
         public ActionResult GetStatesByCountryId(string countryId, bool addEmptyStateIfRequired)
         {
             if (!countryId.HasValue())
@@ -65,7 +65,7 @@ namespace SmartStore.Web.Controllers
                 return result;
             });
 
-            return Json(cacheModel, JsonRequestBehavior.AllowGet);
+            return Json(cacheModel);
         }
 
         #endregion

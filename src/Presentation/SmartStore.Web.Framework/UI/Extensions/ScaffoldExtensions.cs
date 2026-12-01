@@ -11,7 +11,7 @@ namespace SmartStore.Web.Framework.UI
     {
         public static string SymbolForBool<T>(this IHtmlHelper<T> helper, string boolFieldName)
         {
-            return "<i class='fa fa-fw icon-active-<#= {0} #>'></i>".FormatInvariant(boolFieldName);
+            return "<i class='fa fa-fw icon-active-<#: {0} #>'></i>".FormatInvariant(boolFieldName);
         }
 
         public static HelperResult SymbolForBool<T>(this IHtmlHelper<T> helper, bool value)
@@ -33,14 +33,14 @@ namespace SmartStore.Web.Framework.UI
                 var url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Product/Edit/");
                 var targetAttr = target.HasValue() ? $" target=\"{target}\"" : string.Empty;
 
-                namePart = "<a href=\"{0}<#= {1} #>\"{2}><#= {3} #></a>".FormatInvariant(url, id, targetAttr, name);
+                namePart = "<a href=\"{0}<#= {1} #>\"{2}><#: {3} #></a>".FormatInvariant(url, id, targetAttr, name);
             }
             else
             {
-                namePart = "<span><#= {0} #></span>".FormatInvariant(name);
+                namePart = "<span><#: {0} #></span>".FormatInvariant(name);
             }
 
-            var result = "<span class='badge badge-<#= {0} #> mr-1'><#= {1} #></span>{2}".FormatInvariant(typeLabelHint, typeName, namePart);
+            var result = "<span class='badge badge-<#: {0} #> mr-1'><#: {1} #></span>{2}".FormatInvariant(typeLabelHint, typeName, namePart);
 
             return "<# if({0} && {0}.length > 0) {{ #>{1}<# }} #>".FormatInvariant(name, result);
         }
@@ -55,14 +55,14 @@ namespace SmartStore.Web.Framework.UI
             if (id != 0)
             {
                 string url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Product/Edit/");
-                namePart = "<a href=\"{0}{1}\" title='{2}'>{2}</a>".FormatInvariant(url, id, name);
+                namePart = "<a href=\"{0}{1}\" title='{2}'>{2}</a>".FormatInvariant(url, id, helper.Encode(name));
             }
             else
             {
                 namePart = "<span>{0}</span>".FormatInvariant(helper.Encode(name));
             }
 
-            return HtmlContentExtensions.CreateHelperResult(writer => writer.Write("<span class='badge badge-{0} mr-1'>{1}</span>{2}".FormatInvariant(typeLabelHint, typeName, namePart)));
+            return HtmlContentExtensions.CreateHelperResult(writer => writer.Write("<span class='badge badge-{0} mr-1'>{1}</span>{2}".FormatInvariant(helper.Encode(typeLabelHint), helper.Encode(typeName), namePart)));
         }
 
         public static string LabeledOrderNumber<T>(this IHtmlHelper<T> helper)
@@ -70,7 +70,7 @@ namespace SmartStore.Web.Framework.UI
             var localize = helper.ViewContext.HttpContext.RequestServices.GetRequiredService<ILocalizationService>();
             string url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Order/Edit/");
 
-            string link = "<a href=\"{0}<#= Id #>\"><#= OrderNumber #></a>".FormatInvariant(url);
+            string link = "<a href=\"{0}<#= Id #>\"><#: OrderNumber #></a>".FormatInvariant(url);
 
             string label = "<span class='badge badge-warning mr-1' title='{0}'>{1}</span>".FormatInvariant(
                 localize.GetResource("Admin.Orders.Payments.NewIpn.Hint"),

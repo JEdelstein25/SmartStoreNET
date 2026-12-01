@@ -1,5 +1,4 @@
 ﻿@model CountryListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.Configuration.Countries").Text;
 }
@@ -17,7 +16,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<CountryModel>()
+	@(Html.SmartStore().Grid<CountryModel>()
 		.Name("countries-grid")
 		.DataKeys(x =>
 		{
@@ -30,7 +29,7 @@
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
-				.ClientTemplate("<a href='Edit/<#= Id #>'><#= Name #></a>")
+				.ClientTemplate("<a href='Edit/<#= Id #>'><#: Name #></a>")
 				.Width("30%");
 			columns.Bound(x => x.AllowsBilling)
 					.Width("10%")

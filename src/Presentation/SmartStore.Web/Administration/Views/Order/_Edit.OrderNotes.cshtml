@@ -1,7 +1,16 @@
 ﻿@model OrderModel
+@{
+	Func<object, IHtmlContent> toolbar =
+		@<text>
+			<a href="#addrecord-window" id="addrecord-button" data-toggle="modal" class="btn btn-warning">
+				<i class="fa fa-plus"></i>
+				<span>@T("Admin.Orders.OrderNotes.AddButton")</span>
+			</a>
+		</text>;
+}
 
 <div>
-	@(Html.Telerik().Grid<OrderModel.OrderNote>().Name("ordernotes-grid")
+	@(Html.SmartStore().Grid<OrderModel.OrderNote>().Name("ordernotes-grid")
 			.DataKeys(keys =>
 			{
 				keys.Add(x => x.Id).RouteKey("orderNoteId");
@@ -9,16 +18,15 @@
 			})
 			.DataBinding(binding =>
 			{
-				binding.Ajax().Select("OrderNotesSelect", "Order", new { orderId = Model.Id })
-					.Delete("OrderNoteDelete", "Order");
+				binding.Ajax().Select("OrderNotesSelect", "Order", new { orderId = Model.Id, area = "Admin" })
+					.Delete("OrderNoteDelete", "Order", new { area = "Admin" });
 			})
 			.Columns(columns =>
 			{
 				columns.Bound(x => x.CreatedOn).Width(140);
 				columns.Bound(x => x.Note).Encoded(false);
 				columns.Bound(x => x.DisplayToCustomer)
-					.Template(item => @Html.SymbolForBool(item.DisplayToCustomer))
-					.ClientTemplate(@Html.SymbolForBool("DisplayToCustomer"))
+					.ClientTemplate(Html.SymbolForBool("DisplayToCustomer"))
 					.Centered()
 					.Width(140);
 				columns.Command(commands =>
@@ -26,7 +34,7 @@
 					commands.Delete().Localize(T);
 				}).Width(140).HtmlAttributes(new { align = "right" });
 			})
-			.ToolBar(commands => commands.Template(OrderNotesGridCommands))
+			.ToolBar(commands => commands.Template(toolbar(null)))
 			.EnableCustomBinding(true))
 </div>
 
@@ -75,14 +83,6 @@
 	.Render();
 }
 
-@helper OrderNotesGridCommands(Grid<OrderModel.OrderNote> grid)
-{
-	<a href="#addrecord-window" id="addrecord-button" data-toggle="modal" class="t-button t-button-primary">
-		<i class="fa fa-plus"></i>
-		<span>@T("Admin.Orders.OrderNotes.AddButton")</span>
-	</a>
-}
-
 <script>
     $(function() {
         $('#addOrderNote').click(function () {
@@ -93,7 +93,7 @@
             $.ajax({
                 cache:false,
                 type: "POST",
-                url: "@(Url.Action("OrderNoteAdd", "Order"))",
+                url: "@(Url.Action("OrderNoteAdd", "Order", new { area = "Admin" }))",
                 data: {
                     "DisplayToCustomer": orderNoteDisplayToCustomer,
                     "message": orderNoteMessage,
@@ -102,7 +102,7 @@
 				},
                 success: function (data) {
                         var ordernotesGrid = $("#ordernotes-grid");
-                        ordernotesGrid.data('tGrid').ajaxRequest();
+                        ordernotesGrid.data('smartGrid').ajaxRequest();
                 },
                 error:function (xhr, ajaxOptions, thrownError){
                     alert('Failed to add order note.')

@@ -1,0 +1,45 @@
+@model ProductBundleItemModel
+
+@if (Model.Attributes.Count == 0)
+{
+	<div class="alert alert-warning">
+		@T("Admin.Catalog.Products.BundleItems.Fields.FilterAttributes.NoneNote")
+	</div>
+	return;
+}
+
+<table class="adminContent">
+	<tr>
+		<td class="adminTitle">
+			@Html.SmartLabelFor(model => model.FilterAttributes)
+		</td>
+		<td class="adminData">
+			@Html.CheckBoxFor(model => model.FilterAttributes, new { data_toggler_for = "#AttributeFilters" })
+			@Html.ValidationMessageFor(model => model.FilterAttributes)
+		</td>
+	</tr>
+	<tbody id="AttributeFilters">
+		@foreach (var attribute in Model.Attributes)
+		{
+			<tr>
+				<td class="adminTitle">
+					@Html.SmartLabel(attribute.AttributeControlId, attribute.Name)
+				</td>
+				<td class="adminData">
+					@Html.DropDownList(attribute.AttributeControlId, attribute.Values, null, new { multiple = "multiple", @class = "form-control" })
+				</td>
+			</tr>
+			if (attribute.PreSelect.Count > 0)
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabel(attribute.PreSelectControlId, T("Admin.Catalog.Products.BundleItems.Fields.FilterPreSelect"), T("Admin.Catalog.Products.BundleItems.Fields.FilterPreSelect.Hint"))
+					</td>
+					<td class="adminData">
+						@Html.DropDownList(attribute.PreSelectControlId, attribute.PreSelect, new { @class = "form-control" })
+					</td>
+				</tr>
+			}
+		}
+	</tbody>
+</table>

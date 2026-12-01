@@ -23,7 +23,7 @@
         }
     }
 
-    private string Path
+    private string MediaPath
     {
         get
         {
@@ -125,8 +125,8 @@
 
         <div class="fu-controls">
             @(Html.SmartStore().FileUploader()
-                .UploadUrl(Url.Action("Upload", "Media", new { isTransient = TransientUpload, path = Path, area = "Admin", duplicateFileHandling = DuplicateFileHandling }))
-                .Path(Path)
+                .UploadUrl(Url.Action("Upload", "Media", new { isTransient = TransientUpload, path = MediaPath, area = "Admin", duplicateFileHandling = DuplicateFileHandling }))
+                .Path(MediaPath)
                 .TypeFilter(TypeFilter)
                 .ShowRemoveButton(!MultiFile && Model.HasValue) // Multifile uploads don't need a remove button.
                 .ShowRemoveButtonAfterUpload(true)

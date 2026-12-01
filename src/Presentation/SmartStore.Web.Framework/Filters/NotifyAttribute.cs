@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
+using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -18,7 +21,7 @@ namespace SmartStore.Web.Framework.Filters
             if (notifier == null || notifier.Entries.Count == 0)
                 return;
 
-            if (filterContext.HttpContext.Request.IsAjaxRequest())
+            if (!filterContext.IsChildAction() && filterContext.HttpContext.Request.IsAjaxRequest())
             {
                 HandleAjaxRequest(notifier.Entries.FirstOrDefault(), filterContext.HttpContext.Response);
                 return;
@@ -33,12 +36,25 @@ namespace SmartStore.Web.Framework.Filters
             notifier.Entries.Clear();
         }
 
+        /// <summary>
+        /// Reads the notifications <see cref="NotifyAttribute"/> stored in a view data or TempData bag.
+        /// They are stored as a JSON string, because ASP.NET Core's TempData providers serialize only simple types.
+        /// </summary>
+        public static IEnumerable<NotifyEntry> GetNotifications(IDictionary<string, object> bag)
+        {
+            if (bag == null || !bag.TryGetValue(NotificationsKey, out var value) || value is not string json)
+                return Enumerable.Empty<NotifyEntry>();
+
+            return JsonSerializer.Deserialize<StoredEntry[]>(json)
+                .Select(x => new NotifyEntry { Type = x.Type, Message = new LocalizedString(x.Message), Durable = x.Durable });
+        }
+
         private void Persist(IDictionary<string, object> bag, IEnumerable<NotifyEntry> source)
         {
             if (!source.Any())
                 return;
 
-            var existing = (bag.TryGetValue(NotificationsKey, out var value) ? value : null) as HashSet<NotifyEntry> ?? new HashSet<NotifyEntry>();
+            var existing = new HashSet<NotifyEntry>(GetNotifications(bag));
 
             source.Each(x =>
             {
@@ -46,7 +62,15 @@ namespace SmartStore.Web.Framework.Filters
                     existing.Add(x);
             });
 
-            bag[NotificationsKey] = TrimSet(existing);
+            var stored = TrimSet(existing).Select(x => new StoredEntry { Type = x.Type, Message = x.Message.Text, Durable = x.Durable });
+            bag[NotificationsKey] = JsonSerializer.Serialize(stored);
+        }
+
+        private class StoredEntry
+        {
+            public NotifyType Type { get; set; }
+            public string Message { get; set; }
+            public bool Durable { get; set; }
         }
 
         private void HandleAjaxRequest(NotifyEntry entry, HttpResponse response)

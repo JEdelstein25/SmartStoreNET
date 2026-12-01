@@ -1,5 +1,7 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Messages;
@@ -117,7 +119,7 @@ namespace SmartStore.Web.Controllers
             var subscription = _newsLetterSubscriptionService.GetNewsLetterSubscriptionByGuid(token);
             if (subscription == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new SubscriptionActivationModel();

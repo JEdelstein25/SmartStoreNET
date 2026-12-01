@@ -1,4 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
+﻿@using Microsoft.AspNetCore.Routing
 
 @functions
 {
@@ -41,8 +41,9 @@
 }
 
 <div class="@CssClass">
-	@(Html.Telerik().NumericTextBox<long>()
+	@(Html.SmartStore().NumericTextBox<long>()
 			.Name(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty))
+			.HtmlAttribute("id", Html.IdForModel())
 			.EmptyMessage(GetMetadata<string>("placeholder") ?? T("Common.EnterValue"))
             .ButtonTitleUp(T("Common.IncreaseValue"))
             .ButtonTitleDown(T("Common.DecreaseValue"))

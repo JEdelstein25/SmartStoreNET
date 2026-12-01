@@ -1,17 +1,18 @@
-﻿using System.Net.Http;
+using System;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.OData;
-using System.Web.OData.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.OData.Formatter;
+using Microsoft.Net.Http.Headers;
+using Microsoft.OData.ModelBuilder;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Localization;
-using SmartStore.Utilities;
 
 namespace SmartStore.WebApi
 {
     public static class PublicMiscExtensions
     {
-        public static string GridApiInfo<T>(this HtmlHelper<T> helper)
+        public static string GridApiInfo<T>(this IHtmlHelper<T> helper)
         {
             var sb = new StringBuilder();
             var localize = EngineContext.Current.Resolve<ILocalizationService>();
@@ -19,21 +20,21 @@ namespace SmartStore.WebApi
             // API infos.
             var rowTemplate = "<div style='display:table-row'><div style='display:table-cell'>{0}:&nbsp;</div><div style='display:table-cell'>{1}</div></div>";
 
-            sb.Append("<div style='display:<#= DisplayApiInfo #>; padding:1px 3px;'>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.PublicKey"), "<#= PublicKey #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.SecretKey"), "<#= SecretKey #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.ApiEnabled"), "<#= EnabledFriendly #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.LastRequest"), "<#= LastRequestDateFriendly #>");
+            sb.Append("<div style='display:<#: DisplayApiInfo #>; padding:1px 3px;'>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.PublicKey"), "<#: PublicKey #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.SecretKey"), "<#: SecretKey #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.ApiEnabled"), "<#: EnabledFriendly #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.LastRequest"), "<#: LastRequestDateFriendly #>");
             sb.Append("</div>");
 
             // Command buttons.
             var buttonTemplate = "<button name='{0}' class='btn {1} api-grid-button mr-1' style='display: {2};'><i class='{3}'></i><span>{4}</span></button>";
 
-            sb.Append("<div data-id='<#= Id #>' class='mt-2'>");
-            sb.AppendFormat(buttonTemplate, "ApiButtonRemoveKeys", "btn-danger", "<#= ButtonDisplayRemoveKeys #>", "far fa-trash-alt", localize.GetResource("Plugins.Api.WebApi.RemoveKeys"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonCreateKeys", "btn-info", "<#= ButtonDisplayCreateKeys #>", "fa fa-check", localize.GetResource("Plugins.Api.WebApi.CreateKeys"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonEnable", "", "<#= ButtonDisplayEnable #>", "fa fa-unlock", localize.GetResource("Plugins.Api.WebApi.Activate"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonDisable", "", "<#= ButtonDisplayDisable #>", "fa fa-lock", localize.GetResource("Plugins.Api.WebApi.Deactivate"));
+            sb.Append("<div data-id='<#: Id #>' class='mt-2'>");
+            sb.AppendFormat(buttonTemplate, "ApiButtonRemoveKeys", "btn-danger", "<#: ButtonDisplayRemoveKeys #>", "far fa-trash-alt", localize.GetResource("Plugins.Api.WebApi.RemoveKeys"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonCreateKeys", "btn-info", "<#: ButtonDisplayCreateKeys #>", "fa fa-check", localize.GetResource("Plugins.Api.WebApi.CreateKeys"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonEnable", "", "<#: ButtonDisplayEnable #>", "fa fa-unlock", localize.GetResource("Plugins.Api.WebApi.Activate"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonDisable", "", "<#: ButtonDisplayDisable #>", "fa fa-lock", localize.GetResource("Plugins.Api.WebApi.Deactivate"));
             sb.Append("</div>");
 
             return sb.ToString();
@@ -55,6 +56,15 @@ namespace SmartStore.WebApi
             return value;
         }
 
+        /// <summary>
+        /// Whether the request has a multipart body, as Web API 2's IsMimeMultipartContent.
+        /// </summary>
+        public static bool IsMultipartContent(this HttpRequest request)
+        {
+            return MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType) &&
+                contentType.Type.Equals("multipart", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static T GetValueSafe<T>(this ODataActionParameters parameters, string key, T defaultValue = default)
         {
             if (parameters != null && key.HasValue() && parameters.TryGetValue(key, out var value))
@@ -63,18 +73,6 @@ namespace SmartStore.WebApi
             }
 
             return defaultValue;
-        }
-
-        public static void DeleteLocalFiles(this MultipartFormDataStreamProvider provider)
-        {
-            try
-            {
-                foreach (var file in provider.FileData)
-                {
-                    FileSystemHelper.DeleteFile(file.LocalFileName);
-                }
-            }
-            catch { }
         }
 
         /// <summary>
@@ -86,17 +84,12 @@ namespace SmartStore.WebApi
             bool optional = false)
         {
             var parameter = config.Parameter<TParameter>(name);
-            parameter.OptionalParameter = optional;
+            if (optional)
+            {
+                parameter.Optional();
+            }
 
             return config;
-        }
-
-        public static bool IsFileContent(this HttpContent hc)
-        {
-            var mediaType = hc.Headers?.ContentType?.MediaType;
-            var fileName = hc.Headers?.ContentDisposition?.FileName;
-
-            return mediaType.HasValue() || fileName.HasValue();
         }
     }
 }

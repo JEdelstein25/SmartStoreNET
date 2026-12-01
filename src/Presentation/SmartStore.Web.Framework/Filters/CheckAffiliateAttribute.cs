@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Services.Affiliates;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -16,6 +17,9 @@ namespace SmartStore.Web.Framework.Filters
 
             var request = filterContext.HttpContext.Request;
             var services = filterContext.HttpContext.RequestServices;
+
+            if (filterContext.IsChildAction())
+                return;
 
             if (request.Query.TryGetValue("AffiliateId", out var affiliateIdValue))
             {

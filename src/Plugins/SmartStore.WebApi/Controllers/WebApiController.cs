@@ -1,46 +1,54 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Security;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
+using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Framework.WebApi;
 using SmartStore.Web.Framework.WebApi.Caching;
 using SmartStore.WebApi.Models;
 using SmartStore.WebApi.Security;
 using SmartStore.WebApi.Services;
-using Telerik.Web.Mvc;
 
 namespace SmartStore.WebApi.Controllers
 {
+    [Area("SmartStore.WebApi")]
     [AdminAuthorize]
     public class WebApiController : PluginControllerBase
     {
         private readonly WebApiSettings _webApiSettings;
         private readonly IWebApiPluginService _webApiPluginService;
         private readonly AdminAreaSettings _adminAreaSettings;
+        private readonly WebApiCachingControllingData _controllingData;
+        private readonly WebApiCachingUserData _userData;
 
         public WebApiController(
             WebApiSettings settings,
             IWebApiPluginService webApiPluginService,
-            AdminAreaSettings adminAreaSettings)
+            AdminAreaSettings adminAreaSettings,
+            WebApiCachingControllingData controllingData,
+            WebApiCachingUserData userData)
         {
             _webApiSettings = settings;
             _webApiPluginService = webApiPluginService;
             _adminAreaSettings = adminAreaSettings;
+            _controllingData = controllingData;
+            _userData = userData;
         }
 
         [Permission(WebApiPermissions.Read)]
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var model = new WebApiConfigModel();
             model.Copy(_webApiSettings, true);
 
-            var odataUri = new Uri(Request.Url, Url.Content("~/" + WebApiGlobal.MostRecentOdataPath));
-            var swaggerUri = new Uri(Request.Url, Url.Content("~/swagger/ui/index"));
+            var requestUri = new Uri($"{Request.Scheme}://{Request.Host}");
+            var odataUri = new Uri(requestUri, Url.Content("~/" + WebApiGlobal.MostRecentOdataPath));
+            var swaggerUri = new Uri(requestUri, Url.Content("~/swagger/ui/index"));
 
             model.ApiOdataUrl = odataUri.AbsoluteUri.EnsureEndsWith("/");
             model.ApiOdataMetadataUrl = model.ApiOdataUrl + "$metadata";
@@ -55,7 +63,7 @@ namespace SmartStore.WebApi.Controllers
         [FormValueRequired("savegeneralsettings")]
         [ValidateAntiForgeryToken]
         [Permission(WebApiPermissions.Update)]
-        public ActionResult SaveGeneralSettings(WebApiConfigModel model)
+        public IActionResult SaveGeneralSettings(WebApiConfigModel model)
         {
             if (!ModelState.IsValid)
             {
@@ -65,17 +73,17 @@ namespace SmartStore.WebApi.Controllers
             model.Copy(_webApiSettings, false);
             Services.Settings.SaveSetting(_webApiSettings);
 
-            WebApiCachingControllingData.Remove();
+            _controllingData.Remove();
 
             return Configure();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(WebApiPermissions.Read)]
-        public ActionResult GridUserData(GridCommand command)
+        public IActionResult GridUserData(GridCommand command)
         {
             var customerQuery = _webApiPluginService.GetCustomers();
-            var cachedUsers = WebApiCachingUserData.Data().ToDictionarySafe(x => x.CustomerId, x => x);
+            var cachedUsers = _userData.Data().ToDictionarySafe(x => x.CustomerId, x => x);
             var yes = T("Admin.Common.Yes");
             var no = T("Admin.Common.No");
 
@@ -93,33 +101,19 @@ namespace SmartStore.WebApi.Controllers
 
             foreach (var user in pagedApiUsers)
             {
-                if (cachedUsers.ContainsKey(user.Id))
+                if (cachedUsers.TryGetValue(user.Id, out var cachedUser))
                 {
-                    var cachedUser = cachedUsers[user.Id];
-
                     user.PublicKey = cachedUser.PublicKey;
                     user.SecretKey = cachedUser.SecretKey;
                     user.Enabled = cachedUser.Enabled;
-                    user.EnabledFriendly = (cachedUser.Enabled ? yes : no);
-
-                    if (cachedUser.LastRequest.HasValue)
-                    {
-                        user.LastRequestDateFriendly = cachedUser.LastRequest.Value.RelativeFormat(true, "f");
-                    }
-                    else
-                    {
-                        user.LastRequestDateFriendly = "-";
-                    }
+                    user.EnabledFriendly = cachedUser.Enabled ? yes : no;
+                    user.LastRequestDateFriendly = cachedUser.LastRequest.HasValue
+                        ? cachedUser.LastRequest.Value.RelativeFormat(true, "f")
+                        : "-";
                 }
             }
 
-            var model = new GridModel<WebApiUserModel>
-            {
-                Data = pagedApiUsers,
-                Total = apiUsers.Count()
-            };
-
-            return new JsonResult { Data = model };
+            return Json(new GridModel<WebApiUserModel>(pagedApiUsers, apiUsers.Count()));
         }
 
         [HttpPost]

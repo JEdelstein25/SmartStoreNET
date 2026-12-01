@@ -7,6 +7,7 @@ using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Services.Localization;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 
 namespace SmartStore.Web.Framework.Localization
@@ -23,6 +24,10 @@ namespace SmartStore.Web.Framework.Localization
         {
             var request = filterContext?.HttpContext?.Request;
             if (request == null)
+                return;
+
+            // Don't apply filter to child methods.
+            if (filterContext.IsChildAction())
                 return;
 
             //only GET requests

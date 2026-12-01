@@ -9,6 +9,7 @@ using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Stores;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Seo
 {
@@ -38,6 +39,10 @@ namespace SmartStore.Web.Framework.Seo
 
         public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
+            // don't apply filter to child methods
+            if (filterContext.IsChildAction())
+                return;
+
             var request = filterContext.HttpContext.Request;
 
             // only redirect for GET requests, 

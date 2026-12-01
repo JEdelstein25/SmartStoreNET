@@ -1,5 +1,5 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Domain.Seo;
@@ -15,6 +15,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Infrastructure.Cache;
 using SmartStore.Web.Models.Topics;
+using SmartStore.Web.Infrastructure;
 
 namespace SmartStore.Web.Controllers
 {
@@ -101,11 +102,11 @@ namespace SmartStore.Web.Controllers
         public ActionResult TopicDetailsLegacy(string systemName, bool popup = false)
         {
             if (!_seoSettings.RedirectLegacyTopicUrls)
-                return HttpNotFound();
+                return NotFound();
 
             var topic = _topicService.GetTopicBySystemName(systemName, 0, false);
             if (topic == null || !topic.IsPublished)
-                return HttpNotFound();
+                return NotFound();
 
             var routeValues = new RouteValueDictionary { ["SeName"] = topic.GetSeName() };
             if (popup)
@@ -135,7 +136,7 @@ namespace SmartStore.Web.Controllers
             });
 
             if (cacheModel == null || (!popup && cacheModel.RenderAsWidget))
-                return HttpNotFound();
+                return NotFound();
 
             ViewBag.IsPopup = popup;
 

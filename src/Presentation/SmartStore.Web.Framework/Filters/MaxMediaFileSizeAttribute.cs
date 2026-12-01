@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Services.Media;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -13,7 +14,7 @@ namespace SmartStore.Web.Framework.Filters
         public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             var request = filterContext?.HttpContext?.Request;
-            if (request == null || !request.HasFormContentType || request.Form.Files.Count <= 0)
+            if (request == null || filterContext.IsChildAction() || !request.HasFormContentType || request.Form.Files.Count <= 0)
             {
                 return;
             }

@@ -1,5 +1,4 @@
 ﻿@using SmartStore.Core.Domain.Directory;
-@using Telerik.Web.Mvc.UI;
 @using SmartStore.Web.Framework.UI;
 @model CurrencyModel
 @{
@@ -20,14 +19,16 @@
 @Html.SmartStore().TabStrip().Name("currency-edit").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
 {
     x.Add().Text(T("Admin.Common.Info").Text)
-        .Content(TabInfo())
+        .Content(Helper(TabInfo))
         .Selected(true);
 
     EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "currency-edit", this.Html, this.Model));
 })
 
-@helper TabInfo()
+@functions {
+void TabInfo()
 {
+<text>
     <script>
         $(function() {
             $('#@(Html.FieldIdFor(x => x.RoundOrderItemsEnabled))').change(function () {
@@ -41,7 +42,7 @@
         });
     </script>
 
-    var cultures = System.Globalization.CultureInfo.GetCultures(System.Globalization.CultureTypes.SpecificCultures).ToList();
+    @{ var cultures = System.Globalization.CultureInfo.GetCultures(System.Globalization.CultureTypes.SpecificCultures).ToList(); }
     @(Html.LocalizedEditor<CurrencyModel, CurrencyLocalizedModel>("currency-info-localized",
         @<table class="adminContent">
             <tr>
@@ -281,6 +282,8 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
 <script>

@@ -1,4 +1,4 @@
-﻿@model ProductDetailsModel
+@model ProductDetailsModel
 
 @using SmartStore.Core.Domain.Catalog;
 @using SmartStore.Web.Models.Catalog;
@@ -11,7 +11,7 @@
     Html.AddMetaDescriptionParts(Model.MetaDescription.Value);
     Html.AddMetaKeywordParts(Model.MetaKeywords.Value);
 
-    var canonicalUrl = Url.RouteUrl("Product", new { SeName = Model.SeName }, this.Request.Url.Scheme);
+    var canonicalUrl = Url.RouteUrl("Product", new { SeName = Model.SeName }, Context.Request.Scheme);
     if (Model.CanonicalUrlsEnabled)
     {
         Html.AddCanonicalUrlParts(canonicalUrl);
@@ -39,7 +39,7 @@
     <article class="pd page-body">
 
         <div id="main-update-container" class="update-container" data-url="@updateUrl">
-            @using (Html.BeginRouteForm("Product", new { SeName = Model.SeName }, FormMethod.Post, new { id = "pd-form" }))
+            @using (Html.BeginRouteForm("Product", new { SeName = Model.SeName }, FormMethod.Post, null, new { id = "pd-form" }))
             {
                 <!-- Top Content: Picture, Description, Attrs, Variants, Bundle Items, Price etc. -->
                 <section class="row pd-section pd-section-top">
@@ -120,7 +120,7 @@
                         {
                             foreach (var product in Model.AssociatedProducts)
                             {
-                                var dataDictProduct = new ViewDataDictionary();
+                                var dataDictProduct = new ViewDataDictionary(ViewData);
                                 dataDictProduct.TemplateInfo.HtmlFieldPrefix = string.Format("product_{0}", product.Id);
                                 Html.RenderPartial("Product.AssociatedProduct", product, dataDictProduct);
                             }

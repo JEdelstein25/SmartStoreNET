@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Directory;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Security;
@@ -9,7 +9,7 @@ using SmartStore.Services.Localization;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -41,7 +41,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Read)]
         public ActionResult Weights(GridCommand command)
         {
@@ -57,16 +57,13 @@ namespace SmartStore.Admin.Controllers
                 wm.IsPrimaryWeight = wm.Id == _measureSettings.BaseWeightId;
             }
 
-            model.Data = weightsModel;
+            model.Data = weightsModel.PagedForCommand(command).ToList();
             model.Total = weightsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Delete)]
         public ActionResult DeleteWeight(int id, GridCommand command)
         {
@@ -137,7 +134,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _measureService.GetMeasureWeightById(id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = entity.ToModel();
@@ -159,7 +156,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _measureService.GetMeasureWeightById(model.Id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -204,7 +201,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Read)]
         public ActionResult Dimensions(GridCommand command)
         {
@@ -220,16 +217,13 @@ namespace SmartStore.Admin.Controllers
                 wm.IsPrimaryDimension = wm.Id == _measureSettings.BaseDimensionId;
             }
 
-            model.Data = dimensionsModel;
+            model.Data = dimensionsModel.PagedForCommand(command).ToList();
             model.Total = dimensionsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Delete)]
         public ActionResult DeleteDimension(int id, GridCommand command)
         {
@@ -300,7 +294,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _measureService.GetMeasureDimensionById(id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = entity.ToModel();
@@ -322,7 +316,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _measureService.GetMeasureDimensionById(model.Id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)

@@ -21,9 +21,7 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # Paths as listed in src/SmartStoreNET.slnx, one per line.
-  BUILD_MAY_FAIL: |
-    Plugins/SmartStore.GoogleMerchantCenter/SmartStore.GoogleMerchantCenter.csproj
-    Tests/SmartStore.GoogleMerchantCenter.Tests/SmartStore.GoogleMerchantCenter.Tests.csproj
+  BUILD_MAY_FAIL: ""
 
 jobs:
   build:
@@ -144,7 +142,8 @@ jobs:
           for project in \
             Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj \
             Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj \
-            Tests/SmartStore.Plugins.Tests/SmartStore.Plugins.Tests.csproj; do
+            Tests/SmartStore.Plugins.Tests/SmartStore.Plugins.Tests.csproj \
+            Tests/SmartStore.GoogleMerchantCenter.Tests/SmartStore.GoogleMerchantCenter.Tests.csproj; do
 
             # The project and every project it references, transitively, as listed in the slnx.
             closure=() queue=("$project")

@@ -8,6 +8,7 @@ using SmartStore.Core.Domain.Customers;
 using SmartStore.Services;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
@@ -36,6 +37,10 @@ namespace SmartStore.Web.Framework.Filters
         private bool IsProcessableRequest(FilterContext controllerContext)
         {
             if (!_privacySettings.EnableCookieConsent)
+                return false;
+
+            // As in MVC 5: only the request's main action registers the cookie manager, not each child action of its views.
+            if (controllerContext.IsChildAction())
                 return false;
 
             var request = controllerContext.HttpContext?.Request;

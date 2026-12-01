@@ -21,7 +21,7 @@ namespace SmartStore.Web.Framework.Modelling
                     throw new SmartException("There is already an attribute with the name of '{0}' on this model.".FormatCurrent(attr.Name));
                 }
 
-                metadata.AdditionalValues.Add(attr.Name, attr);
+                metadata.AdditionalValues.Add(attr.Name, attr is AdditionalMetadataAttribute additional ? additional.Value : attr);
 
                 if (attr is SmartResourceDisplayName displayName)
                 {

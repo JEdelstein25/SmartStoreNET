@@ -5,10 +5,10 @@
     var jsonData = JsonConvert.SerializeObject(Model);
     var labels = new string[]
     {
-        @T("Admin.Report.Today"),
-        @T("Admin.Report.LastWeek"),
-        @T("Admin.Report.LastMonth"),
-        @T("Admin.Report.ThisYear")
+        T("Admin.Report.Today").Text,
+        T("Admin.Report.LastWeek").Text,
+        T("Admin.Report.LastMonth").Text,
+        T("Admin.Report.ThisYear").Text
             };
     Html.AddScriptParts("~/bundles/charting");
     Html.AddScriptParts(true, "~/Administration/Scripts/admin.dashboard.js");

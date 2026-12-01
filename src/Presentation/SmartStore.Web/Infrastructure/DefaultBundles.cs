@@ -1,7 +1,4 @@
-﻿using System.Web.Optimization;
-using BundleTransformer.Core.Bundles;
-using BundleTransformer.Core.Orderers;
-using SmartStore.Web.Framework.Bundling;
+﻿using SmartStore.Web.Framework.Bundling;
 
 namespace SmartStore.Web.Infrastructure
 {
@@ -13,19 +10,19 @@ namespace SmartStore.Web.Infrastructure
 
             /* Vue
 			-----------------------------------------------------*/
-            bundles.Add(new CustomScriptBundle("~/bundles/vue").Include(
+            bundles.Add(new ScriptBundle("~/bundles/vue").Include(
                 vendors + "vue/vue.js"));
 
             /* File uploader
 			------------------------------------------------------*/
-            bundles.Add(new CustomScriptBundle("~/bundles/fileuploader").Include(
+            bundles.Add(new ScriptBundle("~/bundles/fileuploader").Include(
                 vendors + "dropzone/js/dropzone.js",
                 "~/Scripts/smartstore.dropzoneWrapper.js"
             ));
 
             /* Image Gallery
 			-----------------------------------------------------*/
-            bundles.Add(new CustomScriptBundle("~/bundles/smart-gallery").Include(
+            bundles.Add(new ScriptBundle("~/bundles/smart-gallery").Include(
                 vendors + "drift/Drift.js",
                 vendors + "photoswipe/photoswipe.js",
                 vendors + "photoswipe/photoswipe-ui-default.js",
@@ -33,11 +30,11 @@ namespace SmartStore.Web.Infrastructure
 
             /* Summernote
 			-----------------------------------------------------*/
-            bundles.Add(new CustomScriptBundle("~/bundles/summernote").Include(
+            bundles.Add(new ScriptBundle("~/bundles/summernote").Include(
                 "~/Content/editors/summernote/summernote-bs4.min.js",
                 "~/Content/editors/summernote/plugins/smartstore.image.js",
                 "~/Content/editors/summernote/plugins/smartstore.link.js",
-                "~/Content/editors/summernote/plugins/smartstore.tablestyles.js",
+                "~/Content/editors/summernote/plugins/smartstore.tableStyles.js",
                 "~/Content/editors/summernote/plugins/smartstore.cssclass.js",
                 vendors + "beautify/beautify.min.js",
                 vendors + "beautify/beautify-css.min.js",
@@ -47,7 +44,7 @@ namespace SmartStore.Web.Infrastructure
             /* CodeMirror (V 5.3.3)
 			-----------------------------------------------------*/
             var cm = "~/Content/editors/CodeMirror/";
-            bundles.Add(new CustomScriptBundle("~/bundles/codemirror").Include(
+            bundles.Add(new ScriptBundle("~/bundles/codemirror").Include(
                 cm + "codemirror.min.js",
                 cm + "addon/fold/xml-fold.min.js",
                 cm + "addon/hint/show-hint.min.js",
@@ -69,7 +66,7 @@ namespace SmartStore.Web.Infrastructure
                 cm + "mode/htmlmixed/htmlmixed.min.js",
                 cm + "mode/liquid/liquid.js"));
 
-            bundles.Add(new CustomStyleBundle("~/css/codemirror").Include(
+            bundles.Add(new StyleBundle("~/css/codemirror").Include(
                 cm + "codemirror.min.css",
                 cm + "codemirror.custom.css",
                 cm + "addon/hint/show-hint.min.css",
@@ -80,7 +77,8 @@ namespace SmartStore.Web.Infrastructure
             /* Roxy File Manager
 			-----------------------------------------------------*/
             var roxy = "~/Administration/Content/filemanager/";
-            var scriptBundle = new CustomScriptBundle("~/bundles/roxyfm").Include(
+            // Bundles keep the order of their files.
+            bundles.Add(new ScriptBundle("~/bundles/roxyfm").Include(
                 roxy + "js/jquery-2.1.1.min.js",
                 roxy + "js/jquery-ui-1.10.4.custom.min.js",
                 roxy + "js/filetypes.js",
@@ -89,13 +87,11 @@ namespace SmartStore.Web.Infrastructure
                 roxy + "js/utils.js",
                 roxy + "js/file.js",
                 roxy + "js/directory.js",
-                roxy + "js/jquery-dateFormat.min.js");
-            scriptBundle.Orderer = new NullOrderer();
-            bundles.Add(scriptBundle);
+                roxy + "js/jquery-dateFormat.min.js"));
 
             /* Chart.js
 			------------------------------------------------------*/
-            bundles.Add(new CustomScriptBundle("~/bundles/charting").Include(
+            bundles.Add(new ScriptBundle("~/bundles/charting").Include(
                 vendors + "Chart.js/Chart.js"
             ));
         }

@@ -10,6 +10,7 @@ using Microsoft.Extensions.FileProviders;
 using Moq;
 using NUnit.Framework;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Events;
 using SmartStore.Core.IO;
 using SmartStore.Core.Logging;
@@ -31,6 +32,11 @@ namespace SmartStore.Web.Framework.Tests.Theming
         [OneTimeSetUp]
         public async Task SetUp()
         {
+            // An installed shop: the theme context picks the theme. DatabaseIsInstalled() caches its answer, so reload first.
+            DataSettings.Reload();
+            DataSettings.Current.DataProvider = "sqlserver";
+            DataSettings.Current.DataConnectionString = "Data Source=unreachable.invalid;Initial Catalog=smartstore";
+
             var contentRoot = Path.Combine(TestContext.CurrentContext.TestDirectory, "Theming", "App");
 
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
@@ -78,6 +84,8 @@ namespace SmartStore.Web.Framework.Tests.Theming
             {
                 await _app.DisposeAsync();
             }
+
+            DataSettings.Reload();
         }
 
         private Task<string> Render(string action, string theme)

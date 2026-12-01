@@ -1,21 +1,21 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity;
-using System.Data.SqlClient;
+using System.Data.Common;
 using System.Linq;
-using System.Security.Principal;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Hosting;
-using System.Web.Mvc;
-using System.Web.SessionState;
 using Autofac;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Hosting;
+using Npgsql;
 using SmartStore.Core;
 using SmartStore.Core.Async;
 using SmartStore.Core.Data;
 using SmartStore.Core.Data.Hooks;
 using SmartStore.Core.Domain.Localization;
-using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
 using SmartStore.Data;
@@ -30,18 +30,28 @@ using SmartStore.Web.Models.Install;
 
 namespace SmartStore.Web.Controllers
 {
-    [SessionState(SessionStateBehavior.ReadOnly)]
     public partial class InstallController : Controller
     {
+        private const string SqlServer = "sqlserver";
+        private const string PostgreSql = "postgresql";
+
+        /// <summary>
+        /// The installer's script reads the results in PascalCase, whatever the app's JSON options are.
+        /// </summary>
+        private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions();
+
         private readonly IInstallationLocalizationService _locService;
         private readonly IAsyncState _asyncState;
+        private readonly IHostApplicationLifetime _hostApplicationLifetime;
 
         public InstallController(
             IInstallationLocalizationService locService,
-            IAsyncState asyncState)
+            IAsyncState asyncState,
+            IHostApplicationLifetime hostApplicationLifetime)
         {
             _locService = locService;
             _asyncState = asyncState;
+            _hostApplicationLifetime = hostApplicationLifetime;
 
             Logger = NullLogger.Instance;
         }
@@ -72,18 +82,21 @@ namespace SmartStore.Web.Controllers
             return result;
         }
 
+        private static bool IsPostgreSql(string dataProvider)
+        {
+            return dataProvider.IsCaseInsensitiveEqual(PostgreSql);
+        }
+
         /// <summary>
         /// Checks if the specified database exists, returns true if database exists
         /// </summary>
-        /// <param name="connectionString">Connection string</param>
-        /// <returns>Returns true if the database exists.</returns>
         [NonAction]
-        protected bool SqlServerDatabaseExists(string connectionString)
+        protected bool DatabaseExists(string dataProvider, string connectionString)
         {
             try
             {
                 // just try to connect
-                using (var conn = new SqlConnection(connectionString))
+                using (var conn = CreateConnection(dataProvider, connectionString))
                 {
                     conn.Open();
                 }
@@ -98,31 +111,20 @@ namespace SmartStore.Web.Controllers
         /// <summary>
         /// Creates a database on the server.
         /// </summary>
-        /// <param name="connectionString">Connection string</param>
-        /// <param name="collation">Server collation; the default one will be used if not specified</param>
+        /// <param name="collation">Server collation (SQL Server only); the default one will be used if not specified</param>
         /// <returns>Error</returns>
         [NonAction]
-        protected string CreateDatabase(string connectionString, string collation)
+        protected string CreateDatabase(string dataProvider, string connectionString, string collation)
         {
             try
             {
-                //parse database name
-                var builder = new SqlConnectionStringBuilder(connectionString);
-                var databaseName = builder.InitialCatalog;
-                //now create connection string to 'master' dabatase. It always exists.
-                builder.InitialCatalog = "master";
-                var masterCatalogConnectionString = builder.ToString();
-                string query = string.Format("CREATE DATABASE [{0}]", databaseName);
-                if (!String.IsNullOrWhiteSpace(collation))
-                    query = string.Format("{0} COLLATE {1}", query, collation);
-                using (var conn = new SqlConnection(masterCatalogConnectionString))
+                var query = "CREATE DATABASE " + QuoteDatabaseName(dataProvider, connectionString, out var serverConnectionString);
+                if (!IsPostgreSql(dataProvider) && collation.HasValue())
                 {
-                    conn.Open();
-                    using (var command = new SqlCommand(query, conn))
-                    {
-                        command.ExecuteNonQuery();
-                    }
+                    query = string.Format("{0} COLLATE {1}", query, collation);
                 }
+
+                ExecuteOnServer(dataProvider, serverConnectionString, query);
 
                 return string.Empty;
             }
@@ -131,6 +133,73 @@ namespace SmartStore.Web.Controllers
                 Logger.Error(ex);
                 return string.Format(_locService.GetResource("DatabaseCreationError"), ex.Message);
             }
+        }
+
+        /// <summary>
+        /// Drops a database that <see cref="CreateDatabase"/> created, after a failed installation.
+        /// </summary>
+        [NonAction]
+        protected void DeleteDatabase(string dataProvider, string connectionString)
+        {
+            var name = QuoteDatabaseName(dataProvider, connectionString, out var serverConnectionString);
+
+            // Pooled connections of the installation keep the database in use.
+            if (IsPostgreSql(dataProvider))
+            {
+                NpgsqlConnection.ClearAllPools();
+                ExecuteOnServer(dataProvider, serverConnectionString, $"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+            }
+            else
+            {
+                SqlConnection.ClearAllPools();
+                ExecuteOnServer(dataProvider, serverConnectionString, $"ALTER DATABASE {name} SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE {name}");
+            }
+        }
+
+        /// <summary>
+        /// Gets the quoted name of the database of <paramref name="connectionString"/>,
+        /// and a connection string to the server's database that always exists ('master' or 'postgres').
+        /// </summary>
+        private static string QuoteDatabaseName(string dataProvider, string connectionString, out string serverConnectionString)
+        {
+            if (IsPostgreSql(dataProvider))
+            {
+                var pgBuilder = new NpgsqlConnectionStringBuilder(connectionString);
+                var pgName = pgBuilder.Database;
+                pgBuilder.Database = "postgres";
+                pgBuilder.Pooling = false;
+                serverConnectionString = pgBuilder.ConnectionString;
+
+                return "\"" + pgName.Replace("\"", "\"\"") + "\"";
+            }
+
+            var builder = new SqlConnectionStringBuilder(connectionString);
+            var name = builder.InitialCatalog;
+            builder.InitialCatalog = "master";
+            builder.Pooling = false;
+            serverConnectionString = builder.ConnectionString;
+
+            return "[" + name.Replace("]", "]]") + "]";
+        }
+
+        private static void ExecuteOnServer(string dataProvider, string serverConnectionString, string query)
+        {
+            using (var conn = CreateConnection(dataProvider, serverConnectionString))
+            {
+                conn.Open();
+                using (var command = conn.CreateCommand())
+                {
+                    command.CommandText = query;
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static DbConnection CreateConnection(string dataProvider, string connectionString)
+        {
+            return IsPostgreSql(dataProvider)
+                ? new PostgreSqlDataProvider().CreateConnection(connectionString)
+                : new SqlServerDataProvider().CreateConnection(connectionString);
         }
 
         /// <summary>
@@ -167,6 +236,10 @@ namespace SmartStore.Web.Controllers
             builder.MaxPoolSize = 100;
             builder.Enlist = false;
 
+            // Microsoft.Data.SqlClient encrypts by default, and most servers (SQL Server Express, local or containerized
+            // instances) have a self-signed certificate. System.Data.SqlClient did not encrypt at all.
+            builder.TrustServerCertificate = true;
+
             if (timeout > 0)
             {
                 builder.ConnectTimeout = timeout;
@@ -174,13 +247,52 @@ namespace SmartStore.Web.Controllers
             return builder.ConnectionString;
         }
 
-        public ActionResult Index()
+        /// <summary>
+        /// Create contents of connection strings used by the NpgsqlConnection class
+        /// </summary>
+        [NonAction]
+        protected string CreatePostgreSqlConnectionString(
+            string serverName, string databaseName,
+            string userName, string password, int timeout = 15)
+        {
+            // "host:port" as in psql's connection URIs.
+            var host = serverName;
+            int? port = null;
+            var colon = serverName.LastIndexOf(':');
+            if (colon > 0 && int.TryParse(serverName.Substring(colon + 1), out var p))
+            {
+                host = serverName.Substring(0, colon);
+                port = p;
+            }
+
+            var builder = new NpgsqlConnectionStringBuilder
+            {
+                Host = host,
+                Database = databaseName,
+                Username = userName,
+                Password = password,
+                PersistSecurityInfo = false,
+                Pooling = true,
+                MaxPoolSize = 100
+            };
+
+            if (port.HasValue)
+            {
+                builder.Port = port.Value;
+            }
+
+            if (timeout > 0)
+            {
+                builder.Timeout = timeout;
+            }
+
+            return builder.ConnectionString;
+        }
+
+        public IActionResult Index()
         {
             if (DataSettings.DatabaseIsInstalled())
                 return RedirectToRoute("HomePage");
-
-            // set page timeout to 10 minutes
-            this.Server.ScriptTimeout = 600;
 
             var model = new InstallModel
             {
@@ -189,7 +301,7 @@ namespace SmartStore.Web.Controllers
                 //ConfirmPassword = "admin",
                 InstallSampleData = false,
                 DatabaseConnectionString = "",
-                DataProvider = "sqlserver", // "sqlce"
+                DataProvider = SqlServer,
                 SqlAuthenticationType = "sqlauthentication",
                 SqlConnectionInfo = "sqlconnectioninfo_values",
                 SqlServerCreateDatabase = false,
@@ -234,18 +346,20 @@ namespace SmartStore.Web.Controllers
         [HttpPost]
         public JsonResult Progress()
         {
-            return Json(GetInstallResult());
+            return Json(GetInstallResult(), _jsonOptions);
         }
 
         [HttpPost]
         public async Task<JsonResult> Install(InstallModel model)
         {
-            var t = AsyncRunner.Run((c, ct, state) => InstallCore(c, (InstallModel)state), model);
-            return Json(await t);
+            // URLs are generated here: the installation itself runs without the request.
+            var homeUrl = Url.RouteUrl("HomePage") ?? Url.Content("~/");
+            var t = AsyncRunner.Run((c, ct, state) => InstallCore(c, (InstallModel)state, homeUrl), model);
+            return Json(await t, _jsonOptions);
         }
 
         [NonAction]
-        protected virtual InstallationResult InstallCore(ILifetimeScope scope, InstallModel model)
+        protected virtual InstallationResult InstallCore(ILifetimeScope scope, InstallModel model, string homeUrl)
         {
             UpdateResult(x =>
             {
@@ -259,101 +373,107 @@ namespace SmartStore.Web.Controllers
                 return UpdateResult(x =>
                 {
                     x.Success = true;
-                    x.RedirectUrl = Url.Action("Index", "Home");
+                    x.RedirectUrl = homeUrl;
                     Logger.Info("Application already installed");
                 });
             }
-
-            // set page timeout to 5 minutes
-            this.Server.ScriptTimeout = 300;
 
             if (model.DatabaseConnectionString != null)
             {
                 model.DatabaseConnectionString = model.DatabaseConnectionString.Trim();
             }
 
-            // SQL Server
-            if (model.DataProvider.Equals("sqlserver", StringComparison.InvariantCultureIgnoreCase))
-            {
-                if (model.SqlConnectionInfo.Equals("sqlconnectioninfo_raw", StringComparison.InvariantCultureIgnoreCase))
-                {
-                    // raw connection string
-                    if (string.IsNullOrEmpty(model.DatabaseConnectionString))
-                    {
-                        UpdateResult(x =>
-                        {
-                            x.Errors.Add(_locService.GetResource("ConnectionStringRequired"));
-                            Logger.Error(x.Errors.Last());
-                        });
-                    }
+            var dataProvider = IsPostgreSql(model.DataProvider) ? PostgreSql : SqlServer;
+            var isPostgreSql = dataProvider == PostgreSql;
 
-                    try
+            if (!model.DataProvider.IsCaseInsensitiveEqual(SqlServer) && !isPostgreSql)
+            {
+                // SQL Server Compact is no longer supported.
+                UpdateResult(x =>
+                {
+                    x.Errors.Add(_locService.GetResource("DataProviderNotSupported").FormatInvariant(model.DataProvider));
+                    Logger.Error(x.Errors.Last());
+                });
+            }
+            else if (model.SqlConnectionInfo.Equals("sqlconnectioninfo_raw", StringComparison.InvariantCultureIgnoreCase))
+            {
+                // raw connection string
+                if (string.IsNullOrEmpty(model.DatabaseConnectionString))
+                {
+                    UpdateResult(x =>
                     {
-                        // try to create connection string
+                        x.Errors.Add(_locService.GetResource("ConnectionStringRequired"));
+                        Logger.Error(x.Errors.Last());
+                    });
+                }
+
+                try
+                {
+                    // try to create connection string
+                    if (isPostgreSql)
+                    {
+                        new NpgsqlConnectionStringBuilder(model.DatabaseConnectionString);
+                    }
+                    else
+                    {
                         new SqlConnectionStringBuilder(model.DatabaseConnectionString);
                     }
-                    catch (Exception ex)
-                    {
-                        UpdateResult(x =>
-                        {
-                            x.Errors.Add(_locService.GetResource("ConnectionStringWrongFormat"));
-                            Logger.Error(ex, x.Errors.Last());
-                        });
-                    }
                 }
-                else
+                catch (Exception ex)
                 {
-                    // values
-                    if (string.IsNullOrEmpty(model.SqlServerName))
+                    UpdateResult(x =>
+                    {
+                        x.Errors.Add(_locService.GetResource("ConnectionStringWrongFormat"));
+                        Logger.Error(ex, x.Errors.Last());
+                    });
+                }
+            }
+            else
+            {
+                // values
+                if (string.IsNullOrEmpty(model.SqlServerName))
+                {
+                    UpdateResult(x =>
+                    {
+                        x.Errors.Add(_locService.GetResource("SqlServerNameRequired"));
+                        Logger.Error(x.Errors.Last());
+                    });
+                }
+
+                if (string.IsNullOrEmpty(model.SqlDatabaseName))
+                {
+                    UpdateResult(x =>
+                    {
+                        x.Errors.Add(_locService.GetResource("DatabaseNameRequired"));
+                        Logger.Error(x.Errors.Last());
+                    });
+                }
+
+                // authentication type (PostgreSQL always authenticates with user name and password)
+                if (isPostgreSql || model.SqlAuthenticationType.Equals("sqlauthentication", StringComparison.InvariantCultureIgnoreCase))
+                {
+                    // SQL authentication
+                    if (string.IsNullOrEmpty(model.SqlServerUsername))
                     {
                         UpdateResult(x =>
                         {
-                            x.Errors.Add(_locService.GetResource("SqlServerNameRequired"));
+                            x.Errors.Add(_locService.GetResource("SqlServerUsernameRequired"));
                             Logger.Error(x.Errors.Last());
                         });
                     }
 
-                    if (string.IsNullOrEmpty(model.SqlDatabaseName))
+                    if (string.IsNullOrEmpty(model.SqlServerPassword))
                     {
                         UpdateResult(x =>
                         {
-                            x.Errors.Add(_locService.GetResource("DatabaseNameRequired"));
+                            x.Errors.Add(_locService.GetResource("SqlServerPasswordRequired"));
                             Logger.Error(x.Errors.Last());
                         });
-                    }
-
-                    // authentication type
-                    if (model.SqlAuthenticationType.Equals("sqlauthentication", StringComparison.InvariantCultureIgnoreCase))
-                    {
-                        // SQL authentication
-                        if (string.IsNullOrEmpty(model.SqlServerUsername))
-                        {
-                            UpdateResult(x =>
-                            {
-                                x.Errors.Add(_locService.GetResource("SqlServerUsernameRequired"));
-                                Logger.Error(x.Errors.Last());
-                            });
-                        }
-
-                        if (string.IsNullOrEmpty(model.SqlServerPassword))
-                        {
-                            UpdateResult(x =>
-                            {
-                                x.Errors.Add(_locService.GetResource("SqlServerPasswordRequired"));
-                                Logger.Error(x.Errors.Last());
-                            });
-                        }
                     }
                 }
             }
 
-
-            // Consider granting access rights to the resource to the ASP.NET request identity. 
-            // ASP.NET has a base process identity 
-            // (typically {MACHINE}\ASPNET on IIS 5 or Network Service on IIS 6 and IIS 7, 
-            // and the configured application pool identity on IIS 7.5) that is used if the application is not impersonating.
-            // If the application is impersonating via <identity impersonate="true"/>, 
-            // the identity will be the anonymous user (typically IUSR_MACHINENAME) or the authenticated request user.
+            // The account the application runs under needs write access to these directories and files.
             var webHelper = scope.Resolve<IWebHelper>();
             // validate permissions
             var dirsToCheck = FilePermissionHelper.GetDirectoriesWrite(webHelper);
@@ -363,7 +483,7 @@ namespace SmartStore.Web.Controllers
                 {
                     UpdateResult(x =>
                     {
-                        x.Errors.Add(string.Format(_locService.GetResource("ConfigureDirectoryPermissions"), WindowsIdentity.GetCurrent().Name, dir));
+                        x.Errors.Add(string.Format(_locService.GetResource("ConfigureDirectoryPermissions"), Environment.UserName, dir));
                         Logger.Error(x.Errors.Last());
                     });
                 }
@@ -376,7 +496,7 @@ namespace SmartStore.Web.Controllers
                 {
                     UpdateResult(x =>
                     {
-                        x.Errors.Add(string.Format(_locService.GetResource("ConfigureFilePermissions"), WindowsIdentity.GetCurrent().Name, file));
+                        x.Errors.Add(string.Format(_locService.GetResource("ConfigureFilePermissions"), Environment.UserName, file));
                         Logger.Error(x.Errors.Last());
                     });
                 }
@@ -394,114 +514,43 @@ namespace SmartStore.Web.Controllers
             }
             else
             {
-                SmartObjectContext dbContext = null;
+                string connectionString = null;
                 var shouldDeleteDbOnFailure = false;
 
                 try
                 {
-                    string connectionString = null;
-                    if (model.DataProvider.Equals("sqlserver", StringComparison.InvariantCultureIgnoreCase))
+                    if (model.SqlConnectionInfo.Equals("sqlconnectioninfo_raw", StringComparison.InvariantCultureIgnoreCase))
                     {
-                        //SQL Server
-
-                        if (model.SqlConnectionInfo.Equals("sqlconnectioninfo_raw", StringComparison.InvariantCultureIgnoreCase))
+                        //raw connection string
+                        if (isPostgreSql)
                         {
-                            //raw connection string
-
+                            connectionString = model.DatabaseConnectionString;
+                        }
+                        else
+                        {
                             //we know that MARS option is required when using Entity Framework
                             //let's ensure that it's specified
                             var sqlCsb = new SqlConnectionStringBuilder(model.DatabaseConnectionString);
                             sqlCsb.MultipleActiveResultSets = true;
                             connectionString = sqlCsb.ToString();
                         }
-                        else
-                        {
-                            // values
-                            connectionString = CreateConnectionString(
-                                model.SqlAuthenticationType == "windowsauthentication",
-                                model.SqlServerName, model.SqlDatabaseName,
-                                model.SqlServerUsername, model.SqlServerPassword);
-                        }
-
-                        if (model.SqlServerCreateDatabase)
-                        {
-                            if (!SqlServerDatabaseExists(connectionString))
-                            {
-                                //create database
-                                var collation = model.UseCustomCollation ? model.Collation : "";
-                                var errorCreatingDatabase = CreateDatabase(connectionString, collation);
-                                if (errorCreatingDatabase.HasValue())
-                                {
-                                    return UpdateResult(x =>
-                                    {
-                                        x.Errors.Add(errorCreatingDatabase);
-                                        x.Completed = true;
-                                        x.Success = false;
-                                        x.RedirectUrl = null;
-                                        Logger.Error(errorCreatingDatabase);
-                                    });
-                                }
-                                else
-                                {
-                                    // Database cannot be created sometimes. Weird! Seems to be Entity Framework issue
-                                    // that's just wait 3 seconds
-                                    Thread.Sleep(3000);
-
-                                    shouldDeleteDbOnFailure = true;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            // check whether database exists
-                            if (!SqlServerDatabaseExists(connectionString))
-                            {
-                                return UpdateResult(x =>
-                                {
-                                    x.Errors.Add(_locService.GetResource("DatabaseNotExists"));
-                                    x.Completed = true;
-                                    x.Success = false;
-                                    x.RedirectUrl = null;
-                                    Logger.Error(x.Errors.Last());
-                                });
-                            }
-                        }
+                    }
+                    else if (isPostgreSql)
+                    {
+                        connectionString = CreatePostgreSqlConnectionString(
+                            model.SqlServerName, model.SqlDatabaseName,
+                            model.SqlServerUsername, model.SqlServerPassword);
                     }
                     else
                     {
-                        // SQL CE
-                        string databaseFileName = "SmartStore.Db.sdf";
-                        string databasePath = @"|DataDirectory|\Tenants\{0}\{1}".FormatInvariant(DataSettings.Current.TenantName, databaseFileName);
-                        connectionString = "Data Source=" + databasePath + "; Persist Security Info=False";
-
-                        // drop database if exists
-                        string databaseFullPath = HostingEnvironment.MapPath(DataSettings.Current.TenantPath.EnsureEndsWith("/")) + databaseFileName;
-                        if (System.IO.File.Exists(databaseFullPath))
-                        {
-                            System.IO.File.Delete(databaseFullPath);
-                        }
-
-                        shouldDeleteDbOnFailure = true;
+                        // values
+                        connectionString = CreateConnectionString(
+                            model.SqlAuthenticationType == "windowsauthentication",
+                            model.SqlServerName, model.SqlDatabaseName,
+                            model.SqlServerUsername, model.SqlServerPassword);
                     }
 
-                    // save settings
-                    var dataProvider = model.DataProvider;
-                    var settings = DataSettings.Current;
-                    settings.AppVersion = SmartStoreVersion.Version;
-                    settings.DataProvider = dataProvider;
-                    settings.DataConnectionString = connectionString;
-                    settings.Save();
-
-                    // init data provider
-                    var dataProviderInstance = scope.Resolve<IEfDataProvider>();
-
-                    // Although obsolete we have no other chance than using this here.
-                    // Delegating this to DbConfiguration is not possible during installation.
-#pragma warning disable 618
-                    Database.DefaultConnectionFactory = dataProviderInstance.GetConnectionFactory();
-#pragma warning restore 618
-
-                    // resolve SeedData instance from primary language
+                    // resolve SeedData instance from primary language (before a database is created)
                     var lazyLanguage = _locService.GetAppLanguage(model.PrimaryLanguage);
                     if (lazyLanguage == null)
                     {
@@ -515,8 +564,55 @@ namespace SmartStore.Web.Controllers
                         });
                     }
 
-                    // create the DataContext
-                    dbContext = new SmartObjectContext();
+                    if (model.SqlServerCreateDatabase)
+                    {
+                        if (!DatabaseExists(dataProvider, connectionString))
+                        {
+                            //create database
+                            var collation = model.UseCustomCollation ? model.Collation : "";
+                            var errorCreatingDatabase = CreateDatabase(dataProvider, connectionString, collation);
+                            if (errorCreatingDatabase.HasValue())
+                            {
+                                return UpdateResult(x =>
+                                {
+                                    x.Errors.Add(errorCreatingDatabase);
+                                    x.Completed = true;
+                                    x.Success = false;
+                                    x.RedirectUrl = null;
+                                    Logger.Error(errorCreatingDatabase);
+                                });
+                            }
+                            else
+                            {
+                                shouldDeleteDbOnFailure = true;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        // check whether database exists
+                        if (!DatabaseExists(dataProvider, connectionString))
+                        {
+                            return UpdateResult(x =>
+                            {
+                                x.Errors.Add(_locService.GetResource("DatabaseNotExists"));
+                                x.Completed = true;
+                                x.Success = false;
+                                x.RedirectUrl = null;
+                                Logger.Error(x.Errors.Last());
+                            });
+                        }
+                    }
+
+                    // save settings
+                    var settings = DataSettings.Current;
+                    settings.AppVersion = SmartStoreVersion.Version;
+                    settings.DataProvider = dataProvider;
+                    settings.DataConnectionString = connectionString;
+                    settings.Save();
+
+                    // The context of the shop's database, now that the settings name it. Plugins install through it too.
+                    var dbContext = (SmartObjectContext)scope.Resolve<IDbContext>();
 
                     // AuditableHook must run during install
                     dbContext.DbHookHandler = new DefaultDbHookHandler(new[]
@@ -524,12 +620,8 @@ namespace SmartStore.Web.Controllers
                         new Lazy<IDbSaveHook, HookMetadata>(() => new AuditableHook(), HookMetadata.Create<AuditableHook, SmartObjectContext>(typeof(IAuditable), true), false)
                     });
 
-                    // IMPORTANT: Migration would run way too early otherwise
-                    Database.SetInitializer<SmartObjectContext>(null);
-
                     // create Language domain object from lazyLanguage
-                    var languages = dbContext.Set<Language>();
-                    var primaryLanguage = languages.Create(); // create a proxied type, resources cannot be saved otherwise
+                    var primaryLanguage = scope.Resolve<IRepository<Language>>().Create(); // create a proxied type, resources cannot be saved otherwise
                     primaryLanguage.Name = lazyLanguage.Metadata.Name;
                     primaryLanguage.LanguageCulture = lazyLanguage.Metadata.Culture;
                     primaryLanguage.UniqueSeoCode = lazyLanguage.Metadata.UniqueSeoCode;
@@ -548,15 +640,19 @@ namespace SmartStore.Web.Controllers
                     };
 
                     var seeder = new InstallDataSeeder(seedConfiguration, Logger);
-                    Database.SetInitializer(new InstallDatabaseInitializer() { DataSeeders = new[] { seeder } });
 
                     UpdateResult(x =>
                     {
                         x.ProgressMessage = _locService.GetResource("Progress.BuildingDatabase");
                         Logger.Info(x.ProgressMessage);
                     });
-                    // ===>>> actually performs the installation by calling "InstallDataSeeder.Seed()" internally.
-                    dbContext.Database.Initialize(true);
+
+                    // Creates the tables, then calls InstallDataSeeder.Seed().
+                    // The scope restores the context's switches that the seeder turns off.
+                    using (new DbContextScope(dbContext))
+                    {
+                        new InstallDatabaseInitializer { DataSeeders = new[] { seeder } }.InitializeDatabase(dbContext);
+                    }
 
                     // Install plugins.
                     PluginManager.MarkAllPluginsAsUninstalled();
@@ -583,7 +679,7 @@ namespace SmartStore.Web.Controllers
                     var pluginsCount = plugins.Count;
                     var idx = 0;
 
-                    using (var dbScope = new DbContextScope(autoDetectChanges: false, hooksEnabled: false))
+                    using (var dbScope = new DbContextScope(dbContext, autoDetectChanges: false, hooksEnabled: false))
                     {
                         foreach (var plugin in plugins)
                         {
@@ -636,7 +732,7 @@ namespace SmartStore.Web.Controllers
                     {
                         x.Completed = true;
                         x.Success = true;
-                        x.RedirectUrl = Url.Action("Index", "Home");
+                        x.RedirectUrl = homeUrl;
                         Logger.Info("Installation completed successfully");
                     });
                 }
@@ -648,14 +744,17 @@ namespace SmartStore.Web.Controllers
                     DataSettings.Delete();
 
                     // Delete Db if it was auto generated
-                    if (dbContext != null && shouldDeleteDbOnFailure)
+                    if (shouldDeleteDbOnFailure)
                     {
                         try
                         {
                             Logger.Debug("Deleting database");
-                            dbContext.Database.Delete();
+                            DeleteDatabase(dataProvider, connectionString);
                         }
-                        catch { }
+                        catch (Exception ex2)
+                        {
+                            Logger.Error(ex2, "Deleting the database failed.");
+                        }
                     }
 
                     var msg = ex.Message;
@@ -678,31 +777,26 @@ namespace SmartStore.Web.Controllers
                         x.RedirectUrl = null;
                     });
                 }
-                finally
-                {
-                    if (dbContext != null)
-                    {
-                        dbContext.Dispose();
-                    }
-                }
             }
         }
 
         [HttpPost]
-        public ActionResult Finalize(bool restart)
+        public IActionResult Finalize(bool restart)
         {
             _asyncState.Remove<InstallationResult>();
 
             if (restart)
             {
-                var webHelper = EngineContext.Current.Resolve<IWebHelper>();
-                webHelper.RestartAppDomain();
+                // The services of an installed shop are only registered on start. IIS, a service manager or a container
+                // runtime starts the application again; with "dotnet run" it has to be started by hand.
+                Logger.Info("Installation finalized. Stopping the application so that it starts as an installed shop.");
+                _hostApplicationLifetime.StopApplication();
             }
 
-            return Json(new { Success = true });
+            return Json(new { Success = true }, _jsonOptions);
         }
 
-        public ActionResult ChangeLanguage(string language)
+        public IActionResult ChangeLanguage(string language)
         {
             if (DataSettings.DatabaseIsInstalled())
                 return RedirectToRoute("HomePage");
@@ -713,17 +807,15 @@ namespace SmartStore.Web.Controllers
             return RedirectToAction("Index", "Install");
         }
 
-        public ActionResult RestartInstall()
+        public IActionResult RestartInstall()
         {
             if (DataSettings.DatabaseIsInstalled())
                 return RedirectToRoute("HomePage");
 
-            // Restart application
-            var webHelper = EngineContext.Current.Resolve<IWebHelper>();
-            webHelper.RestartAppDomain();
+            // Nothing is cached before the installation: discard a running installation's state and show the form again.
+            _asyncState.Remove<InstallationResult>();
 
-            // Redirect to home page
-            return RedirectToAction("Index", "Home");
+            return RedirectToAction("Index", "Install");
         }
     }
 

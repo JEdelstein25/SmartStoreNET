@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Localization;
@@ -66,7 +67,8 @@ namespace SmartStore.Web.Framework.Theming
             if (!_initialized)
             {
                 _actionContext = actionContext;
-                UrlHelper ??= new UrlHelper(actionContext);
+                // A plain UrlHelper needs the action context's IRouter, which endpoint routing does not set.
+                UrlHelper ??= actionContext.HttpContext.RequestServices.GetRequiredService<IUrlHelperFactory>().GetUrlHelper(actionContext);
                 IdentifyPage();
                 _initialized = true;
             }
@@ -208,32 +210,10 @@ namespace SmartStore.Web.Framework.Theming
 
         public IEnumerable<LocalizedString> ResolveNotifications(NotifyType? type)
         {
-            IEnumerable<NotifyEntry> result = Enumerable.Empty<NotifyEntry>();
-
             if (_internalNotifications == null)
             {
-                string key = NotifyAttribute.NotificationsKey;
-                ICollection<NotifyEntry> entries;
-
-                var tempData = _viewContext?.TempData;
-                if (tempData != null && tempData.ContainsKey(key))
-                {
-                    entries = tempData[key] as ICollection<NotifyEntry>;
-                    if (entries != null)
-                    {
-                        result = result.Concat(entries);
-                    }
-                }
-
-                var viewData = _viewContext?.ViewData;
-                if (viewData != null && viewData.ContainsKey(key))
-                {
-                    entries = viewData[key] as ICollection<NotifyEntry>;
-                    if (entries != null)
-                    {
-                        result = result.Concat(entries);
-                    }
-                }
+                var result = NotifyAttribute.GetNotifications(_viewContext?.TempData)
+                    .Concat(NotifyAttribute.GetNotifications(_viewContext?.ViewData));
 
                 _internalNotifications = new HashSet<NotifyEntry>(result);
             }

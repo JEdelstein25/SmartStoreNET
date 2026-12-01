@@ -9,7 +9,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<DeliveryTimeModel>()
+	@(Html.SmartStore().Grid<DeliveryTimeModel>()
         .Name("delivery-time-grid")
         .DataKeys(x =>
         {
@@ -19,10 +19,10 @@
         {
             columns.Bound(x => x.Name)
                 .ClientTemplate(
-                    "<div><a href=\"javascript:void(0)\" class=\"edit-delivery-time\" title=\"" + T("Admin.Common.Edit").Text + "\"><#= Name #></a></div>" +
+                    "<div><a href=\"javascript:void(0)\" class=\"edit-delivery-time\" title=\"" + T("Admin.Common.Edit").Text + "\"><#: Name #></a></div>" +
                     "<# if(DeliveryInfo){ #><div class='muted'><#= DeliveryInfo #></div><# } #>");
             columns.Bound(x => x.ColorHexValue)
-                .ClientTemplate("<span class='color-container'><span class='color' style='background:<#= ColorHexValue #>'>&nbsp;</span></span><span><#= ColorHexValue #></span>");
+                .ClientTemplate("<span class='color-container'><span class='color' style='background:<#: ColorHexValue #>'>&nbsp;</span></span><span><#: ColorHexValue #></span>");
             columns.Bound(x => x.DisplayOrder)
                 .Centered();
             columns.Bound(x => x.IsDefault)
@@ -40,7 +40,7 @@
             .Width(200)
             .HtmlAttributes(new { align = "right", @class = "omega" });
         })
-        .ToolBar(commands => commands.Template(DeliveryTimeGridCommands))
+        .ToolBar(commands => commands.Template(Helper(DeliveryTimeGridCommands)))
         .DataBinding(dataBinding => dataBinding.Ajax()
             .Select("List", "DeliveryTime")
             .Delete("DeleteDeliveryTime", "DeliveryTime"))
@@ -49,26 +49,29 @@
 	)
 </div>
 
-@helper DeliveryTimeGridCommands(Grid<DeliveryTimeModel> grid)
+@functions {
+void DeliveryTimeGridCommands()
 {
+<text>
 	<button type="submit" id="btnAddNew" name="btnAddNew" class="btn" onclick="javascript:openPopup('@(Url.Action("CreateDeliveryTimePopup", "DeliveryTime", new { btnId = "btnRefresh" }))'); return false;">
 		<i class="fa fa-plus"></i>
 		<span>@T("Admin.Configuration.DeliveryTimes.AddNew")</span>
 	</button>
 	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+</text>
+}
 }
 
 <script>
 	$(function() {
 		$('#btnRefresh').click(function () {
-			$('#delivery-time-grid').data('tGrid').ajaxRequest();
+			$('#delivery-time-grid').data('smartGrid').ajaxRequest();
 			return false;
 		});
 
-		$('#delivery-time-grid').on('click', '.t-grid-edit-delivery-time, .edit-delivery-time', function (e) {
+		$('#delivery-time-grid').on('click', '.grid-cmd-edit-delivery-time, .edit-delivery-time', function (e) {
 			e.preventDefault();
-			var tr = $(this).closest('tr');
-			var id = $('#delivery-time-grid').data('tGrid').dataItem(tr).Id;
+			var id = $('#delivery-time-grid').data('smartGrid').dataItem(this).Id;
 			var href = "@Url.Content("~/Admin/DeliveryTime/EditDeliveryTimePopup/")" + id + "?btnId=btnRefresh";
 			
 			openPopup(href);

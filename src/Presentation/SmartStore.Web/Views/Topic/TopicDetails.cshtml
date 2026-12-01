@@ -1,4 +1,4 @@
-﻿@model TopicModel
+@model TopicModel
 
 @using SmartStore.Web.Models.Topics;
 @using SmartStore.Core.Domain.Seo;
@@ -11,7 +11,7 @@
     }
     else
     {
-        Layout = "_Layout.Popup.cshtml";
+        Layout = "_Layout.Popup";
     }
 
     if (!Model.IsPasswordProtected)
@@ -20,7 +20,7 @@
         Html.AddMetaDescriptionParts(Model.MetaDescription);
         Html.AddMetaKeywordParts(Model.MetaKeywords);
 
-        var topicUrl = Url.RouteUrl("Topic", new { SeName = Model.SeName }, this.Request.Url.Scheme);
+        var topicUrl = Url.RouteUrl("Topic", new { SeName = Model.SeName }, Context.Request.Scheme);
         var canonicalUrlsEnabled = EngineContext.Current.Resolve<SeoSettings>().CanonicalUrlsEnabled;
         if (canonicalUrlsEnabled)
         {
@@ -70,13 +70,7 @@
     </script>
 
     <div id="ph-password">
-        @using (Ajax.BeginForm("Authenticate", new AjaxOptions
-        {
-            HttpMethod = "Post",
-            OnSuccess = "OnAuthenticateSuccess",
-            LoadingElementId = "authenticate-progress"
-        }))
-        {
+        <form action="@Url.Action("Authenticate", "Topic")" method="post" data-ajax="true" data-ajax-method="Post" data-ajax-success="OnAuthenticateSuccess" data-ajax-loading="#authenticate-progress">
             @Html.HiddenFor(model => model.Id)
             <div class="enter-password-title">
                 @T("Topic.EnterPassword")
@@ -92,7 +86,7 @@
         <div class="password-error">
             <span id="password-error"></span>
         </div>
-    }
+    </form>
     </div>
 }
 

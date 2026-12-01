@@ -18,6 +18,7 @@ using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Discounts;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Messages;
 using SmartStore.Core.Domain.News;
 using SmartStore.Core.Domain.Orders;
@@ -26,13 +27,16 @@ using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Stores;
+using SmartStore.Core.Domain.Tasks;
 using SmartStore.Core.Domain.Tax;
+using SmartStore.Core.Domain.Themes;
 using SmartStore.Core.Domain.Topics;
 using SmartStore.Core.Events;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Security;
 using SmartStore.Core.Plugins;
+using SmartStore.Core.Themes;
 using SmartStore.Core.Search.Facets;
 using SmartStore.Data;
 using SmartStore.Data.Tests;
@@ -65,7 +69,9 @@ using SmartStore.Services.Security;
 using SmartStore.Services.Seo;
 using SmartStore.Services.Shipping;
 using SmartStore.Services.Stores;
+using SmartStore.Services.Tasks;
 using SmartStore.Services.Tax;
+using SmartStore.Services.Themes;
 using SmartStore.Services.Topics;
 
 namespace SmartStore.Services.Tests.Integration
@@ -666,6 +672,82 @@ namespace SmartStore.Services.Tests.Integration
         }
 
         [Test]
+        public void Product_pictures_by_product_ids_keep_the_first_pictures_per_product()
+        {
+            Flow("ProductService.GetProductPicturesByProductIds");
+            var ids = new Dictionary<string, int>();
+            int firstId, secondId, unrequestedId, withoutPicturesId;
+
+            using (var setup = CreateContextWithHooks())
+            {
+                Product AddProduct(string name)
+                {
+                    var product = new Product { Name = name, ProductType = ProductType.SimpleProduct, Published = true };
+                    setup.Add(product);
+                    setup.SaveChanges();
+                    return product;
+                }
+
+                // One save per picture, so the ids follow the order of the calls.
+                void AddPicture(string key, Product product, int displayOrder)
+                {
+                    var file = new MediaFile
+                    {
+                        Name = key + ".png", Extension = "png", MimeType = "image/png", MediaType = "image", Size = 3,
+                        MediaStorage = new MediaStorage { Data = new byte[] { 1, 2, (byte)displayOrder } }
+                    };
+                    var picture = new ProductMediaFile { ProductId = product.Id, MediaFile = file, DisplayOrder = displayOrder };
+                    setup.Add(picture);
+                    setup.SaveChanges();
+                    ids[key] = picture.Id;
+                }
+
+                var first = AddProduct("Flow pictures first");
+                AddPicture("first-a", first, 2);
+                AddPicture("first-b", first, 1);
+                // Ties with first-a: the lower id comes first, so a limit of three keeps first-a and drops first-c.
+                AddPicture("first-c", first, 2);
+                AddPicture("first-d", first, 0);
+
+                var second = AddProduct("Flow pictures second");
+                AddPicture("second-a", second, 5);
+                AddPicture("second-b", second, 5);
+
+                var unrequested = AddProduct("Flow pictures unrequested");
+                AddPicture("unrequested-a", unrequested, 0);
+
+                firstId = first.Id;
+                secondId = second.Id;
+                unrequestedId = unrequested.Id;
+                withoutPicturesId = AddProduct("Flow pictures none").Id;
+            }
+
+            var productService = Construct<ProductService>(Repo<Product>(), Repo<ProductMediaFile>(), _ctx);
+            var requested = new[] { secondId, withoutPicturesId, firstId };
+
+            string[] Keys(IEnumerable<ProductMediaFile> pictures) => pictures.Select(x => ids.Single(id => id.Value == x.Id).Key).ToArray();
+
+            var all = productService.GetProductPicturesByProductIds(requested);
+            Assert.That(all.Keys, Is.EquivalentTo(new[] { firstId, secondId }));
+            Assert.That(Keys(all[firstId]), Is.EqualTo(new[] { "first-d", "first-b", "first-a", "first-c" }));
+            Assert.That(Keys(all[secondId]), Is.EqualTo(new[] { "second-a", "second-b" }));
+            Assert.That(all[firstId].Select(x => x.MediaFile.Name), Is.EqualTo(new[] { "first-d.png", "first-b.png", "first-a.png", "first-c.png" }));
+
+            var limited = productService.GetProductPicturesByProductIds(requested, 3);
+            Assert.That(limited.Keys, Is.EquivalentTo(new[] { firstId, secondId }));
+            Assert.That(Keys(limited[firstId]), Is.EqualTo(new[] { "first-d", "first-b", "first-a" }));
+            Assert.That(Keys(limited[secondId]), Is.EqualTo(new[] { "second-a", "second-b" }));
+
+            var one = productService.GetProductPicturesByProductIds(requested, 1, MediaLoadFlags.WithBlob);
+            Assert.That(Keys(one[firstId]), Is.EqualTo(new[] { "first-d" }));
+            Assert.That(Keys(one[secondId]), Is.EqualTo(new[] { "second-a" }));
+            Assert.That(one[firstId].Single().MediaFile.MediaStorage.Data, Is.EqualTo(new byte[] { 1, 2, 0 }));
+            Assert.That(one[secondId].Single().MediaFile.MediaStorage.Data, Is.EqualTo(new byte[] { 1, 2, 5 }));
+
+            Assert.That(productService.GetProductPicturesByProductIds(new[] { unrequestedId }, 0).Count, Is.EqualTo(0));
+        }
+
+        [Test]
         public void Remove_a_customer_address_and_a_product_tag_loaded_in_another_context()
         {
             Flow("Remove a customer address and a product tag loaded in another context");
@@ -1187,6 +1269,106 @@ namespace SmartStore.Services.Tests.Integration
             var page = Search(ShoppingCartType.ShoppingCart, 1, 1);
             Assert.That(page.TotalCount, Is.EqualTo(2));
             Assert.That(page.Select(x => x.Email), Is.EqualTo(new[] { "flow-cart-one@test.com" }));
+        }
+
+        [Test]
+        public void Lookups_by_name_ignore_case_in_the_database()
+        {
+            Flow("ThemeVariablesService and LanguageService lookups by a differently cased name");
+
+            using (var setup = CreateContextWithHooks())
+            {
+                setup.AddRange(
+                    new ThemeVariable { Theme = "FlowTheme", Name = "brand", Value = "#111111", StoreId = _shop.StoreId },
+                    new ThemeVariable { Theme = "FlowThemeBlack", Name = "brand", Value = "#222222", StoreId = _shop.StoreId },
+                    new ThemeVariable { Theme = "FlowTheme", Name = "brand", Value = "#333333", StoreId = _shop.StoreId + 1 });
+                setup.SaveChanges();
+            }
+
+            var manifest = new ThemeManifest
+            {
+                Variables = new Dictionary<string, ThemeVariableInfo>
+                {
+                    ["brand"] = new ThemeVariableInfo { Name = "brand", DefaultValue = "#000000" },
+                    ["accent"] = new ThemeVariableInfo { Name = "accent", DefaultValue = "#ffffff" }
+                }
+            };
+            var registry = new Mock<IThemeRegistry>();
+            registry.Setup(x => x.ThemeManifestExists(It.IsAny<string>())).Returns(true);
+            registry.Setup(x => x.GetThemeManifest(It.IsAny<string>())).Returns(manifest);
+
+            var themeVariables = Construct<ThemeVariablesService>(Repo<ThemeVariable>(), registry.Object, NullRequestCache.Instance);
+            var vars = (IDictionary<string, object>)themeVariables.GetThemeVariables("flowTHEME", _shop.StoreId);
+            Assert.That(vars["brand"], Is.EqualTo("#111111"));
+            Assert.That(vars["accent"], Is.EqualTo("#ffffff"));
+
+            var languages = Construct<LanguageService>(Repo<Language>());
+            Assert.That(languages.GetLanguageByCulture("EN-us")?.Id, Is.EqualTo(_shop.LanguageId));
+            Assert.That(languages.GetLanguageBySeoCode("EN")?.Id, Is.EqualTo(_shop.LanguageId));
+        }
+
+        [Test]
+        public void Schedule_task_history_keeps_the_newest_entries_per_task()
+        {
+            Flow("ScheduleTaskService.DeleteHistoryEntries");
+            // Whole seconds, so tied start times stay equal in SQL Server's datetime columns.
+            var now = DateTime.UtcNow.Date.AddHours(DateTime.UtcNow.Hour);
+            var ids = new Dictionary<string, int>();
+
+            using (var setup = CreateContextWithHooks())
+            {
+                ScheduleTask AddTask(string name)
+                {
+                    var task = new ScheduleTask { Name = name, Type = "SmartStore.Flow." + name, CronExpression = "* * * * *", Enabled = true };
+                    setup.Add(task);
+                    setup.SaveChanges();
+                    return task;
+                }
+
+                // One save per entry, so the ids follow the order of the calls.
+                void AddEntry(string key, ScheduleTask task, DateTime startedOnUtc, bool isRunning = false)
+                {
+                    var entry = new ScheduleTaskHistory { ScheduleTaskId = task.Id, IsRunning = isRunning, MachineName = "flow", StartedOnUtc = startedOnUtc };
+                    setup.Add(entry);
+                    setup.SaveChanges();
+                    ids[key] = entry.Id;
+                }
+
+                var many = AddTask("Many");
+                // The running entry is the newest but neither counts toward nor is deleted by the limit.
+                AddEntry("many-running", many, now, isRunning: true);
+                AddEntry("many-newest", many, now.AddHours(-1));
+                // Tied start times: the higher id counts as newer, so only "many-tie-second" fits the limit of two.
+                AddEntry("many-tie-first", many, now.AddHours(-2));
+                AddEntry("many-tie-second", many, now.AddHours(-2));
+                AddEntry("many-oldest", many, now.AddHours(-3));
+
+                // Exactly at the limit, so nothing goes.
+                var two = AddTask("Two");
+                AddEntry("two-newer", two, now.AddHours(-5));
+                AddEntry("two-older", two, now.AddHours(-6));
+
+                // Under the limit, but older than the maximum age; a running entry stays however old it is.
+                var old = AddTask("Old");
+                AddEntry("old-running", old, now.AddDays(-50), isRunning: true);
+                AddEntry("old-expired", old, now.AddDays(-40));
+            }
+
+            var settings = new CommonSettings { MaxScheduleHistoryAgeInDays = 30, MaxNumberOfScheduleHistoryEntries = 2 };
+            var taskService = Construct<ScheduleTaskService>(Repo<ScheduleTask>(), Repo<ScheduleTaskHistory>(), settings);
+
+            var deleted = taskService.DeleteHistoryEntries();
+
+            var seededIds = ids.Values.ToList();
+            using var check = _db.CreateContext();
+            var remaining = check.Set<ScheduleTaskHistory>()
+                .Where(x => seededIds.Contains(x.Id))
+                .Select(x => x.Id)
+                .ToList();
+            var expected = new[] { "many-running", "many-newest", "many-tie-second", "two-newer", "two-older", "old-running" };
+
+            Assert.That(ids.Where(x => remaining.Contains(x.Value)).Select(x => x.Key), Is.EquivalentTo(expected));
+            Assert.That(deleted, Is.EqualTo(3));
         }
 
         #endregion

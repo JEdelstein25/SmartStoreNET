@@ -1,148 +1,196 @@
-﻿using System.Linq;
-using System.Net.Http;
-using System.Web.Http.Controllers;
-using System.Web.OData.Routing;
-using System.Web.OData.Routing.Conventions;
-using SmartStore.Utilities;
-using SmartStore.Web.Framework.WebApi;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.AspNetCore.OData.Extensions;
+using Microsoft.AspNetCore.OData.Routing;
+using Microsoft.AspNetCore.OData.Routing.Conventions;
+using Microsoft.AspNetCore.OData.Routing.Template;
+using Microsoft.OData.Edm;
+using Microsoft.OData.ModelBuilder;
 
 namespace SmartStore.WebApi.Services
 {
     /// <summary>
-    /// Used to serve URL paths that are ignored by OData by default.
-    /// <see cref="https://docs.microsoft.com/en-us/aspnet/web-api/overview/odata-support-in-aspnet-web-api/odata-routing-conventions"/>
-    /// <see cref="https://docs.microsoft.com/en-us/odata/webapi/custom-routing-convention"/>
+    /// Serves URL paths that OData does not route by default, with the actions the plugin's controllers have always used:
+    /// <list type="bullet">
+    /// <item>~/entityset/key/navigation and ~/entityset/key/navigation/key: Get{Navigation}, Post{Navigation} and Delete{Navigation}
+    /// with the parameters key and relatedKey. Post requires the related key; Delete without one removes all assignments.</item>
+    /// <item>~/entityset/key/property: GetProperty(key, propertyName) for every structural property.</item>
+    /// <item>~/entityset/function() for functions without parameters bound to the entity set, as Web API 2 accepted it.
+    /// The built-in convention serves ~/entityset/function, because the plugin enables
+    /// <see cref="ODataRouteOptions.EnableNonParenthesisForEmptyParameterFunction"/>, and it builds only one of the two forms.</item>
+    /// </list>
+    /// Standard OData paths differ: ~/entityset/key/navigation/$ref (OData 4 "reference").
+    /// <see href="https://learn.microsoft.com/en-us/odata/webapi-8/fundamentals/routing-overview"/>
     /// </summary>
-    public class CustomRoutingConvention : EntitySetRoutingConvention
+    public class CustomRoutingConvention : IODataControllerActionConvention
     {
-        private static readonly string[] _navigationPaths = new string[]
+        public const string PropertyNameRouteValue = "propertyName";
+
+        private const string KeyTemplate = "{key}";
+        private const string RelatedKeyTemplate = "{relatedKey}";
+
+        private static readonly string[] _navigationMethods = new[] { "Get", "Post", "Delete" };
+
+        /// <summary>
+        /// Ahead of the built-in conventions (the first has order 0), as the old convention was inserted first.
+        /// </summary>
+        public int Order => -100;
+
+        public bool AppliesToController(ODataControllerActionContext context)
         {
-            "~/entityset/key/navigation/key",
-            "~/entityset/key/navigation"
-        };
-
-        private static readonly string[] _propertyPaths = new string[]
-        {
-            "~/entityset/key/property",
-            "~/entityset/key/cast/property",
-            "~/singleton/property",
-            "~/singleton/cast/property"
-        };
-
-        public override string SelectAction(ODataPath odataPath, HttpControllerContext context, ILookup<string, HttpActionDescriptor> actionMap)
-        {
-            var path = odataPath?.PathTemplate;
-            var method = context?.Request?.Method;
-
-            if (path == null || method == null)
-            {
-                return null;
-            }
-
-            if (_navigationPaths.Contains(path))
-            {
-                // Standard OData path differ:
-                // ~/entityset/key/$links/navigation (OData 3 "link"), ~/entityset/key/navigation/$ref (OData 4 "reference").
-
-                if (method == HttpMethod.Get || method == HttpMethod.Post || method == HttpMethod.Delete)
-                {
-                    // Add keys to route data, so they will bind to action parameters.
-                    if (GetNormalizedKey(odataPath, 1, out var key) && key != 0)
-                    {
-                        context.RouteData.Values[ODataRouteConstants.Key] = key;
-                    }
-                    else
-                    {
-                        throw context.Request.BadRequestException(WebApiGlobal.Error.NoKeyFromPath);
-                    }
-
-                    var navPropertyName = (odataPath.Segments[2] as NavigationPathSegment)?.NavigationPropertyName;
-                    if (navPropertyName.IsEmpty())
-                    {
-                        throw context.Request.BadRequestException(WebApiGlobal.Error.NoNavigationFromPath);
-                    }
-
-                    // Allow relatedKey = 0 to remove all assignments.
-                    if (GetNormalizedKey(odataPath, 3, out var relatedKey))
-                    {
-                        context.RouteData.Values[ODataRouteConstants.RelatedKey] = relatedKey;
-                    }
-                    else if (method == HttpMethod.Post)
-                    {
-                        // relatedKey is mandatory.
-                        throw context.Request.BadRequestException(WebApiGlobal.Error.NoRelatedKeyFromPath);
-                    }
-
-                    var methodName = Inflector.Capitalize(method.ToString()) + navPropertyName;
-                    if (actionMap.Contains(methodName))
-                    {
-                        return methodName;
-                    }
-                }
-            }
-            else if (_propertyPaths.Contains(path))
-            {
-                if (method == HttpMethod.Get)
-                {
-                    if (path.StartsWith("~/entityset/key"))
-                    {
-                        if (GetNormalizedKey(odataPath, 1, out var key) && key != 0)
-                        {
-                            context.RouteData.Values[ODataRouteConstants.Key] = key;
-                        }
-                        else
-                        {
-                            throw context.Request.BadRequestException(WebApiGlobal.Error.NoKeyFromPath);
-                        }
-                    }
-
-                    var propertyName = (odataPath.Segments.Last() as PropertyAccessPathSegment)?.PropertyName;
-                    if (propertyName.HasValue())
-                    {
-                        context.RouteData.Values["propertyName"] = propertyName;
-                    }
-                    else
-                    {
-                        throw context.Request.BadRequestException(WebApiGlobal.Error.PropertyNotFound.FormatInvariant(string.Empty));
-                    }
-
-                    var methodName = Inflector.Capitalize(method.ToString()) + "Property";
-                    if (actionMap.Contains(methodName))
-                    {
-                        return methodName;
-                    }
-                }
-            }
-
-            // Not a match. We do not support requested path.
-            return null;
+            return context.EntitySet != null;
         }
 
-        #region Utilities
-
-        private static bool GetNormalizedKey(ODataPath odataPath, int segmentIndex, out int key)
+        public bool AppliesToAction(ODataControllerActionContext context)
         {
-            if (odataPath.Segments.Count > segmentIndex)
-            {
-                var rawKey = (odataPath.Segments[segmentIndex] as KeyValuePathSegment).Value;
-                if (rawKey.HasValue())
-                {
-                    if (rawKey.StartsWith("'"))
-                    {
-                        rawKey = rawKey.Substring(1, rawKey.Length - 2);
-                    }
+            var action = context.Action;
+            var actionName = action.ActionName;
+            var entitySet = context.EntitySet;
+            var entityType = entitySet.EntityType;
 
-                    if (int.TryParse(rawKey, out key))
-                    {
-                        return true;
-                    }
+            if (actionName == "GetProperty")
+            {
+                if (!HasParameter(action, "key") || !HasParameter(action, PropertyNameRouteValue))
+                {
+                    return false;
                 }
+
+                foreach (var property in entityType.StructuralProperties())
+                {
+                    var template = new ODataPathTemplate(
+                        new EntitySetSegmentTemplate(entitySet),
+                        CreateKeySegment(entityType, entitySet, KeyTemplate),
+                        new PropertyNameSegmentTemplate(property));
+
+                    action.AddSelector("Get", context.Prefix, context.Model, template, context.Options?.RouteOptions);
+                }
+
+                return true;
             }
 
-            key = 0;
-            return false;
+            var emptyParameterFunction = FindEmptyParameterFunction(context.Model, entitySet, actionName);
+            if (emptyParameterFunction != null)
+            {
+                var returnedSet = context.Model.GetAnnotationValue<ReturnedEntitySetAnnotation>(emptyParameterFunction)?.EntitySetName;
+                var template = new ODataPathTemplate(
+                    new EntitySetSegmentTemplate(entitySet),
+                    new ParenthesizedFunctionSegmentTemplate(emptyParameterFunction, returnedSet != null ? context.Model.EntityContainer.FindEntitySet(returnedSet) : null));
+
+                action.AddSelector("Get", context.Prefix, context.Model, template, context.Options?.RouteOptions);
+
+                // The built-in function convention adds the form without parentheses.
+                return false;
+            }
+
+            var method = _navigationMethods.FirstOrDefault(x => actionName.StartsWith(x, StringComparison.Ordinal));
+            if (method == null || !HasParameter(action, "key"))
+            {
+                return false;
+            }
+
+            var navProperty = entityType.NavigationProperties().FirstOrDefault(x => x.Name == actionName.Substring(method.Length));
+            if (navProperty == null)
+            {
+                return false;
+            }
+
+            var navSource = entitySet.FindNavigationTarget(navProperty);
+            var segments = new List<ODataSegmentTemplate>
+            {
+                new EntitySetSegmentTemplate(entitySet),
+                CreateKeySegment(entityType, entitySet, KeyTemplate),
+                new NavigationSegmentTemplate(navProperty, navSource)
+            };
+
+            // The related key is mandatory for Post.
+            if (method != "Post")
+            {
+                action.AddSelector(method, context.Prefix, context.Model, new ODataPathTemplate(segments), context.Options?.RouteOptions);
+            }
+
+            if (navProperty.TargetMultiplicity() == EdmMultiplicity.Many && navSource is IEdmEntitySet)
+            {
+                var relatedType = navProperty.ToEntityType();
+                segments.Add(CreateKeySegment(relatedType, navSource, RelatedKeyTemplate));
+                action.AddSelector(method, context.Prefix, context.Model, new ODataPathTemplate(segments), context.Options?.RouteOptions);
+            }
+
+            return true;
         }
 
-        #endregion
+        private static IEdmFunction FindEmptyParameterFunction(IEdmModel model, IEdmEntitySet entitySet, string name)
+        {
+            return model.SchemaElements
+                .OfType<IEdmFunction>()
+                .FirstOrDefault(x => x.IsBound && x.Name == name && x.Parameters.Count() == 1 &&
+                    x.Parameters.First().Type is IEdmCollectionTypeReference collection &&
+                    collection.ElementType().Definition == entitySet.EntityType);
+        }
+
+        private static bool HasParameter(Microsoft.AspNetCore.Mvc.ApplicationModels.ActionModel action, string name)
+        {
+            return action.Parameters.Any(x => x.ParameterName.Equals(name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static KeySegmentTemplate CreateKeySegment(IEdmEntityType entityType, IEdmNavigationSource navigationSource, string template)
+        {
+            var keys = entityType.Key().ToDictionary(x => x.Name, x => template);
+            return new KeySegmentTemplate(keys, entityType, navigationSource);
+        }
+
+        /// <summary>
+        /// A function segment whose templates keep the parentheses of an empty parameter list.
+        /// </summary>
+        private class ParenthesizedFunctionSegmentTemplate : FunctionSegmentTemplate
+        {
+            public ParenthesizedFunctionSegmentTemplate(IEdmFunction function, IEdmNavigationSource navigationSource)
+                : base(function, navigationSource)
+            {
+            }
+
+            public override IEnumerable<string> GetTemplates(ODataRouteOptions options)
+            {
+                options ??= new ODataRouteOptions();
+
+                return base.GetTemplates(new ODataRouteOptions
+                {
+                    EnableQualifiedOperationCall = options.EnableQualifiedOperationCall,
+                    EnableUnqualifiedOperationCall = options.EnableUnqualifiedOperationCall,
+                    EnableNonParenthesisForEmptyParameterFunction = false
+                });
+            }
+        }
+
+        /// <summary>
+        /// A property segment that also passes the property's name to the action as <see cref="PropertyNameRouteValue"/>.
+        /// </summary>
+        private class PropertyNameSegmentTemplate : ODataSegmentTemplate
+        {
+            private readonly PropertySegmentTemplate _inner;
+            private readonly string _propertyName;
+
+            public PropertyNameSegmentTemplate(IEdmStructuralProperty property)
+            {
+                _inner = new PropertySegmentTemplate(property);
+                _propertyName = property.Name;
+            }
+
+            public override IEnumerable<string> GetTemplates(ODataRouteOptions options)
+            {
+                return _inner.GetTemplates(options);
+            }
+
+            public override bool TryTranslate(ODataTemplateTranslateContext context)
+            {
+                if (!_inner.TryTranslate(context))
+                {
+                    return false;
+                }
+
+                context.UpdatedValues[PropertyNameRouteValue] = _propertyName;
+                return true;
+            }
+        }
     }
 }

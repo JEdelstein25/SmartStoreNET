@@ -1,31 +1,30 @@
-﻿@model OrderListModel
-@using Telerik.Web.Mvc.UI
+@model OrderListModel
+@{
+    var isProductOrders = Model.ProductId.GetValueOrDefault() != 0;
+}
 
 <div>
-    @(Html.Telerik().Grid<OrderModel>()
+    @(Html.SmartStore().Grid<OrderModel>()
         .Name("orders-grid")
-        .TableHtmlAttributes(new { @class = "multiline-grid" })
         .ClientEvents(events =>
         {
-            if (Model.ProductId.GetValueOrDefault() == 0)
+            if (!isProductOrders)
             {
                 events
                     .OnDataBinding("onDataBinding")
-                    .OnDataBound("onDataBound")
-                    .OnComplete("onComplete");
+                    .OnDataBound("onDataBound");
             }
             else
             {
-                events
-                    .OnDataBound("onDataBoundOrdersProduct")
-                    .OnComplete("onComplete");
+                events.OnDataBound("onDataBoundOrdersProduct");
             }
         })
         .Columns(columns =>
         {
-            if (Model.ProductId.GetValueOrDefault() == 0)
+            if (!isProductOrders)
             {
                 columns.Bound(x => x.Id)
+                    .Sortable(false)
                     .ClientTemplate("<input type='checkbox' name='checkedRecords' value='<#= Id #>' class='checkboxGroups'/>")
                     .Title("<input id='mastercheckbox' type='checkbox'/>")
                     .Width(50)
@@ -34,66 +33,69 @@
             }
             columns.Bound(x => x.OrderNumber)
                 .Width(150)
-                .Title(T("Admin.Order"))
-                .ClientTemplate(@Html.LabeledOrderNumber());
+                .Title(T("Admin.Order").Text)
+                .ClientTemplate(Html.LabeledOrderNumber());
 
             if (Model.ProductId.HasValue)
             {
                 columns.Bound(x => x.Quantity)
                     .Width(100)
-                    .Title(T("Admin.Orders.Products.Quantity"))
-                    .ClientTemplate(
-                    "<div><#= Quantity #></div>");
+                    .Title(T("Admin.Orders.Products.Quantity").Text)
+                    .ClientTemplate("<div><#= Quantity #></div>");
             }
             columns.Bound(x => x.CustomerName)
-                .Title(T("Admin.Orders.Fields.Customer"))
+                .Title(T("Admin.Orders.Fields.Customer").Text)
                 .ClientTemplate(
-                    "<div><#= CustomerName #></div>" +
-                    "<div><#= CustomerEmail #></div>");
+                    "<div><#: CustomerName #></div>" +
+                    "<div><#: CustomerEmail #></div>");
             columns.Bound(x => x.ShippingStatus)
-                .Title(T("Admin.Orders.Shipment"))
+                .Title(T("Admin.Orders.Shipment").Text)
                 .ClientTemplate(
-                    "<div><i class='<#= ShippingStatusLabelClass #>' title='<#= ShippingStatus #>'></i> " +
-                    "<# if(IsShippable){ #><span><#= ShippingAddressString #></span><# } #>" +
-                    "<# if(IsShippable){ #><div class='muted'><#= ViaShippingMethod #></div><# } #>" +
-                    "<# if(!IsShippable){ #><span class='muted'><#= ShippingStatus #></span><# } #>" +
+                    "<div><i class='<#: ShippingStatusLabelClass #>' title='<#: ShippingStatus #>'></i> " +
+                    "<# if(IsShippable){ #><span><#: ShippingAddressString #></span><# } #>" +
+                    "<# if(IsShippable){ #><div class='muted'><#: ViaShippingMethod #></div><# } #>" +
+                    "<# if(!IsShippable){ #><span class='muted'><#: ShippingStatus #></span><# } #>" +
                     "</div>");
             columns.Bound(x => x.CreatedOn)
                 .Width(200)
-                .Title(T("Order.OrderDate"))
+                .Title(T("Order.OrderDate").Text)
                 .ClientTemplate(
-                    "<div><#= CreatedOnString #></div>" +
-                    "<div class='muted'><#= FromStore #></div>");
+                    "<div><#: CreatedOnString #></div>" +
+                    "<div class='muted'><#: FromStore #></div>");
             columns.Bound(x => x.OrderStatus)
                 .Width(100)
-                .Title(T("Admin.Orders.Fields.OrderStatus"))
-                .ClientTemplate("<span class='<#= OrderStatusLabelClass #>'><#= OrderStatus #></span>");
+                .Title(T("Admin.Orders.Fields.OrderStatus").Text)
+                .ClientTemplate("<span class='<#: OrderStatusLabelClass #>'><#: OrderStatus #></span>");
             columns.Bound(x => x.OrderTotal)
                 .Width(200)
                 .RightAlign()
                 .ClientTemplate(
-                    "<div class='pr-2'><big style='font-weight:600'><#= OrderTotal #></big> <i class='<#= PaymentStatusLabelClass #>' title='<#= PaymentStatus #>'></i></div>" +
-                    "<# if(HasPaymentMethod){ #><div class='muted pr-2'><#= WithPaymentMethod #></div><# } #>")
-                .FooterTemplate(
-                    string.Format("<div class='pr-2'><div class='font-weight-medium mb-2'>{0}:</div>" +
-                    (Model.HideProfitReport ? "{1}" : "<div>{1}: <span id=\"aggregator-profit-block\" class=\"float-right\"></span></div>") +
-                    "<div>{2}: <span id=\"aggregator-tax-block\" class=\"float-right\"></span></div>" +
-                    "<div>{3}: <span id=\"aggregator-total-block\" class=\"float-right\"></span></div></div>",
-                    T("Admin.Orders.Report.Summary").Text,
-                    (Model.HideProfitReport ? "" : T("Admin.Orders.Report.Profit").Text),
-                    T("Admin.Orders.Report.Tax").Text,
-                    T("Admin.Orders.Report.Total").Text));
+                    "<div class='pr-2'><big style='font-weight:600'><#: OrderTotal #></big> <i class='<#: PaymentStatusLabelClass #>' title='<#: PaymentStatus #>'></i></div>" +
+                    "<# if(HasPaymentMethod){ #><div class='muted pr-2'><#: WithPaymentMethod #></div><# } #>");
         })
         .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-        .DataBinding(dataBinding => dataBinding.Ajax().Select("OrderList", "Order"))
+        .DataBinding(dataBinding => dataBinding.Ajax().Select("OrderList", "Order", new { area = "Admin", productId = Model.ProductId }))
         .PreserveGridState()
         .EnableCustomBinding(true))
+
+    @* Telerik's footer template: the grid has no footer row, so the summary follows it and onDataBound fills it from the response's aggregates. *@
+    <div id="orders-grid-aggregates" class="d-flex justify-content-end mt-2">
+        <div class="pr-2" style="min-width: 280px">
+            <div class="font-weight-medium mb-2">@T("Admin.Orders.Report.Summary"):</div>
+            @if (!Model.HideProfitReport)
+            {
+                <div>@T("Admin.Orders.Report.Profit"): <span id="aggregator-profit-block" class="float-right"></span></div>
+            }
+            <div>@T("Admin.Orders.Report.Tax"): <span id="aggregator-tax-block" class="float-right"></span></div>
+            <div>@T("Admin.Orders.Report.Total"): <span id="aggregator-total-block" class="float-right"></span></div>
+        </div>
+    </div>
 </div>
 
 <script>
     $(function () {
-		$('#mastercheckbox').click(function () {
-			$('.checkboxGroups').attr('checked', $(this).is(':checked')).change();
+		$(document).on('click', '#mastercheckbox', function () {
+			$('#orders-grid .checkboxGroups').prop('checked', $(this).is(':checked')).change();
 		});
 
 		// Wire up checkboxes.
@@ -141,29 +143,25 @@
 			var currentId = $(this).val();
 			var checked = jQuery.inArray(currentId, selectedIds);
 			// Set checked based on if current checkbox's value is in selectedIds.
-			$(this).attr('checked', checked > -1);
+			$(this).prop('checked', checked > -1);
 		});
 
 		updateMasterCheckbox();
-		reportLoaded(e);
+		reportLoaded();
     }
 
     function onDataBoundOrdersProduct(e) {
-        reportLoaded(e);
+        reportLoaded();
     }
 
-	function onComplete(e) {
-		var result = e.response;
-		if (result) {
-			reportAggregates = e.response["aggregates"];
+	function reportLoaded() {
+		var grid = $('#orders-grid').data('smartGrid');
+		var aggs = grid && grid.lastResponse ? grid.lastResponse.aggregates : null;
+		if (aggs) {
+			updateAggregates(aggs);
 		}
 	}
 
-	function reportLoaded(e) {
-		if (reportAggregates != "") {
-			updateAggregates(reportAggregates);
-		}
-	}
     function updateAggregates(aggs) {
 		@if (!Model.HideProfitReport)
         {
@@ -175,7 +173,7 @@
 
 	function updateMasterCheckbox() {
 		var numChkBoxes = $('#orders-grid input[type=checkbox][id!=mastercheckbox]').length;
-		var numChkBoxesChecked = $('#orders-grid input[type=checkbox][checked][id!=mastercheckbox]').length;
-		$('#mastercheckbox').attr('checked', numChkBoxes == numChkBoxesChecked && numChkBoxes > 0);
+		var numChkBoxesChecked = $('#orders-grid input[type=checkbox][id!=mastercheckbox]:checked').length;
+		$('#mastercheckbox').prop('checked', numChkBoxes == numChkBoxesChecked && numChkBoxes > 0);
 	}
 </script>

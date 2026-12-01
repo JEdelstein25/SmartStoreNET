@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -10,7 +9,9 @@ using System.Net.Http.Headers;
 using System.Net.Mime;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.Xml;
 using Autofac;
 using Newtonsoft.Json;
@@ -35,7 +36,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -53,6 +54,7 @@ namespace SmartStore.Admin.Controllers
         private readonly ICommonServices _services;
         private readonly IDateTimeHelper _dateTimeHelper;
         private readonly IAsyncState _asyncState;
+        private readonly IHttpClientFactory _httpClientFactory;
 
         #endregion
 
@@ -67,7 +69,8 @@ namespace SmartStore.Admin.Controllers
             ICountryService countryService,
             ICommonServices services,
             IDateTimeHelper dateTimeHelper,
-            IAsyncState asyncState)
+            IAsyncState asyncState,
+            IHttpClientFactory httpClientFactory)
         {
             _languageService = languageService;
             _storeMappingService = storeMappingService;
@@ -78,6 +81,7 @@ namespace SmartStore.Admin.Controllers
             _services = services;
             _dateTimeHelper = dateTimeHelper;
             _asyncState = asyncState;
+            _httpClientFactory = httpClientFactory;
         }
 
         #endregion
@@ -202,14 +206,14 @@ namespace SmartStore.Admin.Controllers
 
             if (!enforce)
             {
-                jsonString = Session[cacheKey] as string;
+                jsonString = HttpContext.Session.GetString(cacheKey);
             }
 
             if (jsonString == null)
             {
                 try
                 {
-                    using (var client = new HttpClient())
+                    using (var client = _httpClientFactory.CreateClient())
                     {
                         client.Timeout = TimeSpan.FromMilliseconds(10000);
                         client.DefaultRequestHeaders.Accept.Clear();
@@ -223,7 +227,7 @@ namespace SmartStore.Admin.Controllers
                         if (response.StatusCode == HttpStatusCode.OK)
                         {
                             jsonString = await response.Content.ReadAsStringAsync();
-                            Session[cacheKey] = jsonString;
+                            HttpContext.Session.SetString(cacheKey, jsonString);
                         }
                     }
                 }
@@ -250,7 +254,7 @@ namespace SmartStore.Admin.Controllers
             var buffer = new byte[32768];
             var len = 0;
 
-            using (var client = new HttpClient())
+            using (var client = _httpClientFactory.CreateClient())
             {
                 client.DefaultRequestHeaders.Accept.Clear();
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue(MediaTypeNames.Text.Xml));
@@ -434,9 +438,6 @@ namespace SmartStore.Admin.Controllers
             if (language == null)
                 return RedirectToAction("List");
 
-            // Set page timeout to 5 minutes
-            this.Server.ScriptTimeout = 300;
-
             var model = language.ToModel();
             PrepareLanguageModel(model, language, false);
 
@@ -568,7 +569,7 @@ namespace SmartStore.Admin.Controllers
             var gridModel = new GridModel<LanguageResourceModel>
             {
                 Data = resourceQuery
-                    .Take(() => _adminAreaSettings.GridPageSize)
+                    .Take(_adminAreaSettings.GridPageSize)
                     .ToList()
                     .Select(x => new LanguageResourceModel
                     {
@@ -584,16 +585,20 @@ namespace SmartStore.Admin.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Language.EditResource)]
         public ActionResult Resources(int languageId, GridCommand command)
         {
             var model = new GridModel<LanguageResourceModel>();
 
             var language = _languageService.GetLanguageById(languageId);
-            var resources = _services.Localization.All(languageId).ForCommand(command);
+            // ForCommand keeps the database query; page it with Queryable, not in memory, because a language has thousands of resources.
+            var resources = _services.Localization.All(languageId).ForCommand(command).AsQueryable();
+            var page = command.PageSize > 0
+                ? resources.Skip((Math.Max(command.Page, 1) - 1) * command.PageSize).Take(command.PageSize)
+                : resources;
 
-            model.Data = resources.PagedForCommand(command).ToList().Select(x =>
+            model.Data = page.ToList().Select(x =>
             {
                 var resModel = new LanguageResourceModel
                 {
@@ -607,15 +612,12 @@ namespace SmartStore.Admin.Controllers
                 return resModel;
             });
 
-            model.Total = resources.AsQueryable().Count();
+            model.Total = resources.Count();
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Language.EditResource)]
         public ActionResult ResourceUpdate(LanguageResourceModel model, GridCommand command)
         {
@@ -651,7 +653,7 @@ namespace SmartStore.Admin.Controllers
             return Resources(model.LanguageId, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Language.EditResource)]
         public ActionResult ResourceAdd(int id, LanguageResourceModel model, GridCommand command)
         {
@@ -684,7 +686,7 @@ namespace SmartStore.Admin.Controllers
             return Resources(id, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Language.EditResource)]
         public ActionResult ResourceDelete(int id, int languageId, GridCommand command)
         {
@@ -723,23 +725,22 @@ namespace SmartStore.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Language.EditResource)]
-        public async Task<ActionResult> ImportXml(int id, FormCollection form, ImportModeFlags mode, bool updateTouched, int? availableLanguageSetId)
+        public async Task<ActionResult> ImportXml(int id, IFormFile importxmlfile, ImportModeFlags mode, bool updateTouched, int? availableLanguageSetId)
         {
             var language = _languageService.GetLanguageById(id);
             if (language == null)
                 return RedirectToAction("List");
 
-            // Set page timeout to 5 minutes
-            Server.ScriptTimeout = 300;
-
             string tempFilePath = null;
 
             try
             {
-                var file = Request.Files["importxmlfile"];
-                if (file != null && file.ContentLength > 0)
+                if (importxmlfile != null && importxmlfile.Length > 0)
                 {
-                    _services.Localization.ImportResourcesFromXml(language, file.InputStream.AsString(), mode: mode, updateTouchedResources: updateTouched);
+                    using (var stream = importxmlfile.OpenReadStream())
+                    {
+                        _services.Localization.ImportResourcesFromXml(language, stream.AsString(), mode: mode, updateTouchedResources: updateTouched);
+                    }
 
                     NotifySuccess(T("Admin.Configuration.Languages.Imported"));
                 }

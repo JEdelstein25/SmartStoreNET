@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI;
-@model OrderModel.AddOrderProductModel
+﻿@model OrderModel.AddOrderProductModel
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     
@@ -45,21 +44,19 @@
 
 
 <div>
-	@(Html.Telerik().Grid<OrderModel.AddOrderProductModel.ProductModel>()
+	@(Html.SmartStore().Grid<OrderModel.AddOrderProductModel.ProductModel>()
 			.Name("products-grid")
 			.Columns(columns =>
 			{
 				columns.Bound(p => p.Id)
 					.Width(80);
 				columns.Bound(p => p.Name)
-					.Template(p => @Html.LabeledProductName(0, p.Name, p.ProductTypeName, p.ProductTypeLabelHint))
-					.ClientTemplate(@Html.LabeledProductName(null, "Name"));
+					.ClientTemplate(Html.LabeledProductName(null, "Name"));
 				columns.Bound(p => p.Sku);
 			})
-			.Selectable()
 			.Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
-			.DataBinding(dataBinding => dataBinding.Ajax().Select("AddProductToOrder", "Order"))
-			.ClientEvents(events => events.OnDataBinding("onDataBinding").OnRowSelect("onRowSelected"))
+			.DataBinding(dataBinding => dataBinding.Ajax().Select("AddProductToOrder", "Order", new { area = "Admin" }))
+			.ClientEvents(events => events.OnDataBinding("onDataBinding"))
 			.PreserveGridState()
 			.EnableCustomBinding(true))
 </div>
@@ -69,10 +66,18 @@
 <script>
     $(function() {
 		$('#btnSearch').click(function () {
-            var grid = $('#products-grid').data('tGrid');
+            var grid = $('#products-grid').data('smartGrid');
             grid.currentPage = 1; //new search. Set page size to 1
             grid.ajaxRequest();
             return false;
+        });
+
+        // Telerik's selectable rows: a click on a row opens the product details.
+        $('#products-grid').on('click', '.tabulator-row', function () {
+            var item = $('#products-grid').data('smartGrid').dataItem(this);
+            if (item) {
+                onRowSelected(item.Id);
+            }
         });
     });
 
@@ -93,8 +98,7 @@
         e.data = searchModel;
     }
 
-    function onRowSelected(e) {
-        productID = e.row.cells[0].innerHTML;
+    function onRowSelected(productID) {
         //load "product details page" block
         var productDetailsActionUrl = '@Html.Raw(Url.Action("AddProductToOrderDetails", "Order", new { orderId = Model.OrderId, productId = "productidplaceholder" }))';
         productDetailsActionUrl = productDetailsActionUrl.replace("productidplaceholder", productID);

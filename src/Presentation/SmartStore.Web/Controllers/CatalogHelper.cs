@@ -1,10 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -13,7 +16,6 @@ using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Tax;
-using SmartStore.Core.Fakes;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Security;
@@ -74,8 +76,9 @@ namespace SmartStore.Web.Controllers
         private readonly Lazy<IDataExporter> _dataExporter;
         private readonly ICatalogSearchService _catalogSearchService;
         private readonly ICatalogSearchQueryFactory _catalogSearchQueryFactory;
-        private readonly HttpRequestBase _httpRequest;
-        private readonly UrlHelper _urlHelper;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IUrlHelperFactory _urlHelperFactory;
+        private IUrlHelper _urlHelperInstance;
         private readonly ProductUrlHelper _productUrlHelper;
         private readonly ILocalizedEntityService _localizedEntityService;
         private readonly IUrlRecordService _urlRecordService;
@@ -112,8 +115,8 @@ namespace SmartStore.Web.Controllers
             Lazy<IDataExporter> dataExporter,
             ICatalogSearchService catalogSearchService,
             ICatalogSearchQueryFactory catalogSearchQueryFactory,
-            HttpRequestBase httpRequest,
-            UrlHelper urlHelper,
+            IHttpContextAccessor httpContextAccessor,
+            IUrlHelperFactory urlHelperFactory,
             ProductUrlHelper productUrlHelper,
             ILocalizedEntityService localizedEntityService,
             IUrlRecordService urlRecordService,
@@ -150,8 +153,8 @@ namespace SmartStore.Web.Controllers
             _dataExporter = dataExporter;
             _catalogSearchService = catalogSearchService;
             _catalogSearchQueryFactory = catalogSearchQueryFactory;
-            _httpRequest = httpRequest;
-            _urlHelper = urlHelper;
+            _httpContextAccessor = httpContextAccessor;
+            _urlHelperFactory = urlHelperFactory;
             _productUrlHelper = productUrlHelper;
             _localizedEntityService = localizedEntityService;
             _urlRecordService = urlRecordService;
@@ -238,7 +241,26 @@ namespace SmartStore.Web.Controllers
             return Enumerable.Empty<int>();
         }
 
-        public void GetBreadcrumb(IBreadcrumb breadcrumb, ControllerContext context, Product product = null)
+        private HttpRequest _httpRequest => _httpContextAccessor.HttpContext?.Request;
+
+        /// <summary>
+        /// Generates URLs of the current request (MVC 5 registered a request-scoped UrlHelper).
+        /// </summary>
+        private IUrlHelper _urlHelper
+        {
+            get
+            {
+                if (_urlHelperInstance == null)
+                {
+                    var httpContext = _httpContextAccessor.HttpContext;
+                    _urlHelperInstance = _urlHelperFactory.GetUrlHelper(new ActionContext(httpContext, httpContext.GetRouteData(), new ActionDescriptor()));
+                }
+
+                return _urlHelperInstance;
+            }
+        }
+
+        public void GetBreadcrumb(IBreadcrumb breadcrumb, ActionContext context, Product product = null)
         {
             var menu = _menuService.GetMenu("Main");
             var currentNode = menu.ResolveCurrentNode(context);
@@ -254,11 +276,9 @@ namespace SmartStore.Web.Controllers
                 var parentProduct = _productService.GetProductById(product.ParentGroupedProductId);
                 if (parentProduct != null)
                 {
-                    var fc = new FakeController();
                     var rd = new RouteData();
                     rd.Values.Add("currentProductId", parentProduct.Id);
-                    var fcc = new ControllerContext(new RequestContext(context.HttpContext, rd), fc);
-                    fc.ControllerContext = fcc;
+                    var fcc = new ActionContext(context.HttpContext, rd, new ActionDescriptor());
 
                     currentNode = menu.ResolveCurrentNode(fcc);
                     if (currentNode != null)
@@ -534,20 +554,17 @@ namespace SmartStore.Web.Controllers
                 .QueryForCollection<Product, ProductReview>(product, x => x.ProductReviews)
                 .Where(x => x.IsApproved);
 
-            if (DataSettings.Current.IsSqlServer)
-            {
-                // SQCE throw NotImplementedException with .Expand()
-                query = query
-                    .Expand(x => x.Customer.CustomerRoleMappings.Select(rm => rm.CustomerRole))
-                    .Expand(x => x.Customer.CustomerContent);
-            }
+            // EF Core throws at run time on the EF6 form Expand(x => x.Customer.CustomerRoleMappings.Select(rm => rm.CustomerRole)).
+            query = query
+                .Include(x => x.Customer).ThenInclude(c => c.CustomerRoleMappings).ThenInclude(rm => rm.CustomerRole)
+                .Include(x => x.Customer).ThenInclude(c => c.CustomerContent);
 
             int totalCount = query.Count();
             model.TotalReviewsCount = totalCount;
 
             var reviews = query
                 .OrderByDescending(x => x.CreatedOnUtc)
-                .Take(() => take)
+                .Take(take)
                 .ToList();
 
             foreach (var review in reviews)

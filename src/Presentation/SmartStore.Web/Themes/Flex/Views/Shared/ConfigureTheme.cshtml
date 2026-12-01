@@ -1,4 +1,4 @@
-﻿@model IDictionary<string, object>
+@model IDictionary<string, object>
 
 @using SmartStore.Web.Framework.Theming;
 @using SmartStore.Web.Framework.UI;
@@ -7,18 +7,38 @@
 	Layout = null;
 }
 
-@(Html.SmartStore().TabStrip().Name("theme-flex-edit").Style(TabsStyle.Material).HtmlAttributes(new { @class = "theme-edit" }).Items(x =>
-{
-	var tabGeneral = x.Add().Text(T("Common.General").Text).Content(@TabGeneral()).Selected(true);
-	var tabFonts = x.Add().Text(T("Admin.Themes.Fonts").Text).Content(@TabFonts());
-	var tabLayout = x.Add().Text(T("Admin.Themes.Sections").Text).Content(@TabLayout());
-	var tabComponents = x.Add().Text(T("Admin.Themes.Components").Text).Content(@TabComponents());
-	var tabMisc = x.Add().Text(T("Admin.Themes.Misc").Text).Content(@TabMisc());
+@{
+	// Formerly @helper blocks. ThemeVarEditor returns its markup so that the tab templates can write it with @ThemeVarEditor(...).
+	IHtmlContent ThemeVarEditor(string varName, string groupName = null, string helpText = null)
+	{
+		Func<object, IHtmlContent> editor = @<text>
+		@if (groupName != null)
+		{
+			<div class="adminRow">
+				<div class="admin-config-group">
+					<div class="title">@groupName</div>
+				</div>
+			</div>
 
-}))
+		}
+	
+		<div class="adminRow">
+			<div class="adminTitle">
+				@Html.ThemeVarLabel(ThemeManifest.Variables[varName], helpText)
+			</div>
+			<div class="adminData">
+				@Html.ThemeVarEditor(ThemeManifest.Variables[varName], Model[varName])	
+			</div>
+			<div class="d-none d-xl-flex align-items-center">
+				@Html.ThemeVarChainInfo(ThemeManifest.Variables[varName])
+			</div>
+		</div>
+		</text>;
 
-@helper TabGeneral()
-{
+		return editor(null);
+	}
+
+	Func<object, IHtmlContent> tabGeneral = @<text>
 	<div class="adminContent">
 		@ThemeVarEditor("gray-100", "Grayscale")
 		@ThemeVarEditor("gray-200")
@@ -64,10 +84,9 @@
 		@ThemeVarEditor("btn-secondary-bg", "")
 		@ThemeVarEditor("btn-secondary-border")
 	</div>
-}
+	</text>;
 
-@helper TabFonts()
-{
+	Func<object, IHtmlContent> tabFonts = @<text>
 	<div class="adminContent">
 		@ThemeVarEditor("font-family-sans-serif", "Typo")
 		@ThemeVarEditor("font-family-monospace")
@@ -109,10 +128,9 @@
 		@ThemeVarEditor("google-font-2")
 		@ThemeVarEditor("google-font-3")
 	</div>
-}
+	</text>;
 
-@helper TabLayout()
-{
+	Func<object, IHtmlContent> tabLayout = @<text>
 	<div class="adminContent">
 		@ThemeVarEditor("header-bg", "Header")
 		@ThemeVarEditor("shopbar-label")
@@ -158,10 +176,9 @@
 		@ThemeVarEditor("footer-social-bg")
 		@ThemeVarEditor("footer-social-color")
 	</div>
-}
+	</text>;
 
-@helper TabComponents()
-{
+	Func<object, IHtmlContent> tabComponents = @<text>
 	<div class="adminContent">
 		@ThemeVarEditor("card-border-radius", "Cards")
 		@ThemeVarEditor("card-border-color")
@@ -183,10 +200,9 @@
 		@ThemeVarEditor("table-active-bg")
 		@ThemeVarEditor("table-border-color")
 	</div>
-}
+	</text>;
 
-@helper TabMisc()
-{
+	Func<object, IHtmlContent> tabMisc = @<text>
 	<div class="adminContent">
 		@ThemeVarEditor("nav-tabs-active-link-color")
 		@ThemeVarEditor("product-price-color")
@@ -198,29 +214,14 @@
 		@ThemeVarEditor("art-active-bg-color", null, T("Admin.ThemeVar.ArtActiveBgColor"))
 		@ThemeVarEditor("art-active-border-color", null, T("Admin.ThemeVar.ArtActiveBorderColor"))
 	</div>
+	</text>;
 }
 
-@helper ThemeVarEditor(string varName, string groupName = null, string helpText = null)
+@(Html.SmartStore().TabStrip().Name("theme-flex-edit").Style(TabsStyle.Material).HtmlAttributes(new { @class = "theme-edit" }).Items(x =>
 {
-	if (groupName != null)
-	{
-		<div class="adminRow">
-			<div class="admin-config-group">
-				<div class="title">@groupName</div>
-			</div>
-		</div>
-
-	}
-	
-	<div class="adminRow">
-		<div class="adminTitle">
-			@Html.ThemeVarLabel(ThemeManifest.Variables[varName], helpText)
-		</div>
-		<div class="adminData">
-			@Html.ThemeVarEditor(ThemeManifest.Variables[varName], Model[varName])	
-		</div>
-		<div class="d-none d-xl-flex align-items-center">
-			@Html.ThemeVarChainInfo(ThemeManifest.Variables[varName])
-		</div>
-	</div>
-}
+	x.Add().Text(T("Common.General").Text).Content(tabGeneral(null)).Selected(true);
+	x.Add().Text(T("Admin.Themes.Fonts").Text).Content(tabFonts(null));
+	x.Add().Text(T("Admin.Themes.Sections").Text).Content(tabLayout(null));
+	x.Add().Text(T("Admin.Themes.Components").Text).Content(tabComponents(null));
+	x.Add().Text(T("Admin.Themes.Misc").Text).Content(tabMisc(null));
+}))

@@ -8,6 +8,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using JavaScriptEngineSwitcher.V8;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -236,6 +237,50 @@ namespace SmartStore.Web.Framework.Tests.UI
             Assert.That((string)commands[2]["name"], Is.EqualTo("edit-rate"));
         }
 
+        // Shop data in a client template: <#: #> writes it as text, <#= #> writes it as markup (for ids and markup the server built).
+        [Test]
+        public void Client_template_encodes_values_written_with_the_escape_tag()
+        {
+            var html = RenderClientTemplate(
+                "<a href=\"/Admin/Category/Edit/<#= CategoryId #>\"><#: Category #></a><#= Badge #>",
+                new JObject
+                {
+                    ["CategoryId"] = 7,
+                    ["Category"] = "<b>x</b><script>alert(1)</script>",
+                    ["Badge"] = "<span class='badge'>new</span>"
+                });
+
+            Assert.That(html, Is.EqualTo(
+                "<a href=\"/Admin/Category/Edit/7\">&lt;b&gt;x&lt;/b&gt;&lt;script&gt;alert(1)&lt;/script&gt;</a><span class='badge'>new</span>"));
+        }
+
+        /// <summary>
+        /// Renders a grid client template as smartstore.grid.js does: underscore's template with the grid's own template settings.
+        /// </summary>
+        // Loads underscore.js only, not Scripts/underscore.mixins.js, whose _.escape replacement (bug #251) stops <#: #> from
+        // encoding on the page. Load the mixins here too once #251 has fixed it.
+        private static string RenderClientTemplate(string template, JObject dataItem)
+        {
+            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web", "Scripts")))
+            {
+                dir = dir.Parent;
+            }
+            Assert.That(dir, Is.Not.Null, "src/Presentation/SmartStore.Web above the test directory");
+
+            var webRoot = Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web");
+            var gridScript = File.ReadAllText(Path.Combine(webRoot, "Scripts", "smartstore.grid.js"));
+            var settings = Regex.Match(gridScript, @"var templateSettings = (\{[\s\S]+?\});").Groups[1].Value;
+            Assert.That(settings, Is.Not.Empty, "templateSettings in smartstore.grid.js");
+
+            using var engine = new V8JsEngine();
+            engine.Execute(File.ReadAllText(Path.Combine(webRoot, "Content", "vendors", "underscore", "underscore.js")));
+            engine.SetVariableValue("template", template);
+            engine.SetVariableValue("item", dataItem.ToString());
+
+            return engine.Evaluate<string>("_.template(template, " + settings + ")(JSON.parse(item))");
+        }
+
         [Test]
         public async Task NumericTextBox_renders_an_invariant_number_input()
         {
@@ -243,7 +288,9 @@ namespace SmartStore.Web.Framework.Tests.UI
 
             Assert.That(html, Is.EqualTo(
                 "<input id=\"Price\" class=\"form-control numerictextbox\" type=\"number\" name=\"Price\" value=\"1234.5000\" min=\"0.0000\" step=\"any\" placeholder=\"Enter\" />" +
-                "<input id=\"Qty\" class=\"form-control numerictextbox\" type=\"number\" name=\"Qty\" value=\"3\" max=\"10\" step=\"2\" />"));
+                "<input type=\"hidden\" name=\"__Invariant\" value=\"Price\" />" +
+                "<input id=\"Qty\" class=\"form-control numerictextbox\" type=\"number\" name=\"Qty\" value=\"3\" max=\"10\" step=\"2\" />" +
+                "<input type=\"hidden\" name=\"__Invariant\" value=\"Qty\" />"));
         }
 
         [Test]

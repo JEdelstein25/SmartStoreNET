@@ -1,0 +1,6 @@
+@model SmartStore.Admin.Tests.Infrastructure.DownloadEditorTestModel
+@{
+    // Only the editor template, without a layout. By path: this test controller is not in the Admin area.
+    Layout = null;
+}
+<editor>@await Html.PartialAsync("~/Administration/Views/Shared/EditorTemplates/Download.cshtml", Model.DownloadId)</editor>

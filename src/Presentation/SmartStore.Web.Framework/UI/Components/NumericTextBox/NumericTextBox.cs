@@ -133,6 +133,14 @@ namespace SmartStore.Web.Framework.UI
             writer.AddAttributes(box.HtmlAttributes);
             writer.RenderBeginTag("input");
             writer.RenderEndTag();
+
+            // The browser posts an invariant value ("1234.5"), but form values bind with the working culture,
+            // which reads it as 12345 under de-DE. MVC's FormValueProvider binds the fields named in "__Invariant" invariantly.
+            writer.AddAttribute("type", "hidden");
+            writer.AddAttribute("name", "__Invariant");
+            writer.AddAttribute("value", box.Name);
+            writer.RenderBeginTag("input");
+            writer.RenderEndTag();
         }
     }
 }

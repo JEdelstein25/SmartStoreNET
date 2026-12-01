@@ -1,14 +1,11 @@
 ﻿using System;
 using System.Collections.Concurrent;
-using System.Data;
 using System.IO;
 using System.Linq;
 using log4net;
 using log4net.Appender;
 using log4net.Config;
-using log4net.Repository;
 using Microsoft.Extensions.Hosting;
-using SmartStore.Core.Data;
 using SmartStore.Utilities;
 
 namespace SmartStore.Core.Logging
@@ -26,9 +23,8 @@ namespace SmartStore.Core.Logging
 
                 XmlConfigurator.ConfigureAndWatch(configFile);
 
-                var repository = LogManager.GetRepository();
-                repository.ConfigurationChanged += OnConfigurationChanged;
-                TryConfigureDbAppender(repository);
+                // The "database" appender (DbAppender) resolves the shop's connection itself when it is activated.
+                LogManager.GetRepository().ConfigurationChanged += OnConfigurationChanged;
 
                 applicationLifetime?.ApplicationStopping.Register(RemoveEmptyLogFiles);
             }
@@ -37,21 +33,6 @@ namespace SmartStore.Core.Logging
         private void OnConfigurationChanged(object sender, EventArgs e)
         {
             _loggerCache.Clear();
-            TryConfigureDbAppender(sender as ILoggerRepository);
-        }
-
-        private void TryConfigureDbAppender(ILoggerRepository repository)
-        {
-            if (repository == null || !DataSettings.DatabaseIsInstalled())
-                return;
-
-            var adoNetAppenders = repository.GetAppenders().OfType<AdoNetAppender>().Where(x => x.Name == "database").ToList();
-            foreach (var appender in adoNetAppenders)
-            {
-                appender.ConnectionString = DataSettings.Current.DataConnectionString;
-                appender.ConnectionType = DataSettings.Current.DataConnectionType;
-                appender.ActivateOptions();
-            }
         }
 
         private static FileInfo GetConfigFile(string fileName)
@@ -113,19 +94,4 @@ namespace SmartStore.Core.Logging
             }
         }
     }
-
-    //public class DbAppender : AdoNetAppender
-    //{
-    //	protected override void SendBuffer(IDbTransaction dbTran, LoggingEvent[] events)
-    //	{
-    //		try
-    //		{
-    //			base.SendBuffer(dbTran, events);
-    //		}
-    //		catch (Exception ex)
-    //		{
-    //			Debug.WriteLine(ex.Message);
-    //		}
-    //	}
-    //}
 }

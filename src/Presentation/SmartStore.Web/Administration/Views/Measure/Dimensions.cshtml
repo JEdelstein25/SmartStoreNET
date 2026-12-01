@@ -10,7 +10,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<MeasureDimensionModel>()
+	@(Html.SmartStore().Grid<MeasureDimensionModel>()
         .Name("measure-dimension-grid")
         .DataKeys(x =>
         {
@@ -39,7 +39,7 @@
             }).Width(180)
             .HtmlAttributes(new { align = "right", @class = "omega" });
         })
-        .ToolBar(commands => commands.Template(DimensionGridCommands))
+        .ToolBar(commands => commands.Template(Helper(DimensionGridCommands)))
         .DataBinding(dataBinding =>
         {
             dataBinding.Ajax()
@@ -49,26 +49,29 @@
         .EnableCustomBinding(true))
 </div>
     
-@helper DimensionGridCommands(Grid<MeasureDimensionModel> grid)
+@functions {
+void DimensionGridCommands()
 {
+<text>
 	<button type="submit" id="btnAddNew" name="btnAddNew" class="btn" onclick="javascript:openPopup('@(Url.Action("CreateDimensionPopup", "Measure", new { btnId = "btnRefresh" }))'); return false;">
 		<i class="fa fa-plus"></i>
 		<span>@T("Admin.Configuration.Measures.Dimensions.AddDimension")</span>
 	</button>
 	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+</text>
+}
 }
 
 <script>
 	$(function() {
 		$('#btnRefresh').click(function () {
-			$('#measure-dimension-grid').data('tGrid').ajaxRequest();
+			$('#measure-dimension-grid').data('smartGrid').ajaxRequest();
 			return false;
 		});
 
-		$('#measure-dimension-grid').on('click', '.t-grid-edit-measure-dimension', function (e) {
+		$('#measure-dimension-grid').on('click', '.grid-cmd-edit-measure-dimension', function (e) {
 			e.preventDefault();
-			var tr = $(this).closest('tr');
-			var id = $('#measure-dimension-grid').data('tGrid').dataItem(tr).Id;
+			var id = $('#measure-dimension-grid').data('smartGrid').dataItem(this).Id;
 			var href = "@Url.Content("~/Admin/Measure/EditDimensionPopup/")" + id + "?btnId=btnRefresh";
 			
 			openPopup(href);

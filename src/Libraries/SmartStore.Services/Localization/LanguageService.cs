@@ -122,7 +122,7 @@ namespace SmartStore.Services.Localization
                 return null;
 
             return _languageRepository.Table
-                .Where(x => culture.Equals(x.LanguageCulture, StringComparison.InvariantCultureIgnoreCase))
+                .Where(x => x.LanguageCulture == culture)
                 .FirstOrDefaultCached("db.lang.culture-" + culture);
         }
 
@@ -132,7 +132,7 @@ namespace SmartStore.Services.Localization
                 return null;
 
             return _languageRepository.Table
-                .Where(x => seoCode.Equals(x.UniqueSeoCode, StringComparison.InvariantCultureIgnoreCase))
+                .Where(x => x.UniqueSeoCode == seoCode)
                 .FirstOrDefaultCached("db.lang.seo-" + seoCode);
         }
 

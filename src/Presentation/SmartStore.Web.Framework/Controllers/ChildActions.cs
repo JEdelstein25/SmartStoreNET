@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -11,12 +12,15 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using SmartStore.Web.Framework.Localization;
+using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Controllers
 {
@@ -29,7 +33,7 @@ namespace SmartStore.Web.Framework.Controllers
     /// </summary>
     public static class ChildActionExtensions
     {
-        private const string ParentViewContextKey = "ParentActionViewContext";
+        internal const string ParentViewContextKey = "ParentActionViewContext";
         private const string CaptureKey = "SmartStore.ChildActionCapture";
 
         /// <summary>
@@ -90,7 +94,34 @@ namespace SmartStore.Web.Framework.Controllers
             routeData.DataTokens[CaptureKey] = capture;
 
             var actionDescriptor = SelectAction(httpContext, routeData);
+
+            // The child's own area, controller and action, as the action declares them (no area for an action outside areas),
+            // so that links generated inside the child resolve against them. The language SEO code of the request carries over.
+            foreach (var pair in actionDescriptor.RouteValues)
+            {
+                if (pair.Value.HasValue())
+                {
+                    values[pair.Key] = pair.Value;
+                }
+                else
+                {
+                    values.Remove(pair.Key);
+                }
+            }
+            if (!values.ContainsKey(LocalizedRoute.CultureKey) && parent.RouteData.Values.TryGetValue(LocalizedRoute.CultureKey, out var culture))
+            {
+                values[LocalizedRoute.CultureKey] = culture;
+            }
+
             var actionContext = new ActionContext(httpContext, routeData, actionDescriptor);
+
+            // Link generation does not read the action context's route values: IUrlHelperFactory hands out the URL helper
+            // it cached for the request, and LinkGenerator takes ambient values from the request's IRouteValuesFeature.
+            // Both point at the child while it runs and renders, and back at the parent afterwards.
+            var features = httpContext.Features;
+            var previousRouteValuesFeature = features.Get<IRouteValuesFeature>();
+            var previousRoutingFeature = features.Get<IRoutingFeature>();
+            httpContext.Items.TryGetValue(typeof(IUrlHelper), out var previousUrlHelper);
 
 #pragma warning disable ASPDEPR006 // IActionContextAccessor is obsolete in .NET 10, but plugins and older code may still read it.
             var actionContextAccessor = services.GetService<IActionContextAccessor>();
@@ -99,23 +130,38 @@ namespace SmartStore.Web.Framework.Controllers
 
             try
             {
+                features.Set<IRouteValuesFeature>(new RouteValuesFeature { RouteValues = values });
+                features.Set<IRoutingFeature>(new RoutingFeature { RouteData = routeData });
+                httpContext.Items.Remove(typeof(IUrlHelper));
+
                 var invoker = services.GetRequiredService<IActionInvokerFactory>().CreateInvoker(actionContext);
                 await invoker.InvokeAsync();
+
+                if (!capture.Captured)
+                {
+                    throw new InvalidOperationException($"The child action '{values["controller"]}.{actionName}' ran, but its result was not captured. Register {nameof(ChildActionMvcOptionsSetup)} as IPostConfigureOptions<MvcOptions>.");
+                }
+
+                return await RenderResultAsync(actionContext, capture.Result, parent);
             }
             finally
             {
+                features.Set(previousRouteValuesFeature);
+                features.Set(previousRoutingFeature);
+                if (previousUrlHelper != null)
+                {
+                    httpContext.Items[typeof(IUrlHelper)] = previousUrlHelper;
+                }
+                else
+                {
+                    httpContext.Items.Remove(typeof(IUrlHelper));
+                }
+
                 if (actionContextAccessor != null)
                 {
                     actionContextAccessor.ActionContext = previousActionContext;
                 }
             }
-
-            if (!capture.Captured)
-            {
-                throw new InvalidOperationException($"The child action '{values["controller"]}.{actionName}' ran, but its result was not captured. Register {nameof(ChildActionMvcOptionsSetup)} as IPostConfigureOptions<MvcOptions>.");
-            }
-
-            return await RenderResultAsync(actionContext, capture.Result, parent);
         }
 
         private static ActionDescriptor SelectAction(Microsoft.AspNetCore.Http.HttpContext httpContext, RouteData routeData)
@@ -159,6 +205,10 @@ namespace SmartStore.Web.Framework.Controllers
                     return HtmlString.Empty;
                 case ContentResult content:
                     return new HtmlString(content.Content);
+                // Redirects the whole response from within the child and renders nothing, as MVC 5 did (Response.Redirect).
+                case PermissiveRedirectResult redirect:
+                    await redirect.ExecuteResultAsync(actionContext);
+                    return HtmlString.Empty;
                 case PartialViewResult partialView:
                     return await RenderViewAsync(actionContext, partialView.ViewName, partialView.ViewEngine, false, partialView.ViewData, partialView.TempData, parent);
                 case ViewResult view:
@@ -314,6 +364,9 @@ namespace SmartStore.Web.Framework.Controllers
                     bindingContext.ModelType.IsInstanceOfType(value))
                 {
                     bindingContext.Result = ModelBindingResult.Success(value);
+                    // The parent view passed an object it already holds, such as a search result with its entities. MVC 5 did not
+                    // validate it; validating would walk the entity graph and exceed MvcOptions.MaxValidationDepth.
+                    bindingContext.ValidationState[value] = new ValidationStateEntry { SuppressValidation = true };
                     return Task.CompletedTask;
                 }
 

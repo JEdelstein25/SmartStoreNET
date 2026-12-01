@@ -1569,7 +1569,7 @@ namespace SmartStore.Data.Setup
             try
             {
                 var ext = Path.GetExtension(fileName);
-                var path = Path.Combine(_sampleImagesPath, fileName).Replace('/', '\\');
+                var path = Path.Combine(_sampleImagesPath, fileName);
                 var mimeType = MimeTypes.MapNameToMimeType(ext);
                 var buffer = File.ReadAllBytes(path);
                 var now = DateTime.UtcNow;

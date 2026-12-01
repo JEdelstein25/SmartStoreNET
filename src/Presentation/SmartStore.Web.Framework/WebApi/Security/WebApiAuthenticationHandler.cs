@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security;
@@ -174,17 +173,17 @@ namespace SmartStore.Web.Framework.WebApi.Security
         }
 
         /// <summary>
-        /// Hashes the request body and rewinds it, so model binding and the action read it from the start.
+        /// Hashes the request body as it streams in and rewinds it, so model binding and the action read it from the start.
+        /// Buffering keeps small bodies in memory and spills larger ones to a temporary file, so a large upload is never held in memory.
         /// </summary>
         protected virtual async Task<string> CreateContentMd5HashAsync()
         {
             Request.EnableBuffering();
 
-            using var buffer = new MemoryStream();
-            await Request.Body.CopyToAsync(buffer, Context.RequestAborted);
+            var hash = await _hmac.CreateContentMd5HashAsync(Request.Body, Context.RequestAborted);
             Request.Body.Position = 0;
 
-            return buffer.Length > 0 ? _hmac.CreateContentMd5Hash(buffer.ToArray()) : "";
+            return hash;
         }
 
         protected override Task HandleChallengeAsync(AuthenticationProperties properties)
