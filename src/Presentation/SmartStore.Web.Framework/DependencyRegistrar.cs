@@ -98,7 +98,7 @@ using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
 
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
-// with the task that ports them: #120 Telerik grid, #149 controllers and filters, #151 routing,
+// with the task that ports them: #149 controllers and filters, #151 routing,
 // #152 localization helpers, #154 theming, #155 bundling and assets,
 // #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
@@ -528,7 +528,6 @@ namespace SmartStore.Web.Framework
         {
 
             builder.RegisterType<LanguageService>().As<ILanguageService>().InstancePerLifetimeScope();
-            // #120: builder.RegisterType<TelerikLocalizationServiceFactory>().As<Telerik.Web.Mvc.Infrastructure.ILocalizationServiceFactory>().InstancePerLifetimeScope();
             builder.RegisterType<LocalizationService>().As<ILocalizationService>().InstancePerLifetimeScope();
 
             builder.RegisterType<Localization.Text>().As<Localization.IText>().InstancePerLifetimeScope();
@@ -764,6 +763,9 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<TabStripRenderer>().As<ComponentRenderer<TabStrip>>();
             builder.RegisterType<PagerRenderer>().As<ComponentRenderer<Pager>>();
             builder.RegisterType<WindowRenderer>().As<ComponentRenderer<Window>>();
+            builder.RegisterType<GridRenderer>().As<ComponentRenderer<Grid>>();
+            builder.RegisterType<NumericTextBoxRenderer>().As<ComponentRenderer<NumericTextBox>>();
+            builder.RegisterType<TreeViewRenderer>().As<ComponentRenderer<TreeView>>();
 
             builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerLifetimeScope();
             builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();

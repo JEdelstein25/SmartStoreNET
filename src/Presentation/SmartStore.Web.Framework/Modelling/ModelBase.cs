@@ -122,9 +122,7 @@ namespace SmartStore.Web.Framework.Modelling
         public virtual int Id { get; set; }
 
         /// <remarks>
-        /// This property is required for serialization JSON data of Telerik grids.
-        /// Without a lower case Id property in JSON results its AJAX operations do not work correctly.
-        /// Occurs since RouteCollection.LowercaseUrls was set to true in Global.asax.
+        /// A lower case id in JSON results, which client templates of data grids read (<c>&lt;#= id #&gt;</c>).
         /// </remarks>
         [JsonProperty("id")]
         internal int EntityId => Id;

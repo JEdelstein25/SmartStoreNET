@@ -49,7 +49,7 @@ namespace SmartStore.Web.Framework.Modelling
                 DateTimeZoneHandling = DateTimeZoneHandling.RoundtripKind,
                 DateFormatHandling = DateFormatHandling.MicrosoftDateFormat,
 
-                // We cannot ignore null. Client template of several Telerik grids would fail.
+                // We cannot ignore null. Client templates of data grids read every member.
                 // NullValueHandling = NullValueHandling.Ignore,
 
                 // Limit the object graph we'll consume to a fixed depth. This prevents stackoverflow exceptions
