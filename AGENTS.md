@@ -1,5 +1,7 @@
 ## Migration
 
+Migration Tracker: https://migration-tracker--amp.onamp.dev
+
 This repository is being migrated: SmartStoreNET, from .NET Framework 4.7.2 with ASP.NET MVC 5 and Entity Framework 6 to .NET 10 with ASP.NET Core and EF Core. Agents work on the migration through the code-migration plugin. The Migration Tracker at https://migration-tracker--amp.onamp.dev is the shared record: the brief, the sections, their issues, the decisions, and the dashboard people watch. Read it with `migration_state` at the start of every turn, because people and other threads change it.
 
 ### Threads
