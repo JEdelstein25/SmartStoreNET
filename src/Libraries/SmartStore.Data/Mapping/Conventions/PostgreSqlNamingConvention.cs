@@ -20,10 +20,19 @@ namespace SmartStore.Data.Mapping.Conventions
     ///   Primary and foreign key names get this step too.</item>
     /// </list>
     /// When the step 2 name is already an index of that table, the name gets the hash of step 3 as well.
+    /// A plugin's model cannot see the core's index names, so for plugin contexts every index gets the step 2 name.
     /// </summary>
     public class PostgreSqlNamingConvention : IModelFinalizingConvention
     {
         public const int MaxIdentifierBytes = 63;
+
+        private readonly bool _qualifyAllIndexNames;
+
+        /// <param name="qualifyAllIndexNames">Name every index IX_{Table}_{name without IX_}, as a plugin context needs.</param>
+        public PostgreSqlNamingConvention(bool qualifyAllIndexNames = false)
+        {
+            _qualifyAllIndexNames = qualifyAllIndexNames;
+        }
 
         public void ProcessModelFinalizing(IConventionModelBuilder modelBuilder, IConventionContext<IConventionModelBuilder> context)
         {
@@ -38,9 +47,10 @@ namespace SmartStore.Data.Mapping.Conventions
             foreach (var index in indexes.OrderBy(x => x.DeclaringEntityType.GetTableName(), StringComparer.Ordinal).ThenBy(SqlServerName, StringComparer.Ordinal))
             {
                 var name = SqlServerName(index);
-                if (nameCounts[name] > 1 || ByteCount(name) > MaxIdentifierBytes)
+                var table = index.DeclaringEntityType.GetTableName();
+                var qualify = _qualifyAllIndexNames && !name.StartsWith($"IX_{table}_", StringComparison.Ordinal);
+                if (qualify || nameCounts[name] > 1 || ByteCount(name) > MaxIdentifierBytes)
                 {
-                    var table = index.DeclaringEntityType.GetTableName();
                     var suffix = name.StartsWith("IX_", StringComparison.Ordinal) ? name.Substring(3) : name;
                     var newName = Shorten($"IX_{table}_{suffix}");
                     if (!taken.Add(newName))

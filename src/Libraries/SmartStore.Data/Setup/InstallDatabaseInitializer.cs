@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
@@ -97,11 +98,12 @@ CREATE TABLE [dbo].[__MigrationHistory] (
         /// <summary>
         /// EF6 named every primary key PK_dbo.{Table} and indexed the key of each table-per-type subtype table as IX_{Column}.
         /// <see cref="ObjectContextBase"/>'s conventions reproduce this, except where EF Core cannot: a TPT hierarchy, such as
-        /// CustomerContent's, shares one key name and has no subtype key index. These statements rename and create them.
+        /// CustomerContent's, shares one key name and has no subtype key index. These statements rename and create them,
+        /// for the tables <paramref name="include"/> accepts or all.
         /// </summary>
-        private static IEnumerable<string> GetLegacySqlServerNamesSql(IModel model)
+        internal static IEnumerable<string> GetLegacySqlServerNamesSql(IModel model, Func<ITable, bool> include = null)
         {
-            foreach (var table in model.GetRelationalModel().Tables)
+            foreach (var table in model.GetRelationalModel().Tables.Where(include ?? (_ => true)))
             {
                 var schema = table.Schema ?? "dbo";
                 var key = table.PrimaryKey;

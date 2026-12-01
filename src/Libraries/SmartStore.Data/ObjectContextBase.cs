@@ -30,6 +30,12 @@ namespace SmartStore.Data
             ChangeTracker.DetectedAllChanges += (s, e) => _isDetectingChanges = false;
         }
 
+        /// <summary>
+        /// Whether every index is named IX_{Table}_{Name} on PostgreSQL, where index names are unique per schema. Plugin contexts
+        /// set it because their models cannot see the core's index names; see <see cref="PostgreSqlNamingConvention"/>.
+        /// </summary>
+        protected virtual bool QualifyAllPostgreSqlIndexNames => false;
+
         protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
         {
             // EF6 mapped DateTime to SQL Server datetime and unconfigured decimals to decimal(18,2).
@@ -60,7 +66,7 @@ namespace SmartStore.Data
 
             if (Database.IsNpgsql())
             {
-                configurationBuilder.Conventions.Add(_ => new PostgreSqlNamingConvention());
+                configurationBuilder.Conventions.Add(_ => new PostgreSqlNamingConvention(QualifyAllPostgreSqlIndexNames));
             }
         }
 
