@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Files\testdata.html" />
+    <None Include="Files\Packaging\*.nupkg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
