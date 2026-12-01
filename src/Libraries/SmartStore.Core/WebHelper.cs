@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -62,7 +63,9 @@ namespace SmartStore.Core
 
             if (ipAddress.HasValue() && userAgent.HasValue())
             {
-                return (ipAddress + userAgent).GetHashCode().ToString();
+                // The ident is stored on guest customers and compared on later requests, so it must not
+                // change between processes. string.GetHashCode() is randomized per process on .NET Core.
+                return HashCodeCombiner.Start().Add(ipAddress + userAgent).CombinedHash.ToString(CultureInfo.InvariantCulture);
             }
 
             return null;
