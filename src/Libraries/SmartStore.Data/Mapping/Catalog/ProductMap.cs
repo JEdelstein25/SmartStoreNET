@@ -88,7 +88,10 @@ namespace SmartStore.Data.Mapping.Catalog
             builder.HasIndex(x => x.Published, "IX_Product_Published");
             builder.HasIndex(x => x.ShowOnHomePage, "IX_Product_ShowOnHomepage");
             builder.HasIndex(x => x.Sku, "IX_Product_Sku");
+            // The legacy schema still has this column and index.
+#pragma warning disable CS0618
             builder.HasIndex(x => x.VisibleIndividually, "IX_Product_VisibleIndividually");
+#pragma warning restore CS0618
             builder.HasIndex(x => new { x.Published, x.Id, x.Visibility, x.Deleted, x.IsSystemProduct, x.AvailableStartDateTimeUtc, x.AvailableEndDateTimeUtc }, "IX_SeekExport1").IncludeColumns(x => new { x.UpdatedOnUtc });
 
             // Defaults of the 4.2 schema.
