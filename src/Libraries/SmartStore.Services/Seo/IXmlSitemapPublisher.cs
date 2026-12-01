@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Seo;
 
@@ -28,7 +28,7 @@ namespace SmartStore.Services.Seo
             return Enumerable.Empty<XmlSitemapNode>();
         }
 
-        public virtual XmlSitemapNode CreateNode(UrlHelper urlHelper, string baseUrl, NamedEntity entity, UrlRecordCollection slugs, Language language)
+        public virtual XmlSitemapNode CreateNode(IUrlHelper urlHelper, string baseUrl, NamedEntity entity, UrlRecordCollection slugs, Language language)
         {
             var slug = slugs.GetSlug(language.Id, entity.Id, true);
             var path = urlHelper.RouteUrl(entity.EntityName, new { SeName = slug }).EmptyNull().TrimStart('/');

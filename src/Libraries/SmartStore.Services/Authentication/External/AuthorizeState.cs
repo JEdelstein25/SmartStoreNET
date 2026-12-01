@@ -1,7 +1,7 @@
 //Contributor:  Nicholas Mayne
 
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 
 namespace SmartStore.Services.Authentication.External
 {
@@ -37,6 +37,6 @@ namespace SmartStore.Services.Authentication.External
             this.Errors.Add(error);
         }
 
-        public ActionResult Result { get; set; }
+        public IActionResult Result { get; set; }
     }
 }
