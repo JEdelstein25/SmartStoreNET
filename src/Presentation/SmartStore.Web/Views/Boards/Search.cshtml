@@ -1,4 +1,4 @@
-﻿@using SmartStore.Core.Domain.Forums;
+@using SmartStore.Core.Domain.Forums;
 @using SmartStore.Web.Models.Boards;
 @using SmartStore.Web.Framework.UI;
 @model ForumSearchResultModel
@@ -94,7 +94,7 @@
                 }
 
                 <div id="SearchHitsCount" class="fsearch-actions--page ml-auto pt-3">
-                    @SearchHitCount()
+                    @{ SearchHitCount(); }
                 </div>
             </div>
         }
@@ -129,15 +129,17 @@
     </div>
 </div>
 
-@helper SearchHitCount()
-{
-    var countHtml = "<span class='cumulative-count'>{0}</span>".FormatInvariant(Model.CumulativeHitCount.ToString("N0"));
-    if (Model.SearchResult.Hits.HasNextPage)
-    {
-        countHtml += "<span class='more-hits-sign'>+</span>";
-    }
+@{
+	void SearchHitCount()
+	{
+	    var countHtml = "<span class='cumulative-count'>{0}</span>".FormatInvariant(Model.CumulativeHitCount.ToString("N0"));
+	    if (Model.SearchResult.Hits.HasNextPage)
+	    {
+	        countHtml += "<span class='more-hits-sign'>+</span>";
+	    }
 
-    @T("Search.HitsFor", countHtml, "<b class='font-weight-medium'>{0}</b>".FormatInvariant(Model.Term.NaIfEmpty().HtmlEncode()))
+	    @T("Search.HitsFor", countHtml, "<b class='font-weight-medium'>{0}</b>".FormatInvariant(Model.Term.NaIfEmpty().HtmlEncode()))
+	}
 }
 
 <script>

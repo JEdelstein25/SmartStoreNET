@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.ServiceModel.Syndication;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
@@ -331,14 +332,14 @@ namespace SmartStore.Web.Controllers
         {
             if (!_blogSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = PrepareBlogPostListModel(command);
 
             if (_seoSettings.CanonicalUrlsEnabled)
             {
-                var url = Url.RouteUrl("Blog", null, Request.Url.Scheme);
+                var url = Url.RouteUrl("Blog", null, Request.Scheme);
                 _pageAssetsBuilder.AddCanonicalUrlParts(url);
             }
 
@@ -360,12 +361,12 @@ namespace SmartStore.Web.Controllers
 
             if (!_blogSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_seoSettings.CanonicalUrlsEnabled)
             {
-                var blogUrl = Url.RouteUrl("BlogByTag", new { tag }, Request.Url.Scheme);
+                var blogUrl = Url.RouteUrl("BlogByTag", new { tag }, Request.Scheme);
                 _pageAssetsBuilder.AddCanonicalUrlParts(blogUrl);
             }
 
@@ -380,12 +381,12 @@ namespace SmartStore.Web.Controllers
 
             if (!_blogSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_seoSettings.CanonicalUrlsEnabled)
             {
-                var blogUrl = Url.RouteUrl("BlogByMonth", new { month  }, Request.Url.Scheme);
+                var blogUrl = Url.RouteUrl("BlogByMonth", new { month  }, Request.Scheme);
                 _pageAssetsBuilder.AddCanonicalUrlParts(blogUrl);
             }
 
@@ -393,7 +394,7 @@ namespace SmartStore.Web.Controllers
             return View("List", model);
         }
 
-        public ActionResult ListRss()
+        public IActionResult ListRss()
         {
             DateTime? maxAge = null;
             var protocol = _webHelper.IsCurrentConnectionSecured() ? "https" : "http";
@@ -453,13 +454,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_blogSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var blogPost = _blogService.GetBlogPostById(blogPostId);
             if (blogPost == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (!blogPost.IsPublished ||
@@ -470,7 +471,7 @@ namespace SmartStore.Web.Controllers
             {
                 if (!_services.WorkContext.CurrentCustomer.IsAdmin())
                 {
-                    return HttpNotFound();
+                    return NotFound();
                 }
             }
 
@@ -487,13 +488,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_blogSettings.Enabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var blogPost = _blogService.GetBlogPostById(blogPostId);
             if (blogPost == null || !blogPost.AllowComments)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = _services.WorkContext.CurrentCustomer;
@@ -533,18 +534,7 @@ namespace SmartStore.Web.Controllers
 
                 var seName = blogPost.GetSeName(ensureTwoPublishedLanguages: false);
 
-                var url = UrlHelper.GenerateUrl(
-                    routeName: "BlogPost",
-                    actionName: null,
-                    controllerName: null,
-                    protocol: null,
-                    hostName: null,
-                    fragment: "new-comment",
-                    routeValues: new RouteValueDictionary(new { blogPostId = blogPost.Id, SeName = seName }),
-                    routeCollection: RouteTable.Routes,
-                    requestContext: this.ControllerContext.RequestContext,
-                    includeImplicitMvcValues: true /*helps fill in the nulls above*/
-                );
+                var url = Url.RouteUrl("BlogPost", new { blogPostId = blogPost.Id, SeName = seName }, null, null, "new-comment");
 
                 return Redirect(url);
             }

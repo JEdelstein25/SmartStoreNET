@@ -1,4 +1,4 @@
-﻿@using SmartStore.Core.Domain.Forums;
+@using SmartStore.Core.Domain.Forums;
 @using SmartStore.Web.Models.Boards;
 @using SmartStore.Web.Models.Common;
 @using SmartStore.Web.Framework.UI;
@@ -14,7 +14,7 @@
     var canonicalUrlsEnabled = EngineContext.Current.Resolve<SeoSettings>().CanonicalUrlsEnabled;
     if (canonicalUrlsEnabled)
     {
-        var forumUrl = Url.RouteUrl("Boards", null, this.Request.Url.Scheme);
+        var forumUrl = Url.RouteUrl("Boards", null, Context.Request.Scheme);
         Html.AddCanonicalUrlParts(forumUrl);
     }
 
@@ -76,11 +76,7 @@
             <div class="col col-sm-auto mt-1 mt-sm-0">
                 @if (Model.IsCustomerAllowedToSubscribe)
                 {
-                    @Ajax.ActionLink(Model.WatchForumText,
-                            "ForumWatch",
-                            new { id = @Model.Id },
-                            new AjaxOptions { HttpMethod = "Post", OnSuccess = "handleForumWatch" },
-                            new { id = "watch-forum", @class = "btn btn-outline-primary font-weight-bold btn-block watch-forum", data_subscribed = Model.WatchForumSubscribed })
+                    <a href="@Url.Action("ForumWatch", new { id = Model.Id })" id="watch-forum" class="btn btn-outline-primary font-weight-bold btn-block watch-forum" data-subscribed="@Model.WatchForumSubscribed" data-ajax="true" data-ajax-method="Post" data-ajax-success="handleForumWatch">@Model.WatchForumText</a>
                 }
             </div>
         </div>
