@@ -1,14 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using Rhino.Mocks;
+using NUnit.Framework.Legacy;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Security;
-using SmartStore.Core.Fakes;
 using SmartStore.Core.Security;
 using SmartStore.Services.Customers;
 using SmartStore.Services.Localization;
@@ -39,13 +40,13 @@ namespace SmartStore.Services.Tests.Security
         [SetUp]
         public virtual void Setup()
         {
-            _permissionRepository = MockRepository.GenerateMock<IRepository<PermissionRecord>>();
-            _permissionMappingRepository = MockRepository.GenerateMock<IRepository<PermissionRoleMapping>>();
-            _customerService = MockRepository.GenerateMock<Lazy<ICustomerService>>();
-            _localizationService = MockRepository.GenerateMock<ILocalizationService>();
-            _workContext = MockRepository.GenerateMock<IWorkContext>();
+            _permissionRepository = new Mock<IRepository<PermissionRecord>>().Object;
+            _permissionMappingRepository = new Mock<IRepository<PermissionRoleMapping>>().Object;
+            _customerService = new Mock<Lazy<ICustomerService>>().Object;
+            _localizationService = new Mock<ILocalizationService>().Object;
+            _workContext = new Mock<IWorkContext>().Object;
             _cacheManager = NullCache.Instance;
-            _requestCache = new RequestCache(new FakeHttpContext("~/"));
+            _requestCache = new RequestCache(new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
 
             _permissionService = new PermissionService(
                 _permissionRepository,
@@ -104,8 +105,8 @@ namespace SmartStore.Services.Tests.Security
 
             var permissions = new List<PermissionRecord> { pCatalog, pManu, pManuRead, pManuWrite, pCategory, pCategoryRead, pCategoryWrite };
 
-            _permissionRepository.Expect(x => x.Table).Return(permissions.AsQueryable());
-            _permissionRepository.Expect(x => x.TableUntracked).Return(permissions.AsQueryable());
+            Mock.Get(_permissionRepository).Setup(x => x.Table).Returns(permissions.AsQueryable());
+            Mock.Get(_permissionRepository).Setup(x => x.TableUntracked).Returns(permissions.AsQueryable());
         }
 
         [Test]
@@ -114,10 +115,10 @@ namespace SmartStore.Services.Tests.Security
             CheckTreeNode(_rModerator, "catalog.manufacturer.read", true);
 
             var result = _permissionService.Authorize("catalog.manufacturer", _cModerator);
-            Assert.IsFalse(result);
+            ClassicAssert.IsFalse(result);
 
             result = _permissionService.Authorize("catalog.manufacturer.read", _cModerator);
-            Assert.IsTrue(result);
+            ClassicAssert.IsTrue(result);
         }
 
         [Test]
@@ -126,7 +127,7 @@ namespace SmartStore.Services.Tests.Security
             CheckTreeNode(_rModerator, "catalog.manufacturer.write", false);
 
             var result = _permissionService.Authorize("catalog.manufacturer.write", _cModerator);
-            Assert.IsFalse(result);
+            ClassicAssert.IsFalse(result);
         }
 
         [Test]
@@ -135,7 +136,7 @@ namespace SmartStore.Services.Tests.Security
             CheckTreeNode(_rAdmin, "catalog.category", true);
 
             var result = _permissionService.Authorize("catalog.category.write", _cAdmin);
-            Assert.IsTrue(result);
+            ClassicAssert.IsTrue(result);
         }
 
         [Test]
@@ -144,10 +145,10 @@ namespace SmartStore.Services.Tests.Security
             CheckTreeNode(_rGuest, "catalog.category", false);
 
             var result = _permissionService.Authorize("catalog.category.read", _cGuest);
-            Assert.IsFalse(result);
+            ClassicAssert.IsFalse(result);
 
             result = _permissionService.Authorize("catalog.manufacturer.write", _cGuest);
-            Assert.IsFalse(result);
+            ClassicAssert.IsFalse(result);
         }
 
         [Test]
@@ -156,10 +157,10 @@ namespace SmartStore.Services.Tests.Security
             CheckTreeNode(_rModerator, "catalog.manufacturer", false);
 
             var result = _permissionService.FindAuthorization("catalog.manufacturer", _cModerator);
-            Assert.IsTrue(result);
+            ClassicAssert.IsTrue(result);
 
             result = _permissionService.FindAuthorization("catalog.product", _cModerator);
-            Assert.IsFalse(result);
+            ClassicAssert.IsFalse(result);
         }
 
         private void AddMapping(PermissionRecord permission, CustomerRole role, bool allow)
@@ -179,16 +180,16 @@ namespace SmartStore.Services.Tests.Security
             var tree = _permissionService.GetPermissionTree(role);
             var node = tree.SelectNodeById(permissionSystemName);
 
-            Assert.NotNull(node, $"Cannot select node by id '{permissionSystemName}'.");
-            Assert.NotNull(node.Value.Allow, "The selected node must not be 'null'.");
+            ClassicAssert.NotNull(node, $"Cannot select node by id '{permissionSystemName}'.");
+            ClassicAssert.NotNull(node.Value.Allow, "The selected node must not be 'null'.");
 
             if (allow)
             {
-                Assert.IsTrue(node.Value.Allow.Value, "The value of the selected node must be 'true'.");
+                ClassicAssert.IsTrue(node.Value.Allow.Value, "The value of the selected node must be 'true'.");
             }
             else
             {
-                Assert.IsFalse(node.Value.Allow.Value, "The value of the selected node must be 'false'.");
+                ClassicAssert.IsFalse(node.Value.Allow.Value, "The value of the selected node must be 'false'.");
             }
         }
     }

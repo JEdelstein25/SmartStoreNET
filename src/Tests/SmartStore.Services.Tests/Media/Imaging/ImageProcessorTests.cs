@@ -8,7 +8,7 @@ using SmartStore.Core.Events;
 using SmartStore.Services.Media.Imaging;
 using SmartStore.Services.Media.Imaging.Impl;
 
-namespace SmartStore.Services.Tests.Media
+namespace SmartStore.Services.Tests.Media.Imaging
 {
     [TestFixture]
     public class ImageProcessorTests
@@ -115,7 +115,7 @@ namespace SmartStore.Services.Tests.Media
 
         private static Stream OpenFixture(string name)
         {
-            return File.OpenRead(Path.Combine(TestContext.CurrentContext.TestDirectory, "Fixtures", name));
+            return File.OpenRead(Path.Combine(TestContext.CurrentContext.TestDirectory, "Media", "Imaging", "Fixtures", name));
         }
 
         private static void AssertEncoded(byte[] data, int width, int height, string format)

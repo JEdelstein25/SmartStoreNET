@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -11,7 +12,6 @@ using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Events;
-using SmartStore.Core.Fakes;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
 using SmartStore.Services.Messages;
@@ -57,7 +57,7 @@ namespace SmartStore.Services.Tests.Customers
             });
 
             _encryptionService = new EncryptionService(_securitySettings);
-            _customerRepo = MockRepository.GenerateMock<IRepository<Customer>>();
+            _customerRepo = new Mock<IRepository<Customer>>().Object;
             var customer1 = new Customer()
             {
                 Username = "a@b.com",
@@ -111,30 +111,30 @@ namespace SmartStore.Services.Tests.Customers
                 Active = true
             };
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _customerRepo.Expect(x => x.Table).Return(new List<Customer> { customer1, customer2, customer3, customer4, customer5 }.AsQueryable());
+            Mock.Get(_customerRepo).Setup(x => x.Table).Returns(new List<Customer> { customer1, customer2, customer3, customer4, customer5 }.AsQueryable());
 
-            _customerRoleRepo = MockRepository.GenerateMock<IRepository<CustomerRole>>();
-            _customerRoleMappingRepo = MockRepository.GenerateMock<IRepository<CustomerRoleMapping>>();
-            _genericAttributeRepo = MockRepository.GenerateMock<IRepository<GenericAttribute>>();
-            _rewardPointsHistoryRepo = MockRepository.GenerateMock<IRepository<RewardPointsHistory>>();
-            _shoppingCartItemRepo = MockRepository.GenerateMock<IRepository<ShoppingCartItem>>();
-            _userAgent = MockRepository.GenerateMock<IUserAgent>();
+            _customerRoleRepo = new Mock<IRepository<CustomerRole>>().Object;
+            _customerRoleMappingRepo = new Mock<IRepository<CustomerRoleMapping>>().Object;
+            _genericAttributeRepo = new Mock<IRepository<GenericAttribute>>().Object;
+            _rewardPointsHistoryRepo = new Mock<IRepository<RewardPointsHistory>>().Object;
+            _shoppingCartItemRepo = new Mock<IRepository<ShoppingCartItem>>().Object;
+            _userAgent = new Mock<IUserAgent>().Object;
 
-            _genericAttributeService = MockRepository.GenerateMock<IGenericAttributeService>();
-            _newsLetterSubscriptionService = MockRepository.GenerateMock<INewsLetterSubscriptionService>();
+            _genericAttributeService = new Mock<IGenericAttributeService>().Object;
+            _newsLetterSubscriptionService = new Mock<INewsLetterSubscriptionService>().Object;
 
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
+            _storeContext = new Mock<IStoreContext>().Object;
 
-            _services = MockRepository.GenerateMock<ICommonServices>();
-            _services.Expect(x => x.StoreContext).Return(_storeContext);
-            _services.Expect(x => x.RequestCache).Return(NullRequestCache.Instance);
-            _services.Expect(x => x.Cache).Return(NullCache.Instance);
-            _services.Expect(x => x.EventPublisher).Return(_eventPublisher);
+            _services = new Mock<ICommonServices>().Object;
+            Mock.Get(_services).Setup(x => x.StoreContext).Returns(_storeContext);
+            Mock.Get(_services).Setup(x => x.RequestCache).Returns(NullRequestCache.Instance);
+            Mock.Get(_services).Setup(x => x.Cache).Returns(NullCache.Instance);
+            Mock.Get(_services).Setup(x => x.EventPublisher).Returns(_eventPublisher);
 
-            _gdprTool = MockRepository.GenerateMock<Lazy<IGdprTool>>();
+            _gdprTool = new Mock<Lazy<IGdprTool>>().Object;
 
             _customerService = new CustomerService(
                 _customerRepo,
@@ -146,7 +146,7 @@ namespace SmartStore.Services.Tests.Customers
                 _genericAttributeService,
                 _rewardPointsSettings,
                 _services,
-                new FakeHttpContext("~/"),
+                new HttpContextAccessor { HttpContext = new DefaultHttpContext() },
                 _userAgent,
                 new CustomerSettings(),
                 _gdprTool);

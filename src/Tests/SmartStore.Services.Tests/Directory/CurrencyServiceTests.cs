@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -71,20 +71,20 @@ namespace SmartStore.Services.Tests.Directory
                 UpdatedOnUtc = DateTime.UtcNow,
             };
 
-            _currencyRepository = MockRepository.GenerateMock<IRepository<Currency>>();
-            _currencyRepository.Expect(x => x.Table).Return(new List<Currency>() { currencyUSD, currencyEUR, currencyRUR }.AsQueryable());
-            _currencyRepository.Expect(x => x.GetById(currencyUSD.Id)).Return(currencyUSD);
-            _currencyRepository.Expect(x => x.GetById(currencyEUR.Id)).Return(currencyEUR);
-            _currencyRepository.Expect(x => x.GetById(currencyRUR.Id)).Return(currencyRUR);
+            _currencyRepository = new Mock<IRepository<Currency>>().Object;
+            Mock.Get(_currencyRepository).Setup(x => x.Table).Returns(new List<Currency>() { currencyUSD, currencyEUR, currencyRUR }.AsQueryable());
+            Mock.Get(_currencyRepository).Setup(x => x.GetById(currencyUSD.Id)).Returns(currencyUSD);
+            Mock.Get(_currencyRepository).Setup(x => x.GetById(currencyEUR.Id)).Returns(currencyEUR);
+            Mock.Get(_currencyRepository).Setup(x => x.GetById(currencyRUR.Id)).Returns(currencyRUR);
 
-            _storeMappingService = MockRepository.GenerateMock<IStoreMappingService>();
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
+            _storeMappingService = new Mock<IStoreMappingService>().Object;
+            _storeContext = new Mock<IStoreContext>().Object;
 
             var cacheManager = new NullCache();
 
             _currencySettings = new CurrencySettings();
 
-            _storeContext.Expect(x => x.CurrentStore).Return(new Store
+            Mock.Get(_storeContext).Setup(x => x.CurrentStore).Returns(new Store
             {
                 Name = "Computer store",
                 Url = "http://www.yourStore.com",
@@ -93,8 +93,8 @@ namespace SmartStore.Services.Tests.Directory
                 PrimaryExchangeRateCurrency = currencyEUR
             });
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
             var pluginFinder = PluginFinder.Current;
             _currencyService = new CurrencyService(_currencyRepository, _storeMappingService,

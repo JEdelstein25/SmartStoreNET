@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -29,7 +29,7 @@ namespace SmartStore.Services.Tests.Localization
         [SetUp]
         public new void SetUp()
         {
-            _languageRepo = MockRepository.GenerateMock<IRepository<Language>>();
+            _languageRepo = new Mock<IRepository<Language>>().Object;
             var lang1 = new Language
             {
                 Name = "English",
@@ -47,18 +47,18 @@ namespace SmartStore.Services.Tests.Localization
                 DisplayOrder = 2
             };
 
-            _languageRepo.Expect(x => x.Table).Return(new List<Language>() { lang1, lang2 }.AsQueryable());
+            Mock.Get(_languageRepo).Setup(x => x.Table).Returns(new List<Language>() { lang1, lang2 }.AsQueryable());
 
-            _storeMappingService = MockRepository.GenerateMock<IStoreMappingService>();
-            _storeService = MockRepository.GenerateMock<IStoreService>();
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
+            _storeMappingService = new Mock<IStoreMappingService>().Object;
+            _storeService = new Mock<IStoreService>().Object;
+            _storeContext = new Mock<IStoreContext>().Object;
 
             var cacheManager = new NullCache();
 
-            _settingService = MockRepository.GenerateMock<ISettingService>();
+            _settingService = new Mock<ISettingService>().Object;
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
             _localizationSettings = new LocalizationSettings();
             _languageService = new LanguageService(

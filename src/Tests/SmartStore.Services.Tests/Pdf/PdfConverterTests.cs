@@ -123,7 +123,7 @@ namespace SmartStore.Services.Tests.Pdf
 
         private static string[] TempHtmlFiles()
         {
-            return Directory.GetFiles(Path.GetTempPath(), "pdfgen-*.html");
+            return System.IO.Directory.GetFiles(Path.GetTempPath(), "pdfgen-*.html");
         }
 
         private static (double Width, double Height) GetMediaBox(byte[] pdf)

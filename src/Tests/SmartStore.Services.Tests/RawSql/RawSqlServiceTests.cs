@@ -232,7 +232,7 @@ namespace SmartStore.Services.Tests.RawSql
         private int Delete(DateTime? from, DateTime? to, bool onlyWithoutShoppingCart)
         {
             using var ctx = Db.CreateContext();
-            return new CustomerService(new EfRepository<Customer>(ctx)).DeleteGuestCustomers(from, to, onlyWithoutShoppingCart);
+            return new CustomerService(new EfRepository<Customer>(ctx), null, null, null, null, null, null, null, null, null, null, null, null).DeleteGuestCustomers(from, to, onlyWithoutShoppingCart);
         }
 
         [Test]

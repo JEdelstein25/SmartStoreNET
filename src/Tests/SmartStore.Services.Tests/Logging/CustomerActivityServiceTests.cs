@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
@@ -70,12 +70,12 @@ namespace SmartStore.Services.Tests.Logging
                 Customer = _customer2
             };
 
-            _workContext = MockRepository.GenerateMock<IWorkContext>();
-            _activityLogRepository = MockRepository.GenerateMock<IRepository<ActivityLog>>();
-            _activityLogTypeRepository = MockRepository.GenerateMock<IRepository<ActivityLogType>>();
-            _customerRepository = MockRepository.GenerateMock<IRepository<Customer>>();
-            _activityLogTypeRepository.Expect(x => x.Table).Return(new List<ActivityLogType>() { _activityType1, _activityType2 }.AsQueryable());
-            _activityLogRepository.Expect(x => x.Table).Return(new List<ActivityLog>() { _activity1, _activity2 }.AsQueryable());
+            _workContext = new Mock<IWorkContext>().Object;
+            _activityLogRepository = new Mock<IRepository<ActivityLog>>().Object;
+            _activityLogTypeRepository = new Mock<IRepository<ActivityLogType>>().Object;
+            _customerRepository = new Mock<IRepository<Customer>>().Object;
+            Mock.Get(_activityLogTypeRepository).Setup(x => x.Table).Returns(new List<ActivityLogType>() { _activityType1, _activityType2 }.AsQueryable());
+            Mock.Get(_activityLogRepository).Setup(x => x.Table).Returns(new List<ActivityLog>() { _activity1, _activity2 }.AsQueryable());
 
             _customerActivityService = new CustomerActivityService(_activityLogRepository, _activityLogTypeRepository, _customerRepository, _workContext, null);
         }

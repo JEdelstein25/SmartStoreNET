@@ -215,7 +215,12 @@ namespace SmartStore.Services.Messages
                             if (path[0] == '~' || path[0] == '/')
                             {
                                 // MapPath treats "~/x" and "/x" alike: relative to the app root.
-                                path = CommonHelper.MapPath(path, false);
+                                // On Linux an absolute file path also starts with "/", so keep it when only it exists.
+                                var mappedPath = CommonHelper.MapPath(path, false);
+                                if (path[0] == '~' || File.Exists(mappedPath) || !File.Exists(path))
+                                {
+                                    path = mappedPath;
+                                }
                             }
                             if (File.Exists(path))
                             {

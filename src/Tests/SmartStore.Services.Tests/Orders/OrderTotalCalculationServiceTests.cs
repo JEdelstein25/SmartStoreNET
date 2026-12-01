@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
@@ -64,7 +64,7 @@ namespace SmartStore.Services.Tests.Orders
         ISettingService _settingService;
         IDownloadService _downloadService;
         ICommonServices _services;
-        HttpRequestBase _httpRequestBase;
+        IHttpContextAccessor _httpContextAccessor;
         IGeoCountryLookup _geoCountryLookup;
         Store _store;
         Currency _currency;
@@ -74,16 +74,16 @@ namespace SmartStore.Services.Tests.Orders
         public new void SetUp()
         {
             _store = new Store { Id = 1 };
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
-            _storeContext.Expect(x => x.CurrentStore).Return(_store);
+            _storeContext = new Mock<IStoreContext>().Object;
+            Mock.Get(_storeContext).Setup(x => x.CurrentStore).Returns(_store);
 
             _currency = new Currency { Id = 1 };
-            _workContext = MockRepository.GenerateMock<IWorkContext>();
-            _workContext.Expect(x => x.WorkingCurrency).Return(_currency);
+            _workContext = new Mock<IWorkContext>().Object;
+            Mock.Get(_workContext).Setup(x => x.WorkingCurrency).Returns(_currency);
 
-            _services = MockRepository.GenerateMock<ICommonServices>();
-            _services.Expect(x => x.StoreContext).Return(_storeContext);
-            _services.Expect(x => x.WorkContext).Return(_workContext);
+            _services = new Mock<ICommonServices>().Object;
+            Mock.Get(_services).Setup(x => x.StoreContext).Returns(_storeContext);
+            Mock.Get(_services).Setup(x => x.WorkContext).Returns(_workContext);
 
             var pluginFinder = PluginFinder.Current;
 
@@ -91,27 +91,27 @@ namespace SmartStore.Services.Tests.Orders
             _catalogSettings = new CatalogSettings();
 
             //price calculation service
-            _discountService = MockRepository.GenerateMock<IDiscountService>();
-            _categoryService = MockRepository.GenerateMock<ICategoryService>();
-            _manufacturerService = MockRepository.GenerateMock<IManufacturerService>();
-            _productAttributeParser = MockRepository.GenerateMock<IProductAttributeParser>();
-            _productService = MockRepository.GenerateMock<IProductService>();
-            _productAttributeService = MockRepository.GenerateMock<IProductAttributeService>();
-            _genericAttributeService = MockRepository.GenerateMock<IGenericAttributeService>();
-            _paymentService = MockRepository.GenerateMock<IPaymentService>();
-            _currencyService = MockRepository.GenerateMock<ICurrencyService>();
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _discountService = new Mock<IDiscountService>().Object;
+            _categoryService = new Mock<ICategoryService>().Object;
+            _manufacturerService = new Mock<IManufacturerService>().Object;
+            _productAttributeParser = new Mock<IProductAttributeParser>().Object;
+            _productService = new Mock<IProductService>().Object;
+            _productAttributeService = new Mock<IProductAttributeService>().Object;
+            _genericAttributeService = new Mock<IGenericAttributeService>().Object;
+            _paymentService = new Mock<IPaymentService>().Object;
+            _currencyService = new Mock<ICurrencyService>().Object;
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _settingService = MockRepository.GenerateMock<ISettingService>();
-            _cartRuleProvider = MockRepository.GenerateMock<ICartRuleProvider>();
+            _settingService = new Mock<ISettingService>().Object;
+            _cartRuleProvider = new Mock<ICartRuleProvider>().Object;
 
             //shipping
             _shippingSettings = new ShippingSettings();
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames = new List<string>();
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames.Add("FixedRateTestShippingRateComputationMethod");
-            _shippingMethodRepository = MockRepository.GenerateMock<IRepository<ShippingMethod>>();
-            _storeMappingRepository = MockRepository.GenerateMock<IRepository<StoreMapping>>();
+            _shippingMethodRepository = new Mock<IRepository<ShippingMethod>>().Object;
+            _storeMappingRepository = new Mock<IRepository<StoreMapping>>().Object;
 
             _shippingService = new ShippingService(
                 _shippingMethodRepository,
@@ -126,9 +126,9 @@ namespace SmartStore.Services.Tests.Orders
                 _services,
                 _cartRuleProvider);
 
-            _providerManager = MockRepository.GenerateMock<IProviderManager>();
-            _checkoutAttributeParser = MockRepository.GenerateMock<ICheckoutAttributeParser>();
-            _giftCardService = MockRepository.GenerateMock<IGiftCardService>();
+            _providerManager = new Mock<IProviderManager>().Object;
+            _checkoutAttributeParser = new Mock<ICheckoutAttributeParser>().Object;
+            _giftCardService = new Mock<IGiftCardService>().Object;
 
             //tax
             _taxSettings = new TaxSettings
@@ -141,18 +141,18 @@ namespace SmartStore.Services.Tests.Orders
                 DefaultTaxAddressId = 10
             };
 
-            _addressService = MockRepository.GenerateMock<IAddressService>();
-            _addressService.Expect(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Return(new Address { Id = _taxSettings.DefaultTaxAddressId });
-            _downloadService = MockRepository.GenerateMock<IDownloadService>();
-            _httpRequestBase = MockRepository.GenerateMock<HttpRequestBase>();
-            _geoCountryLookup = MockRepository.GenerateMock<IGeoCountryLookup>();
+            _addressService = new Mock<IAddressService>().Object;
+            Mock.Get(_addressService).Setup(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Returns(new Address { Id = _taxSettings.DefaultTaxAddressId });
+            _downloadService = new Mock<IDownloadService>().Object;
+            _httpContextAccessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+            _geoCountryLookup = new Mock<IGeoCountryLookup>().Object;
 
             _taxService = new TaxService(_addressService, _workContext, _taxSettings, _shoppingCartSettings, pluginFinder, _geoCountryLookup, this.ProviderManager);
 
             _rewardPointsSettings = new RewardPointsSettings();
 
             _priceCalcService = new PriceCalculationService(_discountService, _categoryService, _manufacturerService, _productAttributeParser, _productService,
-                _catalogSettings, _productAttributeService, _downloadService, _services, _httpRequestBase, _taxService, _taxSettings);
+                _catalogSettings, _productAttributeService, _downloadService, _services, _httpContextAccessor, _taxService, _taxSettings);
 
             _orderTotalCalcService = new OrderTotalCalculationService(_workContext, _storeContext,
                 _priceCalcService, _taxService, _shippingService, _providerManager,
@@ -203,8 +203,8 @@ namespace SmartStore.Services.Tests.Orders
             cart.ForEach(sci => sci.Item.Customer = customer);
             cart.ForEach(sci => sci.Item.CustomerId = customer.Id);
 
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             decimal discountAmount;
             Discount appliedDiscount;
@@ -267,8 +267,8 @@ namespace SmartStore.Services.Tests.Orders
             cart.ForEach(sci => sci.Item.Customer = customer);
             cart.ForEach(sci => sci.Item.CustomerId = customer.Id);
 
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             decimal discountAmount;
             Discount appliedDiscount;
@@ -339,10 +339,10 @@ namespace SmartStore.Services.Tests.Orders
                 DiscountAmount = 3,
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderSubTotal)).Return(new List<Discount> { discount1 });
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderSubTotal)).Returns(new List<Discount> { discount1 });
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             decimal discountAmount;
             Discount appliedDiscount;
@@ -416,10 +416,10 @@ namespace SmartStore.Services.Tests.Orders
                 DiscountAmount = 3,
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderSubTotal)).Return(new List<Discount> { discount1 });
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderSubTotal)).Returns(new List<Discount> { discount1 });
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             decimal discountAmount;
             Discount appliedDiscount;
@@ -866,8 +866,8 @@ namespace SmartStore.Services.Tests.Orders
                 DiscountAmount = 3,
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToShipping)).Return(new List<Discount>() { discount1 });
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToShipping)).Returns(new List<Discount>() { discount1 });
 
             var shipping = _orderTotalCalcService.GetShoppingCartShippingTotal(cart, false, out var taxRate, out var appliedDiscount);
             appliedDiscount.ShouldNotBeNull();
@@ -948,8 +948,8 @@ namespace SmartStore.Services.Tests.Orders
                 DiscountAmount = 3,
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToShipping)).Return(new List<Discount>() { discount1 });
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToShipping)).Returns(new List<Discount>() { discount1 });
 
 
             decimal taxRate = decimal.Zero;
@@ -1013,8 +1013,8 @@ namespace SmartStore.Services.Tests.Orders
             cart.ForEach(sci => sci.Item.CustomerId = customer.Id);
 
 
-            //_genericAttributeService.Expect(x => x.GetAttributesForEntity(customer.Id, "Customer"))
-            //	.Return(new List<GenericAttribute>()
+            //Mock.Get(_genericAttributeService).Setup(x => x.GetAttributesForEntity(customer.Id, "Customer"))
+            //	.Returns(new List<GenericAttribute>()
             //				{
             //					new GenericAttribute()
             //						{
@@ -1025,10 +1025,10 @@ namespace SmartStore.Services.Tests.Orders
             //							Value = "test1"
             //						}
             //				});
-            //_paymentService.Expect(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Return(20);
+            //Mock.Get(_paymentService).Setup(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Returns(20);
 
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             //56 - items, 10 - shipping (fixed), 20 - payment fee = 86
             //56 - items, 10 - shipping (fixed) = 66
@@ -1123,8 +1123,8 @@ namespace SmartStore.Services.Tests.Orders
 
 
 
-        //	_genericAttributeService.Expect(x => x.GetAttributesForEntity(customer.Id, "Customer"))
-        //		.Return(new List<GenericAttribute>()
+        //	Mock.Get(_genericAttributeService).Setup(x => x.GetAttributesForEntity(customer.Id, "Customer"))
+        //		.Returns(new List<GenericAttribute>()
         //					{
         //						new GenericAttribute()
         //							{
@@ -1135,9 +1135,9 @@ namespace SmartStore.Services.Tests.Orders
         //								Value = "test1"
         //							}
         //					});
-        //	_paymentService.Expect(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Return(20);
+        //	Mock.Get(_paymentService).Setup(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Returns(20);
 
-        //	_discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
+        //	Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
 
         //	decimal discountAmount;
         //	Discount appliedDiscount;
@@ -1199,8 +1199,8 @@ namespace SmartStore.Services.Tests.Orders
         //	cart.ForEach(sci => sci.Customer = customer);
         //	cart.ForEach(sci => sci.CustomerId = customer.Id);
 
-        //	_genericAttributeService.Expect(x => x.GetAttributesForEntity(customer.Id, "Customer"))
-        //		.Return(new List<GenericAttribute>()
+        //	Mock.Get(_genericAttributeService).Setup(x => x.GetAttributesForEntity(customer.Id, "Customer"))
+        //		.Returns(new List<GenericAttribute>()
         //					{
         //						new GenericAttribute()
         //							{
@@ -1211,9 +1211,9 @@ namespace SmartStore.Services.Tests.Orders
         //								Value = "test1"
         //							}
         //					});
-        //	_paymentService.Expect(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Return(20);
+        //	Mock.Get(_paymentService).Setup(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Returns(20);
 
-        //	_discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
+        //	Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
 
         //	decimal discountAmount;
         //	Discount appliedDiscount;
@@ -1277,8 +1277,8 @@ namespace SmartStore.Services.Tests.Orders
 
 
 
-        //	_genericAttributeService.Expect(x => x.GetAttributesForEntity(customer.Id, "Customer"))
-        //		.Return(new List<GenericAttribute>()
+        //	Mock.Get(_genericAttributeService).Setup(x => x.GetAttributesForEntity(customer.Id, "Customer"))
+        //		.Returns(new List<GenericAttribute>()
         //					{
         //						new GenericAttribute()
         //							{
@@ -1297,10 +1297,10 @@ namespace SmartStore.Services.Tests.Orders
         //								Value = true.ToString()
         //								}
         //					});
-        //	_paymentService.Expect(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Return(20);
+        //	Mock.Get(_paymentService).Setup(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Returns(20);
 
 
-        //	_discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
+        //	Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
 
         //	decimal discountAmount;
         //	Discount appliedDiscount;
@@ -1379,14 +1379,14 @@ namespace SmartStore.Services.Tests.Orders
                 DiscountAmount = 3,
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderTotal)).Return(new List<Discount>() { discount1 });
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToOrderTotal)).Returns(new List<Discount>() { discount1 });
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
 
-            //_genericAttributeService.Expect(x => x.GetAttributesForEntity(customer.Id, "Customer"))
-            //	.Return(new List<GenericAttribute>
+            //Mock.Get(_genericAttributeService).Setup(x => x.GetAttributesForEntity(customer.Id, "Customer"))
+            //	.Returns(new List<GenericAttribute>
             //	{
             //		new GenericAttribute
             //		{
@@ -1398,7 +1398,7 @@ namespace SmartStore.Services.Tests.Orders
             //		}
             //	});
 
-            //_paymentService.Expect(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Return(20);
+            //Mock.Get(_paymentService).Setup(ps => ps.GetAdditionalHandlingFee(cart, "test1")).Returns(20);
 
             // Shipping is taxable, payment fee is taxable
             _taxSettings.ShippingIsTaxable = true;

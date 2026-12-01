@@ -1,5 +1,5 @@
 ﻿using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Messages;
@@ -22,11 +22,11 @@ namespace SmartStore.Services.Tests.Messages
         [SetUp]
         public new void SetUp()
         {
-            _eventPublisher = MockRepository.GenerateStub<IEventPublisher>();
+            _eventPublisher = new Mock<IEventPublisher>().SetupAllProperties().Object;
             _services = new MockCommonServices { EventPublisher = _eventPublisher };
-            _subscriptionRepository = MockRepository.GenerateStub<IRepository<NewsLetterSubscription>>();
-            _customerRepository = MockRepository.GenerateStub<IRepository<Customer>>();
-            _dbContext = MockRepository.GenerateStub<IDbContext>();
+            _subscriptionRepository = new Mock<IRepository<NewsLetterSubscription>>().SetupAllProperties().Object;
+            _customerRepository = new Mock<IRepository<Customer>>().SetupAllProperties().Object;
+            _dbContext = new Mock<IDbContext>().SetupAllProperties().Object;
 
             _newsLetterSubscriptionService = new NewsLetterSubscriptionService(_subscriptionRepository, _customerRepository, _services);
         }
@@ -41,7 +41,7 @@ namespace SmartStore.Services.Tests.Messages
 
             _newsLetterSubscriptionService.InsertNewsLetterSubscription(subscription, true);
 
-            _services.EventPublisher.AssertWasCalled(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
+            Mock.Get(_services.EventPublisher).Verify(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
         }
 
         /// <summary>
@@ -54,7 +54,7 @@ namespace SmartStore.Services.Tests.Messages
 
             _newsLetterSubscriptionService.DeleteNewsLetterSubscription(subscription, true);
 
-            _services.EventPublisher.AssertWasCalled(x => x.Publish(new EmailUnsubscribedEvent(subscription.Email)));
+            Mock.Get(_services.EventPublisher).Verify(x => x.Publish(new EmailUnsubscribedEvent(subscription.Email)));
         }
 
         /// <summary>
@@ -66,14 +66,14 @@ namespace SmartStore.Services.Tests.Messages
         {
             //Prepare the original result
             var originalSubscription = new NewsLetterSubscription { Active = true, Email = "skyler@csharpwebdeveloper.com", StoreId = 1 };
-            _subscriptionRepository.Stub(m => m.GetById(Arg<object>.Is.Anything)).Return(originalSubscription);
+            Mock.Get(_subscriptionRepository).Setup(m => m.GetById(It.IsAny<object>())).Returns(originalSubscription);
 
             var subscription = new NewsLetterSubscription { Active = true, Email = "skyler@tetragensoftware.com", StoreId = 1 };
 
             _newsLetterSubscriptionService.UpdateNewsLetterSubscription(subscription, true);
 
-            _services.EventPublisher.AssertWasCalled(x => x.Publish(new EmailUnsubscribedEvent(originalSubscription.Email)));
-            _services.EventPublisher.AssertWasCalled(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
+            Mock.Get(_services.EventPublisher).Verify(x => x.Publish(new EmailUnsubscribedEvent(originalSubscription.Email)));
+            Mock.Get(_services.EventPublisher).Verify(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
         }
 
         /// <summary>
@@ -85,13 +85,13 @@ namespace SmartStore.Services.Tests.Messages
         {
             //Prepare the original result
             var originalSubscription = new NewsLetterSubscription { Active = false, Email = "skyler@csharpwebdeveloper.com", StoreId = 1 };
-            _subscriptionRepository.Stub(m => m.GetById(Arg<object>.Is.Anything)).Return(originalSubscription);
+            Mock.Get(_subscriptionRepository).Setup(m => m.GetById(It.IsAny<object>())).Returns(originalSubscription);
 
             var subscription = new NewsLetterSubscription { Active = true, Email = "skyler@csharpwebdeveloper.com", StoreId = 1 };
 
             _newsLetterSubscriptionService.UpdateNewsLetterSubscription(subscription, true);
 
-            _services.EventPublisher.AssertWasCalled(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
+            Mock.Get(_services.EventPublisher).Verify(x => x.Publish(new EmailSubscribedEvent(subscription.Email)));
         }
     }
 }
