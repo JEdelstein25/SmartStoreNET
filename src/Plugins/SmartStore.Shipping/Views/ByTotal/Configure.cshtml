@@ -1,8 +1,4 @@
-﻿@model ByTotalListModel
-@using SmartStore.Shipping.Models;
-@using SmartStore.Web.Framework;
-@using Telerik.Web.Mvc.UI;
-@using SmartStore.Web.Framework.UI
+@model ByTotalListModel
 @{
 	Layout = "";
 }
@@ -14,20 +10,8 @@
 	</button>
 </div>
 
-@using (Html.BeginForm())
-{
-	@Html.AntiForgeryToken()
-
-	@Html.SmartStore().TabStrip().Name("shipping-by-weight-edit").Style(TabsStyle.Material).Items(x =>
-	{
-		x.Add().Text(T("Plugins.Shipping.ByTotal.TabTitleGrid").Text).Content(TabGrid()).Selected(true);
-		x.Add().Text(T("Plugins.Shipping.ByTotal.TabTitleSettings").Text).Content(TabSettings());
-	})
-}
-
-@helper TabSettings()
-{
-	<table class="adminContent mb-5">
+@{
+	Func<dynamic, Microsoft.AspNetCore.Mvc.Razor.HelperResult> tabSettings = @<table class="adminContent mb-5">
 		<tr>
 			<td class="adminTitle">
 				@Html.SmartLabelFor(model => model.SmallQuantityThreshold)
@@ -64,20 +48,23 @@
 				@Html.ValidationMessageFor(model => model.LimitMethodsToCreated)
 			</td>
 		</tr>
-	</table>
-}
+	</table>;
 
-@helper TabGrid()
-{
-	<div>
-		@(Html.Telerik().Grid<ByTotalModel>()
+	var gridCommands =
+		"<a href=\"#addrecord-window\" id=\"addrecord-button\" data-toggle=\"modal\" class=\"btn btn-primary\">" +
+			"<i class=\"fa fa-plus\"></i> " +
+			"<span>" + Html.Encode(T("Plugins.Shipping.ByTotal.AddNewRecordTitle").Text) + "</span>" +
+		"</a>";
+
+	Func<dynamic, Microsoft.AspNetCore.Mvc.Razor.HelperResult> tabGrid = @<div>
+		@(Html.SmartStore().Grid<ByTotalModel>()
 		.Name("shipping-bytotal-grid")
 		.DataKeys(keys => keys.Add(x => x.Id).RouteKey("Id"))
 		.DataBinding(dataBinding => dataBinding
 			.Ajax()
-				.Select("RatesList", "ByTotal", new RouteValueDictionary() { { "area", "SmartStore.Shipping" } })
-				.Update("RateUpdate", "ByTotal", new RouteValueDictionary() { { "area", "SmartStore.Shipping" } })
-				.Delete("RateDelete", "ByTotal", new RouteValueDictionary() { { "area", "SmartStore.Shipping" } })
+				.Select("RatesList", "ByTotal", new { area = "SmartStore.Shipping" })
+				.Update("RateUpdate", "ByTotal", new { area = "SmartStore.Shipping" })
+				.Delete("RateDelete", "ByTotal", new { area = "SmartStore.Shipping" })
 		)
 		.Columns(columns =>
 		{
@@ -104,8 +91,7 @@
 			columns.Bound(x => x.UsePercentage)
 				.Centered()
 				.Width("7.33%")
-				.Template(item => @Html.SymbolForBool(item.UsePercentage))
-				.ClientTemplate(@Html.SymbolForBool("UsePercentage"));
+				.ClientTemplate(Html.SymbolForBool("UsePercentage"));
 			columns.Bound(x => x.ShippingChargePercentage)
 				.Width("7.33%")
 				.Format("{0:0.00}");
@@ -126,18 +112,21 @@
 		})
 		.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 		.Editable(x => x.Mode(GridEditMode.InLine))
-		.ToolBar(commands => commands.Template(ShippingByTotalGridCommands))
+		.ToolBar(commands => commands.Template(gridCommands))
 		.PreserveGridState()
 		.EnableCustomBinding(true))
-	</div>
+	</div>;
 }
 
-@helper ShippingByTotalGridCommands(Grid<ByTotalModel> grid)
+@using (Html.BeginForm())
 {
-	<a href="#addrecord-window" id="addrecord-button" data-toggle="modal" class="t-button t-button-primary">
-		<i class="fa fa-plus"></i>
-		<span>@T("Plugins.Shipping.ByTotal.AddNewRecordTitle")</span>
-	</a>
+	@Html.AntiForgeryToken()
+
+	@(Html.SmartStore().TabStrip().Name("shipping-by-weight-edit").Style(TabsStyle.Material).Items(x =>
+	{
+		x.Add().Text(T("Plugins.Shipping.ByTotal.TabTitleGrid").Text).Content(tabGrid).Selected(true);
+		x.Add().Text(T("Plugins.Shipping.ByTotal.TabTitleSettings").Text).Content(tabSettings);
+	}))
 }
 
 <script>
@@ -169,12 +158,12 @@
             $.ajax({
                 cache: false,
                 type: 'POST',
-                url: '@Url.Action("AddShippingRate")',
+                url: '@Url.Action("AddShippingRate", "ByTotal", new { area = "SmartStore.Shipping" })',
 				data: form.serialize(),
                 dataType: 'json',
                 success: function (data) {
                     var shippingByTotalGrid = $("#shipping-bytotal-grid");
-                    shippingByTotalGrid.data('tGrid').ajaxRequest();
+                    shippingByTotalGrid.data('smartGrid').ajaxRequest();
                 },
                 error: function (xhr, ajaxOptions, thrownError) {
                     alert('Failed to add record.');
@@ -189,6 +178,7 @@
 	});
 </script>
     
+@* Rendered into the page-end zone: an inline component flush is a synchronous write under Kestrel (see #32). *@
 @{Html.SmartStore().Window()
     .Name("addrecord-window")
 	.Size(WindowSize.Large)
@@ -219,7 +209,7 @@
 						{
 							@class = "form-control country-input country-selector",
 							data_region_control_selector = "#AddStateProvinceId",
-							data_states_ajax_url = Url.Action("GetStatesByCountryId", "Country", new RouteValueDictionary { { "area", "Admin" } }),
+							data_states_ajax_url = Url.Action("GetStatesByCountryId", "Country", new { area = "Admin" }),
 							data_addAsterisk = "true",
 							data_addEmptyStateIfRequired = "false"
 						})

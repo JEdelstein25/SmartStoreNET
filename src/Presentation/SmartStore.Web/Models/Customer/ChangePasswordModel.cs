@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Localization;
 using SmartStore.Web.Framework;

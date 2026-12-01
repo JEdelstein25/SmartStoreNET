@@ -1,4 +1,5 @@
-﻿using System.Web.Routing;
+﻿using Microsoft.AspNetCore.Routing;
+using SmartStore.Core.Data;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Routing;
 using SmartStore.Web.Framework.Seo;
@@ -7,13 +8,14 @@ namespace SmartStore.Web.Infrastructure
 {
     public partial class SeoRoutes : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            // Main generic path route
-            routes.MapGenericPathRoute("GenericUrl",
-                "{*generic_se_name}",
-                new { controller = "Common", action = "GenericUrl" },
-                new[] { "SmartStore.Web.Controllers" });
+            // Main generic path route: resolves SEO slugs to the controller actions registered below.
+            // Slugs are URL records in the database, so an uninstalled shop has none.
+            if (DataSettings.DatabaseIsInstalled())
+            {
+                routes.MapGenericPathRoute();
+            }
 
             GenericPathRoute.RegisterPaths(
                 new GenericPath
@@ -21,42 +23,54 @@ namespace SmartStore.Web.Infrastructure
                     EntityName = "Product",
                     IdParamName = "productid",
                     Order = int.MinValue,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("Product"), new { controller = "Product", action = "ProductDetails" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "Product",
+                    Action = "ProductDetails",
+                    Pattern = UrlTemplateFor("Product")
                 },
                 new GenericPath
                 {
                     EntityName = "Category",
                     IdParamName = "categoryid",
                     Order = int.MinValue + 1,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("Category"), new { controller = "Catalog", action = "Category" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "Catalog",
+                    Action = "Category",
+                    Pattern = UrlTemplateFor("Category")
                 },
                 new GenericPath
                 {
                     EntityName = "Manufacturer",
                     IdParamName = "manufacturerid",
                     Order = int.MinValue + 2,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("Manufacturer"), new { controller = "Catalog", action = "Manufacturer" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "Catalog",
+                    Action = "Manufacturer",
+                    Pattern = UrlTemplateFor("Manufacturer")
                 },
                 new GenericPath
                 {
                     EntityName = "Topic",
                     IdParamName = "topicId",
                     Order = int.MinValue + 3,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("Topic"), new { controller = "Topic", action = "TopicDetails" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "Topic",
+                    Action = "TopicDetails",
+                    Pattern = UrlTemplateFor("Topic")
                 },
                 new GenericPath
                 {
                     EntityName = "NewsItem",
                     IdParamName = "newsItemId",
                     Order = int.MinValue + 4,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("NewsItem"), new { controller = "News", action = "NewsItem" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "News",
+                    Action = "NewsItem",
+                    Pattern = UrlTemplateFor("NewsItem")
                 },
                 new GenericPath
                 {
                     EntityName = "BlogPost",
                     IdParamName = "blogPostId",
                     Order = int.MinValue + 5,
-                    Route = routes.CreateLocalizedRoute(UrlTemplateFor("BlogPost"), new { controller = "Blog", action = "BlogPost" }, new[] { "SmartStore.Web.Controllers" })
+                    Controller = "Blog",
+                    Action = "BlogPost",
+                    Pattern = UrlTemplateFor("BlogPost")
                 }
             );
 

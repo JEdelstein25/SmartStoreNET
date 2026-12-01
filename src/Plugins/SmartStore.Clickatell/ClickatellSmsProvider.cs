@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SmartStore.Core.Logging;
@@ -17,15 +19,18 @@ namespace SmartStore.Clickatell
         private readonly ClickatellSettings _clickatellSettings;
         private readonly ILocalizationService _localizationService;
         private readonly ILogger _logger;
+        private readonly IHttpClientFactory _httpClientFactory;
 
         public ClickatellSmsProvider(
             ClickatellSettings clickatellSettings,
             ILocalizationService localizationService,
-            ILogger logger)
+            ILogger logger,
+            IHttpClientFactory httpClientFactory)
         {
             _clickatellSettings = clickatellSettings;
             _localizationService = localizationService;
             _logger = logger;
+            _httpClientFactory = httpClientFactory;
         }
 
         public static string SystemName => "SmartStore.Clickatell";
@@ -57,64 +62,49 @@ namespace SmartStore.Clickatell
                 return;
 
             string error = null;
-            HttpWebResponse webResponse = null;
+            HttpStatusCode? statusCode = null;
+            string rawResponse = null;
 
             try
             {
                 // https://www.clickatell.com/developers/api-documentation/rest-api-request-parameters/
-                var request = (HttpWebRequest)WebRequest.Create("https://platform.clickatell.com/messages");
-                request.Method = "POST";
-                request.Accept = "application/json";
-                request.ContentType = "application/json";
-                request.Headers["Authorization"] = _clickatellSettings.ApiId;
-
                 var data = new Dictionary<string, object>
                 {
                     { "content", text },
                     { "to", _clickatellSettings.PhoneNumber.SplitSafe(";") }
                 };
 
-                var json = JsonConvert.SerializeObject(data);
-
                 // UTF8 is default encoding
-                var bytes = Encoding.UTF8.GetBytes(json);
-                request.ContentLength = bytes.Length;
+                var content = new ByteArrayContent(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(data)));
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-                using (var stream = request.GetRequestStream())
-                {
-                    stream.Write(bytes, 0, bytes.Length);
-                }
+                using var request = new HttpRequestMessage(HttpMethod.Post, "https://platform.clickatell.com/messages") { Content = content };
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                request.Headers.TryAddWithoutValidation("Authorization", _clickatellSettings.ApiId);
 
-                webResponse = request.GetResponse() as HttpWebResponse;
-            }
-            catch (WebException wexc)
-            {
-                webResponse = wexc.Response as HttpWebResponse;
+                var client = _httpClientFactory.CreateClient();
+                using var response = client.Send(request);
+                using var reader = new StreamReader(response.Content.ReadAsStream(), Encoding.UTF8);
+
+                statusCode = response.StatusCode;
+                rawResponse = reader.ReadToEnd();
             }
             catch (Exception exception)
             {
                 error = exception.ToString();
             }
 
-            if (webResponse != null)
+            if (statusCode == HttpStatusCode.OK || statusCode == HttpStatusCode.Accepted)
             {
-                using (var reader = new StreamReader(webResponse.GetResponseStream(), Encoding.UTF8))
-                {
-                    var rawResponse = reader.ReadToEnd();
+                var response = JObject.Parse(rawResponse);
 
-                    if (webResponse.StatusCode == HttpStatusCode.OK || webResponse.StatusCode == HttpStatusCode.Accepted)
-                    {
-                        dynamic response = JObject.Parse(rawResponse);
-
-                        error = (string)response.error;
-                        if (error.IsEmpty() && response.messages != null)
-                            error = response.messages[0].error;
-                    }
-                    else
-                    {
-                        error = rawResponse;
-                    }
-                }
+                error = (string)response["error"];
+                if (error.IsEmpty())
+                    error = (string)response.SelectToken("messages[0].error");
+            }
+            else if (statusCode != null)
+            {
+                error = rawResponse;
             }
 
             if (error.HasValue())

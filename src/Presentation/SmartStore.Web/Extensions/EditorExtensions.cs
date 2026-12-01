@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core;
 using SmartStore.Core.Infrastructure;
 
@@ -8,7 +9,7 @@ namespace SmartStore.Web
 {
     public static class EditorExtensions
     {
-        public static MvcHtmlString BBCodeEditor<TModel>(this HtmlHelper<TModel> html, string name)
+        public static IHtmlContent BBCodeEditor<TModel>(this IHtmlHelper<TModel> html, string name)
         {
             var sb = new StringBuilder();
 
@@ -26,7 +27,7 @@ namespace SmartStore.Web
             sb.Append("</script>");
             sb.Append(Environment.NewLine);
 
-            return MvcHtmlString.Create(sb.ToString());
+            return new HtmlString(sb.ToString());
         }
     }
 }

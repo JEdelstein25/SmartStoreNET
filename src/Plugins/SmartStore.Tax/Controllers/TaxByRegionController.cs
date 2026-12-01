@@ -1,5 +1,6 @@
 ﻿using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Tax;
 using SmartStore.Services.Directory;
@@ -9,10 +10,11 @@ using SmartStore.Tax.Models;
 using SmartStore.Tax.Services;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Tax.Controllers
 {
+    [Area("SmartStore.Tax")]
     [AdminAuthorize]
     public class TaxByRegionController : PluginControllerBase
     {
@@ -90,7 +92,7 @@ namespace SmartStore.Tax.Controllers
             .ToList();
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var model = new ByRegionTaxRateListModel();
             PrepareModel(model);
@@ -103,8 +105,8 @@ namespace SmartStore.Tax.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult RatesList(GridCommand command)
+        [HttpPost]
+        public IActionResult RatesList(GridCommand command)
         {
             var model = new ByRegionTaxRateListModel();
             PrepareModel(model);
@@ -115,14 +117,10 @@ namespace SmartStore.Tax.Controllers
                 Total = model.TaxRates.Count
             };
 
-            return new JsonResult
-            {
-                Data = data
-            };
+            return Json(data);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateUpdate(ByRegionTaxRateModel model, GridCommand command)
+        public IActionResult RateUpdate(ByRegionTaxRateModel model, GridCommand command)
         {
             var taxRate = _taxRateService.GetTaxRateById(model.Id);
             taxRate.Zip = model.Zip == "*" ? null : model.Zip;
@@ -132,8 +130,7 @@ namespace SmartStore.Tax.Controllers
             return RatesList(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateDelete(int id, GridCommand command)
+        public IActionResult RateDelete(int id, GridCommand command)
         {
             var taxRate = _taxRateService.GetTaxRateById(id);
             _taxRateService.DeleteTaxRate(taxRate);
@@ -142,14 +139,14 @@ namespace SmartStore.Tax.Controllers
         }
 
         [HttpPost]
-        public ActionResult Configure(ByRegionTaxRateListModel model)
+        public IActionResult Configure(ByRegionTaxRateListModel model)
         {
             return Configure();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult AddTaxByRegionRecord(ByRegionTaxRateListModel model)
+        public IActionResult AddTaxByRegionRecord(ByRegionTaxRateListModel model)
         {
             if (!ModelState.IsValid)
             {

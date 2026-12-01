@@ -1,5 +1,5 @@
 ﻿using System;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Models.PrivateMessages

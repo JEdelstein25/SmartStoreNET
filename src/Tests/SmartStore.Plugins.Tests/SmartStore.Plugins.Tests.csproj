@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for the plugins, one folder per plugin. Database tests use TestDatabase from SmartStore.Data.Tests (SMARTSTORE_TEST_DB). -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Plugins.Tests</RootNamespace>
+    <AssemblyName>SmartStore.Plugins.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Plugins\SmartStore.Shipping\SmartStore.Shipping.csproj" />
+    <ProjectReference Include="..\..\Plugins\SmartStore.ShippingByWeight\SmartStore.ShippingByWeight.csproj" />
+    <ProjectReference Include="..\SmartStore.Data.Tests\SmartStore.Data.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

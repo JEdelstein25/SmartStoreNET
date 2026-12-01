@@ -30,12 +30,16 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/SmartStore.Core.Tests/SmartStore.Core.Tests.csproj" />
     <Project Path="Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj" />
+    <Project Path="Tests/SmartStore.GoogleMerchantCenter.Tests/SmartStore.GoogleMerchantCenter.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Plugins.Tests/SmartStore.Plugins.Tests.csproj" />
     <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Testing/SmartStore.Services.Testing.csproj" />
     <Project Path="Tests/SmartStore.Web.Framework.Tests/SmartStore.Web.Framework.Tests.csproj" />
+    <Project Path="Tests/SmartStore.FacebookAuth.Tests/SmartStore.FacebookAuth.Tests.csproj" />
     <Project Path="Tests/SmartStore.Web.Tests/SmartStore.Web.Tests.csproj" />
     <Project Path="Tests/SmartStore.Admin.Tests/SmartStore.Admin.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Clickatell.Tests/SmartStore.Clickatell.Tests.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/SmartStore.Packager/SmartStore.Packager.csproj" />

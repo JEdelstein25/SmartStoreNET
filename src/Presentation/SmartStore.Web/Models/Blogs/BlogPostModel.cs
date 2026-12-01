@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Core.Domain.Blogs;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Models.Common;

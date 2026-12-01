@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Services.Catalog.Modelling;
@@ -157,7 +158,7 @@ namespace SmartStore.Web.Models.ShoppingCart
                 return CheckoutAttributeQueryItem.CreateKey(Id);
             }
 
-            public override string GetFileUploadUrl(UrlHelper url)
+            public override string GetFileUploadUrl(IUrlHelper url)
             {
                 return url.Action("UploadFileCheckoutAttribute", "ShoppingCart", new { controlId = BuildControlId() });
             }
