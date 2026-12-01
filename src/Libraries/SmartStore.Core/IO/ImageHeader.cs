@@ -5,6 +5,14 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
+using MetadataExtractor;
+using MetadataExtractor.Formats.Bmp;
+using MetadataExtractor.Formats.Exif;
+using MetadataExtractor.Formats.Gif;
+using MetadataExtractor.Formats.Ico;
+using MetadataExtractor.Formats.Jpeg;
+using MetadataExtractor.Formats.Png;
+using MetadataExtractor.Formats.WebP;
 
 namespace SmartStore.Core.IO
 {
@@ -108,7 +116,15 @@ namespace SmartStore.Core.IO
 
                 using (var reader = new BinaryReader(input, Encoding.Unicode, true))
                 {
-                    return GetDimensions(reader);
+                    try
+                    {
+                        return GetDimensions(reader);
+                    }
+                    catch (Exception ex)
+                    {
+                        input.Seek(0, SeekOrigin.Begin);
+                        return GetDimensionsFromMetadata(input, ex);
+                    }
                 }
             }
             finally
@@ -154,6 +170,50 @@ namespace SmartStore.Core.IO
             }
 
             throw new UnknownImageFormatException("binaryReader");
+        }
+
+        /// <summary>
+        /// Reads the dimensions with MetadataExtractor when the fast header parsers fail,
+        /// e.g. for TIFF, ICO, WebP or JPEGs with markers the JPEG parser rejects.
+        /// </summary>
+        /// <exception cref="UnknownImageFormatException">MetadataExtractor found no dimensions either.</exception>
+        private static Size GetDimensionsFromMetadata(Stream input, Exception parserException)
+        {
+            IReadOnlyList<MetadataExtractor.Directory> directories;
+            try
+            {
+                directories = ImageMetadataReader.ReadMetadata(input);
+            }
+            catch (Exception ex)
+            {
+                throw new UnknownImageFormatException(nameof(input), ex);
+            }
+
+            foreach (var directory in directories)
+            {
+                var (widthTag, heightTag) = directory switch
+                {
+                    JpegDirectory => (JpegDirectory.TagImageWidth, JpegDirectory.TagImageHeight),
+                    PngDirectory => (PngDirectory.TagImageWidth, PngDirectory.TagImageHeight),
+                    GifHeaderDirectory => (GifHeaderDirectory.TagImageWidth, GifHeaderDirectory.TagImageHeight),
+                    BmpHeaderDirectory => (BmpHeaderDirectory.TagImageWidth, BmpHeaderDirectory.TagImageHeight),
+                    IcoDirectory => (IcoDirectory.TagImageWidth, IcoDirectory.TagImageHeight),
+                    WebPDirectory => (WebPDirectory.TagImageWidth, WebPDirectory.TagImageHeight),
+                    ExifIfd0Directory => (ExifDirectoryBase.TagImageWidth, ExifDirectoryBase.TagImageHeight),
+                    _ => (-1, -1)
+                };
+
+                if (widthTag >= 0
+                    && directory.TryGetInt32(widthTag, out var width)
+                    && directory.TryGetInt32(heightTag, out var height)
+                    && width > 0
+                    && height > 0)
+                {
+                    return new Size(width, height);
+                }
+            }
+
+            throw new UnknownImageFormatException(nameof(input), parserException);
         }
 
         private static Size GetDimensionsFromSvg(Stream input)
