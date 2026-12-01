@@ -17,6 +17,13 @@ install_packages() {
   local missing=()
   command -v psql >/dev/null || missing+=(postgresql-client)
   command -v bzip2 >/dev/null || missing+=(bzip2)
+  # Native libraries for wkhtmltopdf (Haukcode.WkHtmlToPdfDotNet), which renders invoice and
+  # packing-slip PDFs. On Debian, libjpeg.so.62 comes from libjpeg62-turbo (Ubuntu: libjpeg62).
+  local ldcache
+  ldcache="$(/sbin/ldconfig -p)"
+  grep -q 'libjpeg\.so\.62 ' <<<"$ldcache" || missing+=(libjpeg62-turbo)
+  grep -q 'libXrender\.so\.1 ' <<<"$ldcache" || missing+=(libxrender1)
+  grep -q 'libfontconfig\.so\.1 ' <<<"$ldcache" || missing+=(libfontconfig1)
   if ((${#missing[@]})); then
     step "apt-get install ${missing[*]}"
     sudo apt-get update -qq
