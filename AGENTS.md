@@ -8,9 +8,12 @@ This repository is being migrated: SmartStoreNET, from .NET Framework 4.7.2 with
 - The lead (`code-migration:lead`) owns the brief, the sections, the dependencies between sections, and the decisions that span them.
 - A section lead (`code-migration:section`) owns one section: it plans the section's issues and starts one worker per issue with `create_thread`.
 - A worker (`code-migration:worker`) does one issue and starts no threads.
-- Threads that build the environments the two systems are compared on load `code-migration:environments`.
 
 Load the skill your first message names before you do anything else.
+
+### Environment
+
+Every orb of this repository starts ready to build, test, and run both the legacy and the new system, through `.agents/setup` and `.amp/services.yaml`. Change them with the `code-migration:environments` skill, in the same PR as the change that needs it. The legacy app runs on Windows and is checked through the Azure Windows VM recorded in the "Services and dev instances" note.
 
 ### Rules for every thread
 

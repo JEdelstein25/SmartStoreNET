@@ -1,11 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Hosting;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Admin.Models.Themes;
 using SmartStore.Collections;
 using SmartStore.Core.Domain.Themes;
+using SmartStore.Core.IO;
 using SmartStore.Core.Security;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Themes;
@@ -25,17 +30,20 @@ namespace SmartStore.Admin.Controllers
         private readonly IThemeVariablesService _themeVarService;
         private readonly IThemeContext _themeContext;
         private readonly IAssetCache _assetCache;
+        private readonly IVirtualPathProvider _vpp;
 
         public ThemeController(
             IThemeRegistry themeRegistry,
             IThemeVariablesService themeVarService,
             IThemeContext themeContext,
-            IAssetCache assetCache)
+            IAssetCache assetCache,
+            IVirtualPathProvider vpp)
         {
             _themeVarService = themeVarService;
             _themeRegistry = themeRegistry;
             _themeContext = themeContext;
             _assetCache = assetCache;
+            _vpp = vpp;
         }
 
         #region Methods
@@ -105,7 +113,7 @@ namespace SmartStore.Admin.Controllers
                 State = manifest.State,
             };
 
-            model.IsConfigurable = HostingEnvironment.VirtualPathProvider.FileExists("{0}{1}/Views/Shared/ConfigureTheme.cshtml".FormatInvariant(manifest.Location.EnsureEndsWith("/"), manifest.ThemeName));
+            model.IsConfigurable = _vpp.FileExists("{0}{1}/Views/Shared/ConfigureTheme.cshtml".FormatInvariant(manifest.Location.EnsureEndsWith("/"), manifest.ThemeName));
 
             return model;
         }
@@ -113,7 +121,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ActionName("List")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Theme.Update)]
-        public ActionResult ListPost(ThemeListModel model, FormCollection form)
+        public ActionResult ListPost(ThemeListModel model, IFormCollection form)
         {
             var themeSettings = Services.Settings.LoadSetting<ThemeSettings>(model.StoreId);
 
@@ -127,8 +135,10 @@ namespace SmartStore.Admin.Controllers
                 });
             }
 
-            var bundlingOnNow = themeSettings.BundleOptimizationEnabled == 2 || (themeSettings.BundleOptimizationEnabled == 0 && !HttpContext.IsDebuggingEnabled);
-            var bundlingOnFuture = model.BundleOptimizationEnabled == 2 || (model.BundleOptimizationEnabled == 0 && !HttpContext.IsDebuggingEnabled);
+            // "Auto" bundles everywhere but in the Development environment (AssetOptimization.IsEnabled).
+            var isDevelopment = HttpContext.RequestServices.GetService<IWebHostEnvironment>()?.IsDevelopment() == true;
+            var bundlingOnNow = themeSettings.BundleOptimizationEnabled == 2 || (themeSettings.BundleOptimizationEnabled == 0 && !isDevelopment);
+            var bundlingOnFuture = model.BundleOptimizationEnabled == 2 || (model.BundleOptimizationEnabled == 0 && !isDevelopment);
             if (bundlingOnNow != bundlingOnFuture)
             {
                 // Clear asset cache, otherwise we get problems with postprocessing, minification etc.
@@ -167,7 +177,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Theme.Update)]
-        public ActionResult Configure(string theme, int storeId, IDictionary<string, object> values, bool continueEditing)
+        public ActionResult Configure(string theme, int storeId, IDictionary<string, string> values, bool continueEditing)
         {
             if (!_themeRegistry.ThemeManifestExists(theme))
             {
@@ -176,8 +186,7 @@ namespace SmartStore.Admin.Controllers
 
             try
             {
-                values = FixThemeVarValues(values);
-                _themeVarService.SaveThemeVariables(theme, storeId, values);
+                _themeVarService.SaveThemeVariables(theme, storeId, FixThemeVarValues(values));
 
                 Services.CustomerActivity.InsertActivity("EditThemeVars", T("ActivityLog.EditThemeVars"), theme);
 
@@ -190,7 +199,8 @@ namespace SmartStore.Admin.Controllers
             catch (ThemeValidationException ex)
             {
                 TempData["SassParsingError"] = ex.Message.Trim().TrimStart('\r', '\n', '/', '*').TrimEnd('*', '/', '\r', '\n');
-                TempData["OverriddenThemeVars"] = ex.AttemptedVars;
+                // Cookie TempData serializes IDictionary<string, string>, not IDictionary<string, object>.
+                TempData["OverriddenThemeVars"] = ex.AttemptedVars.ToDictionary(x => x.Key, x => x.Value?.ToString());
                 NotifyError(T("Admin.Configuration.Themes.Notifications.ConfigureError"));
             }
             catch (Exception ex)
@@ -202,30 +212,11 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("Configure", new { theme, storeId });
         }
 
-        private IDictionary<string, object> FixThemeVarValues(IDictionary<string, object> values)
+        // MVC 5 bound each posted value as string[] (a checkbox posts its hidden "false" too) and the first one counted.
+        // ASP.NET Core binds IDictionary<string, string> with the first value of each key, so only nulls (empty inputs) need fixing.
+        private static IDictionary<string, object> FixThemeVarValues(IDictionary<string, string> values)
         {
-            var fixedDict = new Dictionary<string, object>();
-
-            foreach (var kvp in values)
-            {
-                var value = kvp.Value;
-
-                var strValue = string.Empty;
-
-                var arrValue = value as string[];
-                if (arrValue != null)
-                {
-                    strValue = strValue = arrValue.Length > 0 ? arrValue[0] : value.ToString();
-                }
-                else
-                {
-                    strValue = value.ToString();
-                }
-
-                fixedDict[kvp.Key] = strValue;
-            }
-
-            return fixedDict;
+            return values.ToDictionary(x => x.Key, x => (object)(x.Value ?? string.Empty));
         }
 
         [Permission(Permissions.Configuration.Theme.Update)]
@@ -250,20 +241,17 @@ namespace SmartStore.Admin.Controllers
 
             Services.CustomerActivity.InsertActivity("ResetThemeVars", T("ActivityLog.ResetThemeVars"), theme);
 
-            return new JsonResult
+            return Json(new
             {
-                Data = new
-                {
-                    success = true,
-                    Message = T("Admin.Configuration.Themes.Notifications.ResetSuccess").Text
-                }
-            };
+                success = true,
+                Message = T("Admin.Configuration.Themes.Notifications.ResetSuccess").Text
+            });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Theme.Update)]
-        public ActionResult ImportVariables(string theme, int storeId, FormCollection form)
+        public ActionResult ImportVariables(string theme, int storeId, IFormCollection form)
         {
             if (!_themeRegistry.ThemeManifestExists(theme))
             {
@@ -272,11 +260,11 @@ namespace SmartStore.Admin.Controllers
 
             try
             {
-                var file = Request.Files["importxmlfile"];
-                if (file != null && file.ContentLength > 0)
+                var file = Request.HasFormContentType ? Request.Form.Files["importxmlfile"] : null;
+                if (file != null && file.Length > 0)
                 {
                     int importedCount = 0;
-                    importedCount = _themeVarService.ImportVariables(theme, storeId, file.InputStream.AsString());
+                    importedCount = _themeVarService.ImportVariables(theme, storeId, file.OpenReadStream().AsString());
 
                     try
                     {
@@ -301,7 +289,7 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost]
         [Permission(Permissions.Configuration.Theme.Read)]
-        public ActionResult ExportVariables(string theme, int storeId, FormCollection form)
+        public ActionResult ExportVariables(string theme, int storeId, IFormCollection form)
         {
             if (!_themeRegistry.ThemeManifestExists(theme))
             {
@@ -374,7 +362,7 @@ namespace SmartStore.Admin.Controllers
 
             if (!_themeRegistry.ThemeManifestExists(theme))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             using (HttpContext.PreviewModeCookie())
@@ -383,9 +371,10 @@ namespace SmartStore.Admin.Controllers
                 Services.StoreContext.SetPreviewStore(storeId);
             }
 
-            if (returnUrl.IsEmpty() && Request.UrlReferrer != null && Request.UrlReferrer.ToString().Length > 0)
+            var referrer = Request.GetTypedHeaders().Referer;
+            if (returnUrl.IsEmpty() && referrer != null && referrer.ToString().Length > 0)
             {
-                returnUrl = Request.UrlReferrer.ToString();
+                returnUrl = referrer.ToString();
             }
 
             TempData["PreviewModeReturnUrl"] = returnUrl;
@@ -417,7 +406,7 @@ namespace SmartStore.Admin.Controllers
             var themeSettings = Services.Settings.LoadSetting<ThemeSettings>(currentStore.Id);
             ViewBag.DisableApply = themeSettings.DefaultTheme.IsCaseInsensitiveEqual(currentTheme.ThemeName);
             var cookie = Request.Cookies["sm:PreviewToolOpen"];
-            ViewBag.ToolOpen = cookie != null ? cookie.Value.ToBool() : false;
+            ViewBag.ToolOpen = cookie != null ? cookie.ToBool() : false;
 
             return PartialView();
         }
