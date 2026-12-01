@@ -1,19 +1,17 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.ShippingByWeight
 {
     public partial class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            routes.MapRoute("SmartStore.ShippingByWeight",
-                 "Plugins/ShippingByWeight/{action}",
-                 new { controller = "ShippingByWeight", action = "Configure" },
-                 new[] { "SmartStore.ShippingByWeight.Controllers" }
-            )
-            .DataTokens["area"] = "SmartStore.ShippingByWeight";
+            routes.MapAreaControllerRoute("SmartStore.ShippingByWeight",
+                "SmartStore.ShippingByWeight",
+                "Plugins/ShippingByWeight/{action=Configure}",
+                new { controller = "ShippingByWeight" });
         }
 
         public int Priority => 0;
