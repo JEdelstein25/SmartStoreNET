@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
-using System.Web;
-using System.Web.Hosting;
 using Autofac;
 using Autofac.Builder;
 using Autofac.Core;
 using Autofac.Core.Registration;
-using Autofac.Integration.Mvc;
-using Autofac.Integration.WebApi;
+using Autofac.Core.Resolving.Pipeline;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Async;
@@ -21,7 +20,6 @@ using SmartStore.Core.Data.Hooks;
 using SmartStore.Core.Domain.DataExchange;
 using SmartStore.Core.Email;
 using SmartStore.Core.Events;
-using SmartStore.Core.Fakes;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.IO;
@@ -86,19 +84,12 @@ using SmartStore.Services.Topics;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
-using SmartStore.Web.Framework.Bundling;
-using SmartStore.Web.Framework.Controllers;
-using SmartStore.Web.Framework.Filters;
-using SmartStore.Web.Framework.Localization;
-using SmartStore.Web.Framework.Plugins;
-using SmartStore.Web.Framework.Routing;
-using SmartStore.Web.Framework.Theming;
-using SmartStore.Web.Framework.Theming.Assets;
-using SmartStore.Web.Framework.UI;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
 using Module = Autofac.Module;
 
+// Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
+// with the task that ports them: #120 Telerik grid, #149 controllers and filters, #151 routing,
+// #152 localization helpers, #154 theming, #155 bundling and assets, #156 UI components,
+// #157 menus and widgets, #158 plugins, #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
 {
     public class DependencyRegistrar : IDependencyRegistrar
@@ -108,7 +99,7 @@ namespace SmartStore.Web.Framework
             // plugins
             var pluginFinder = PluginFinder.Current;
             builder.RegisterInstance(pluginFinder);
-            builder.RegisterType<PluginMediator>();
+            // #158: builder.RegisterType<PluginMediator>();
 
             // modules
             builder.RegisterModule(new CoreModule(typeFinder));
@@ -118,9 +109,10 @@ namespace SmartStore.Web.Framework
             builder.RegisterModule(new SearchModule());
             builder.RegisterModule(new LocalizationModule());
             builder.RegisterModule(new MessagingModule());
-            builder.RegisterModule(new WebModule(typeFinder));
-            builder.RegisterModule(new WebApiModule(typeFinder));
-            builder.RegisterModule(new UiModule(typeFinder));
+            builder.RegisterModule(new WebModule());
+            // #159 and section #22: the WebApiModule registered the API controllers and WebApiConfigurationPublisher,
+            // and injected the Repository and Service properties of WebApiEntityController<,> (see git history).
+            builder.RegisterModule(new UiModule());
             builder.RegisterModule(new IOModule());
             builder.RegisterModule(new PackagingModule());
             builder.RegisterModule(new ProvidersModule(typeFinder, pluginFinder));
@@ -149,131 +141,131 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<ApplicationEnvironment>().As<IApplicationEnvironment>().SingleInstance();
 
             // sources
-            builder.RegisterGeneric(typeof(WorkValues<>)).InstancePerRequest();
+            builder.RegisterGeneric(typeof(WorkValues<>)).InstancePerLifetimeScope();
             builder.RegisterSource(new SettingsSource());
             builder.RegisterSource(new WorkSource());
 
             // Logging stuff
-            builder.RegisterType<Notifier>().As<INotifier>().InstancePerRequest();
-            builder.RegisterType<DbLogService>().As<ILogService>().InstancePerRequest();
-            builder.RegisterType<CustomerActivityService>().As<ICustomerActivityService>().InstancePerRequest();
+            builder.RegisterType<Notifier>().As<INotifier>().InstancePerLifetimeScope();
+            builder.RegisterType<DbLogService>().As<ILogService>().InstancePerLifetimeScope();
+            builder.RegisterType<CustomerActivityService>().As<ICustomerActivityService>().InstancePerLifetimeScope();
 
             // web helper
-            builder.RegisterType<WebHelper>().As<IWebHelper>().InstancePerRequest();
+            builder.RegisterType<WebHelper>().As<IWebHelper>().InstancePerLifetimeScope();
 
             // work context
-            builder.RegisterType<WebWorkContext>().As<IWorkContext>().InstancePerRequest();
+            builder.RegisterType<WebWorkContext>().As<IWorkContext>().InstancePerLifetimeScope();
 
             // store context
-            builder.RegisterType<WebStoreContext>().As<IStoreContext>().InstancePerRequest();
+            builder.RegisterType<WebStoreContext>().As<IStoreContext>().InstancePerLifetimeScope();
 
             // services
-            builder.RegisterType<CategoryService>().As<ICategoryService>().As<IXmlSitemapPublisher>().InstancePerRequest();
+            builder.RegisterType<CategoryService>().As<ICategoryService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
 
             builder.RegisterType<ManufacturerService>().As<IManufacturerService>()
                 .As<IXmlSitemapPublisher>()
                 .WithNullCache()
-                .InstancePerRequest();
+                .InstancePerLifetimeScope();
 
-            builder.RegisterType<ProductService>().As<IProductService>().InstancePerRequest();
+            builder.RegisterType<ProductService>().As<IProductService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<BackInStockSubscriptionService>().As<IBackInStockSubscriptionService>().InstancePerRequest();
-            builder.RegisterType<CompareProductsService>().As<ICompareProductsService>().InstancePerRequest();
-            builder.RegisterType<RecentlyViewedProductsService>().As<IRecentlyViewedProductsService>().InstancePerRequest();
-            builder.RegisterType<PriceCalculationService>().As<IPriceCalculationService>().InstancePerRequest();
-            builder.RegisterType<PriceFormatter>().As<IPriceFormatter>().InstancePerRequest();
+            builder.RegisterType<BackInStockSubscriptionService>().As<IBackInStockSubscriptionService>().InstancePerLifetimeScope();
+            builder.RegisterType<CompareProductsService>().As<ICompareProductsService>().InstancePerLifetimeScope();
+            builder.RegisterType<RecentlyViewedProductsService>().As<IRecentlyViewedProductsService>().InstancePerLifetimeScope();
+            builder.RegisterType<PriceCalculationService>().As<IPriceCalculationService>().InstancePerLifetimeScope();
+            builder.RegisterType<PriceFormatter>().As<IPriceFormatter>().InstancePerLifetimeScope();
             builder.RegisterType<ProductAttributeFormatter>().As<IProductAttributeFormatter>().InstancePerLifetimeScope();
-            builder.RegisterType<ProductAttributeParser>().As<IProductAttributeParser>().InstancePerRequest();
-            builder.RegisterType<ProductAttributeService>().As<IProductAttributeService>().InstancePerRequest();
-            builder.RegisterType<CopyProductService>().As<ICopyProductService>().InstancePerRequest();
-            builder.RegisterType<SpecificationAttributeService>().As<ISpecificationAttributeService>().InstancePerRequest();
-            builder.RegisterType<ProductTemplateService>().As<IProductTemplateService>().InstancePerRequest();
-            builder.RegisterType<CategoryTemplateService>().As<ICategoryTemplateService>().InstancePerRequest();
-            builder.RegisterType<ManufacturerTemplateService>().As<IManufacturerTemplateService>().InstancePerRequest();
-            builder.RegisterType<ProductTagService>().As<IProductTagService>().InstancePerRequest();
-            builder.RegisterType<ProductVariantQueryFactory>().As<IProductVariantQueryFactory>().InstancePerRequest();
-            builder.RegisterType<ProductUrlHelper>().InstancePerRequest();
+            builder.RegisterType<ProductAttributeParser>().As<IProductAttributeParser>().InstancePerLifetimeScope();
+            builder.RegisterType<ProductAttributeService>().As<IProductAttributeService>().InstancePerLifetimeScope();
+            builder.RegisterType<CopyProductService>().As<ICopyProductService>().InstancePerLifetimeScope();
+            builder.RegisterType<SpecificationAttributeService>().As<ISpecificationAttributeService>().InstancePerLifetimeScope();
+            builder.RegisterType<ProductTemplateService>().As<IProductTemplateService>().InstancePerLifetimeScope();
+            builder.RegisterType<CategoryTemplateService>().As<ICategoryTemplateService>().InstancePerLifetimeScope();
+            builder.RegisterType<ManufacturerTemplateService>().As<IManufacturerTemplateService>().InstancePerLifetimeScope();
+            builder.RegisterType<ProductTagService>().As<IProductTagService>().InstancePerLifetimeScope();
+            builder.RegisterType<ProductVariantQueryFactory>().As<IProductVariantQueryFactory>().InstancePerLifetimeScope();
+            builder.RegisterType<ProductUrlHelper>().InstancePerLifetimeScope();
 
-            builder.RegisterType<AffiliateService>().As<IAffiliateService>().InstancePerRequest();
-            builder.RegisterType<AddressService>().As<IAddressService>().InstancePerRequest();
-            builder.RegisterType<GenericAttributeService>().As<IGenericAttributeService>().InstancePerRequest();
-            builder.RegisterType<MaintenanceService>().As<IMaintenanceService>().InstancePerRequest();
+            builder.RegisterType<AffiliateService>().As<IAffiliateService>().InstancePerLifetimeScope();
+            builder.RegisterType<AddressService>().As<IAddressService>().InstancePerLifetimeScope();
+            builder.RegisterType<GenericAttributeService>().As<IGenericAttributeService>().InstancePerLifetimeScope();
+            builder.RegisterType<MaintenanceService>().As<IMaintenanceService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<CustomerContentService>().As<ICustomerContentService>().InstancePerRequest();
-            builder.RegisterType<CustomerService>().As<ICustomerService>().InstancePerRequest();
-            builder.RegisterType<CustomerRegistrationService>().As<ICustomerRegistrationService>().InstancePerRequest();
-            builder.RegisterType<CustomerReportService>().As<ICustomerReportService>().InstancePerRequest();
+            builder.RegisterType<CustomerContentService>().As<ICustomerContentService>().InstancePerLifetimeScope();
+            builder.RegisterType<CustomerService>().As<ICustomerService>().InstancePerLifetimeScope();
+            builder.RegisterType<CustomerRegistrationService>().As<ICustomerRegistrationService>().InstancePerLifetimeScope();
+            builder.RegisterType<CustomerReportService>().As<ICustomerReportService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<PermissionService>().As<IPermissionService>().InstancePerRequest();
-            builder.RegisterType<AclService>().As<IAclService>().InstancePerRequest();
-            builder.RegisterType<GdprTool>().As<IGdprTool>().InstancePerRequest();
-            builder.RegisterType<CookieManager>().As<ICookieManager>().InstancePerRequest();
+            builder.RegisterType<PermissionService>().As<IPermissionService>().InstancePerLifetimeScope();
+            builder.RegisterType<AclService>().As<IAclService>().InstancePerLifetimeScope();
+            builder.RegisterType<GdprTool>().As<IGdprTool>().InstancePerLifetimeScope();
+            builder.RegisterType<CookieManager>().As<ICookieManager>().InstancePerLifetimeScope();
 
             builder.RegisterType<GeoCountryLookup>().As<IGeoCountryLookup>().SingleInstance();
-            builder.RegisterType<CountryService>().As<ICountryService>().InstancePerRequest();
-            builder.RegisterType<CurrencyService>().As<ICurrencyService>().InstancePerRequest();
+            builder.RegisterType<CountryService>().As<ICountryService>().InstancePerLifetimeScope();
+            builder.RegisterType<CurrencyService>().As<ICurrencyService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<DeliveryTimeService>().As<IDeliveryTimeService>().InstancePerRequest();
-            builder.RegisterType<QuantityUnitService>().As<IQuantityUnitService>().InstancePerRequest();
-            builder.RegisterType<MeasureService>().As<IMeasureService>().InstancePerRequest();
-            builder.RegisterType<StateProvinceService>().As<IStateProvinceService>().InstancePerRequest();
+            builder.RegisterType<DeliveryTimeService>().As<IDeliveryTimeService>().InstancePerLifetimeScope();
+            builder.RegisterType<QuantityUnitService>().As<IQuantityUnitService>().InstancePerLifetimeScope();
+            builder.RegisterType<MeasureService>().As<IMeasureService>().InstancePerLifetimeScope();
+            builder.RegisterType<StateProvinceService>().As<IStateProvinceService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<StoreService>().As<IStoreService>().InstancePerRequest();
-            builder.RegisterType<StoreMappingService>().As<IStoreMappingService>().InstancePerRequest();
+            builder.RegisterType<StoreService>().As<IStoreService>().InstancePerLifetimeScope();
+            builder.RegisterType<StoreMappingService>().As<IStoreMappingService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<DiscountService>().As<IDiscountService>().InstancePerRequest();
+            builder.RegisterType<DiscountService>().As<IDiscountService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<SettingService>().As<ISettingService>().InstancePerRequest();
+            builder.RegisterType<SettingService>().As<ISettingService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<CheckoutAttributeFormatter>().As<ICheckoutAttributeFormatter>().InstancePerRequest();
-            builder.RegisterType<CheckoutAttributeParser>().As<ICheckoutAttributeParser>().InstancePerRequest();
-            builder.RegisterType<CheckoutAttributeService>().As<ICheckoutAttributeService>().InstancePerRequest();
-            builder.RegisterType<GiftCardService>().As<IGiftCardService>().InstancePerRequest();
-            builder.RegisterType<OrderService>().As<IOrderService>().InstancePerRequest();
-            builder.RegisterType<OrderReportService>().As<IOrderReportService>().InstancePerRequest();
-            builder.RegisterType<OrderProcessingService>().As<IOrderProcessingService>().InstancePerRequest();
-            builder.RegisterType<OrderTotalCalculationService>().As<IOrderTotalCalculationService>().InstancePerRequest();
-            builder.RegisterType<ShoppingCartService>().As<IShoppingCartService>().InstancePerRequest();
+            builder.RegisterType<CheckoutAttributeFormatter>().As<ICheckoutAttributeFormatter>().InstancePerLifetimeScope();
+            builder.RegisterType<CheckoutAttributeParser>().As<ICheckoutAttributeParser>().InstancePerLifetimeScope();
+            builder.RegisterType<CheckoutAttributeService>().As<ICheckoutAttributeService>().InstancePerLifetimeScope();
+            builder.RegisterType<GiftCardService>().As<IGiftCardService>().InstancePerLifetimeScope();
+            builder.RegisterType<OrderService>().As<IOrderService>().InstancePerLifetimeScope();
+            builder.RegisterType<OrderReportService>().As<IOrderReportService>().InstancePerLifetimeScope();
+            builder.RegisterType<OrderProcessingService>().As<IOrderProcessingService>().InstancePerLifetimeScope();
+            builder.RegisterType<OrderTotalCalculationService>().As<IOrderTotalCalculationService>().InstancePerLifetimeScope();
+            builder.RegisterType<ShoppingCartService>().As<IShoppingCartService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<PaymentService>().As<IPaymentService>().InstancePerRequest();
+            builder.RegisterType<PaymentService>().As<IPaymentService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<EncryptionService>().As<IEncryptionService>().InstancePerRequest();
-            builder.RegisterType<FormsAuthenticationService>().As<IAuthenticationService>().InstancePerRequest();
+            builder.RegisterType<EncryptionService>().As<IEncryptionService>().InstancePerLifetimeScope();
+            builder.RegisterType<CookieAuthenticationService>().As<IAuthenticationService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<UrlRecordService>().As<IUrlRecordService>().InstancePerRequest();
+            builder.RegisterType<UrlRecordService>().As<IUrlRecordService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<ShipmentService>().As<IShipmentService>().InstancePerRequest();
-            builder.RegisterType<ShippingService>().As<IShippingService>().InstancePerRequest();
+            builder.RegisterType<ShipmentService>().As<IShipmentService>().InstancePerLifetimeScope();
+            builder.RegisterType<ShippingService>().As<IShippingService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<TaxCategoryService>().As<ITaxCategoryService>().InstancePerRequest();
-            builder.RegisterType<TaxService>().As<ITaxService>().InstancePerRequest();
+            builder.RegisterType<TaxCategoryService>().As<ITaxCategoryService>().InstancePerLifetimeScope();
+            builder.RegisterType<TaxService>().As<ITaxService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<ForumService>().As<IForumService>().As<IXmlSitemapPublisher>().InstancePerRequest();
+            builder.RegisterType<ForumService>().As<IForumService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
 
-            builder.RegisterType<PollService>().As<IPollService>().InstancePerRequest();
-            builder.RegisterType<BlogService>().As<IBlogService>().As<IXmlSitemapPublisher>().InstancePerRequest();
-            builder.RegisterType<TopicService>().As<ITopicService>().As<IXmlSitemapPublisher>().InstancePerRequest();
-            builder.RegisterType<NewsService>().As<INewsService>().As<IXmlSitemapPublisher>().InstancePerRequest();
+            builder.RegisterType<PollService>().As<IPollService>().InstancePerLifetimeScope();
+            builder.RegisterType<BlogService>().As<IBlogService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
+            builder.RegisterType<TopicService>().As<ITopicService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
+            builder.RegisterType<NewsService>().As<INewsService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
 
-            builder.RegisterType<WidgetService>().As<IWidgetService>().InstancePerRequest();
-            builder.RegisterType<MenuStorage>().As<IMenuStorage>().InstancePerRequest();
-            builder.RegisterType<LinkResolver>().As<ILinkResolver>().InstancePerRequest();
+            builder.RegisterType<WidgetService>().As<IWidgetService>().InstancePerLifetimeScope();
+            builder.RegisterType<MenuStorage>().As<IMenuStorage>().InstancePerLifetimeScope();
+            builder.RegisterType<LinkResolver>().As<ILinkResolver>().InstancePerLifetimeScope();
 
-            builder.RegisterType<DateTimeHelper>().As<IDateTimeHelper>().InstancePerRequest();
-            builder.RegisterType<XmlSitemapGenerator>().As<IXmlSitemapGenerator>().InstancePerRequest();
-            builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerRequest();
+            builder.RegisterType<DateTimeHelper>().As<IDateTimeHelper>().InstancePerLifetimeScope();
+            builder.RegisterType<XmlSitemapGenerator>().As<IXmlSitemapGenerator>().InstancePerLifetimeScope();
+            // #156: builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerLifetimeScope();
 
-            builder.RegisterType<ScheduleTaskService>().As<IScheduleTaskService>().InstancePerRequest();
-            builder.RegisterType<SyncMappingService>().As<ISyncMappingService>().InstancePerRequest();
+            builder.RegisterType<ScheduleTaskService>().As<IScheduleTaskService>().InstancePerLifetimeScope();
+            builder.RegisterType<SyncMappingService>().As<ISyncMappingService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<MobileDeviceHelper>().As<IMobileDeviceHelper>().InstancePerRequest();
-            builder.RegisterType<UAParserUserAgent>().As<IUserAgent>().InstancePerRequest();
-            builder.RegisterType<WkHtmlToPdfConverter>().As<IPdfConverter>().InstancePerRequest();
+            builder.RegisterType<MobileDeviceHelper>().As<IMobileDeviceHelper>().InstancePerLifetimeScope();
+            builder.RegisterType<UAParserUserAgent>().As<IUserAgent>().InstancePerLifetimeScope();
+            builder.RegisterType<WkHtmlToPdfConverter>().As<IPdfConverter>().InstancePerLifetimeScope();
 
-            builder.RegisterType<ExternalAuthorizer>().As<IExternalAuthorizer>().InstancePerRequest();
-            builder.RegisterType<OpenAuthenticationService>().As<IOpenAuthenticationService>().InstancePerRequest();
+            builder.RegisterType<ExternalAuthorizer>().As<IExternalAuthorizer>().InstancePerLifetimeScope();
+            builder.RegisterType<OpenAuthenticationService>().As<IOpenAuthenticationService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<CommonServices>().As<ICommonServices>().InstancePerRequest();
+            builder.RegisterType<CommonServices>().As<ICommonServices>().InstancePerLifetimeScope();
         }
 
         protected override void AttachToComponentRegistration(IComponentRegistryBuilder componentRegistry, IComponentRegistration registration)
@@ -284,16 +276,35 @@ namespace SmartStore.Web.Framework
             if (servicesProperty == null)
                 return;
 
-            registration.Metadata.Add("Property.ICommonServices", FastProperty.Create(servicesProperty));
+            var prop = FastProperty.Create(servicesProperty);
+            registration.Metadata["Property.ICommonServices"] = prop;
 
-            registration.Activated += (sender, e) =>
+            OnActivated(registration, ctx =>
             {
                 if (DataSettings.DatabaseIsInstalled())
                 {
-                    var prop = e.Component.Metadata.Get("Property.ICommonServices") as FastProperty;
-                    var services = e.Context.Resolve<ICommonServices>();
-                    prop.SetValue(e.Instance, services);
+                    prop.SetValue(ctx.Instance, ctx.Resolve<ICommonServices>());
                 }
+            });
+        }
+
+        /// <summary>
+        /// Runs <paramref name="action"/> when the resolve operation that activated a new instance of the component completes,
+        /// as the Activated event did before Autofac 6.
+        /// </summary>
+        internal static void OnActivated(IComponentRegistration registration, Action<ResolveRequestContext> action)
+        {
+            registration.PipelineBuilding += (sender, pipeline) =>
+            {
+                pipeline.Use(PipelinePhase.Activation, MiddlewareInsertionMode.StartOfPhase, (ctx, next) =>
+                {
+                    next(ctx);
+
+                    if (ctx.NewInstanceActivated)
+                    {
+                        ctx.RequestCompleting += (s, e) => action(ctx);
+                    }
+                });
             };
         }
 
@@ -401,9 +412,10 @@ namespace SmartStore.Web.Framework
             builder.Register(x => x.Resolve<DataProviderFactory>().LoadDataProvider()).As<IDataProvider>().InstancePerDependency();
             builder.Register(x => (IEfDataProvider)x.Resolve<DataProviderFactory>().LoadDataProvider()).As<IEfDataProvider>().InstancePerDependency();
 
-            builder.RegisterType<DefaultDbHookHandler>().As<IDbHookHandler>().InstancePerRequest();
+            builder.RegisterType<DefaultDbHookHandler>().As<IDbHookHandler>().InstancePerLifetimeScope();
 
-            builder.RegisterType<EfDbCache>().As<IDbCache>().SingleInstance();
+            // The EF6 second-level query cache was dropped (decision #127); the *Cached query extensions run the query.
+            builder.RegisterType<NullDbCache>().As<IDbCache>().SingleInstance();
 
             if (DataSettings.DatabaseIsInstalled())
             {
@@ -416,7 +428,7 @@ namespace SmartStore.Web.Framework
 
                     var registration = builder.RegisterType(hookType)
                         .As<IDbSaveHook>()
-                        .InstancePerRequest()
+                        .InstancePerLifetimeScope()
                         .WithMetadata<HookMetadata>(m =>
                         {
                             m.For(em => em.HookedType, types.EntityType);
@@ -426,28 +438,15 @@ namespace SmartStore.Web.Framework
                         });
                 }
 
-                builder.Register<IDbContext>(c => new SmartObjectContext(DataSettings.Current.DataConnectionString))
-                    //.PropertiesAutowired(PropertyWiringOptions.AllowCircularDependencies)
+                builder.Register<IDbContext>(CreateObjectContext)
                     .PropertiesAutowired(new DbContextPropertySelector(), false)
-                    .InstancePerRequest();
+                    .InstancePerLifetimeScope();
             }
             else
             {
-                builder.Register<IDbContext>(c =>
-                    {
-                        try
-                        {
-                            return new SmartObjectContext(DataSettings.Current.DataConnectionString);
-                        }
-                        catch
-                        {
-                            // return new SmartObjectContext();
-                            return null;
-                        }
-
-                    })
-                    .PropertiesAutowired(PropertyWiringOptions.AllowCircularDependencies)
-                    .InstancePerRequest();
+                // Before installation there is no provider to configure the context with, so resolving IDbContext throws.
+                // (EF6 returned null here, which Autofac no longer accepts from a delegate.)
+                builder.Register<IDbContext>(CreateObjectContext).InstancePerLifetimeScope();
             }
 
             builder.Register<Func<string, IDbContext>>(c =>
@@ -456,7 +455,7 @@ namespace SmartStore.Web.Framework
                 return named => cc.ResolveNamed<IDbContext>(named);
             });
 
-            builder.RegisterGeneric(typeof(EfRepository<>)).As(typeof(IRepository<>)).InstancePerRequest();
+            builder.RegisterGeneric(typeof(EfRepository<>)).As(typeof(IRepository<>)).InstancePerLifetimeScope();
 
             builder.Register(c =>
             {
@@ -465,7 +464,18 @@ namespace SmartStore.Web.Framework
 
                 return new DbQuerySettings(!aclService.HasActiveAcl, storeService.IsSingleStoreMode());
             })
-            .InstancePerRequest();
+            .InstancePerLifetimeScope();
+        }
+
+        /// <summary>
+        /// Creates the context from options that the data provider of the current <see cref="DataSettings"/> configures.
+        /// Creating it does not open a connection.
+        /// </summary>
+        private static IDbContext CreateObjectContext(IComponentContext c)
+        {
+            var options = new DbContextOptionsBuilder<SmartObjectContext>();
+            c.Resolve<IEfDataProvider>().ConfigureDbContext(options, c.Resolve<DataSettings>().DataConnectionString);
+            return new SmartObjectContext(options.Options);
         }
 
         protected override void AttachToComponentRegistration(IComponentRegistryBuilder componentRegistry, IComponentRegistration registration)
@@ -475,19 +485,16 @@ namespace SmartStore.Web.Framework
             if (querySettingsProperty == null)
                 return;
 
-            registration.Metadata.Add("Property.DbQuerySettings", FastProperty.Create(querySettingsProperty));
+            var prop = FastProperty.Create(querySettingsProperty);
+            registration.Metadata["Property.DbQuerySettings"] = prop;
 
-            registration.Activated += (sender, e) =>
+            CoreModule.OnActivated(registration, ctx =>
             {
                 if (DataSettings.DatabaseIsInstalled())
                 {
-                    if (e.Component.Metadata.Get("Property.DbQuerySettings") is FastProperty prop)
-                    {
-                        var querySettings = e.Context.Resolve<DbQuerySettings>();
-                        prop.SetValue(e.Instance, querySettings);
-                    }
+                    prop.SetValue(ctx.Instance, ctx.Resolve<DbQuerySettings>());
                 }
-            };
+            });
         }
 
         private static PropertyInfo FindQuerySettingsProperty(Type type)
@@ -500,7 +507,7 @@ namespace SmartStore.Web.Framework
             public bool InjectProperty(PropertyInfo propertyInfo, object instance)
             {
                 // Prevent Autofac circularity exception & never trigger hooks during tooling or tests
-                return HostingEnvironment.IsHosted && typeof(IDbHookHandler).IsAssignableFrom(propertyInfo.PropertyType);
+                return CommonHelper.IsHosted && typeof(IDbHookHandler).IsAssignableFrom(propertyInfo.PropertyType);
             }
         }
     }
@@ -510,17 +517,18 @@ namespace SmartStore.Web.Framework
         protected override void Load(ContainerBuilder builder)
         {
 
-            builder.RegisterType<LanguageService>().As<ILanguageService>().InstancePerRequest();
-            builder.RegisterType<TelerikLocalizationServiceFactory>().As<Telerik.Web.Mvc.Infrastructure.ILocalizationServiceFactory>().InstancePerRequest();
-            builder.RegisterType<LocalizationService>().As<ILocalizationService>().InstancePerRequest();
+            builder.RegisterType<LanguageService>().As<ILanguageService>().InstancePerLifetimeScope();
+            // #120: builder.RegisterType<TelerikLocalizationServiceFactory>().As<Telerik.Web.Mvc.Infrastructure.ILocalizationServiceFactory>().InstancePerLifetimeScope();
+            builder.RegisterType<LocalizationService>().As<ILocalizationService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<Text>().As<IText>().InstancePerRequest();
-            builder.Register<Localizer>(c => c.Resolve<IText>().Get).InstancePerRequest();
-            builder.Register<LocalizerEx>(c => c.Resolve<IText>().GetEx).InstancePerRequest();
+            // #152 (Localization/Text.cs). The T property injection below starts working once these are registered.
+            // builder.RegisterType<Text>().As<IText>().InstancePerLifetimeScope();
+            // builder.Register<Localizer>(c => c.Resolve<IText>().Get).InstancePerLifetimeScope();
+            // builder.Register<LocalizerEx>(c => c.Resolve<IText>().GetEx).InstancePerLifetimeScope();
 
-            builder.RegisterType<LocalizationFileResolver>().As<ILocalizationFileResolver>().InstancePerRequest();
-            builder.RegisterType<LocalizedEntityService>().As<ILocalizedEntityService>().InstancePerRequest();
-            builder.RegisterType<LocalizedEntityHelper>().InstancePerRequest();
+            builder.RegisterType<LocalizationFileResolver>().As<ILocalizationFileResolver>().InstancePerLifetimeScope();
+            builder.RegisterType<LocalizedEntityService>().As<ILocalizedEntityService>().InstancePerLifetimeScope();
+            builder.RegisterType<LocalizedEntityHelper>().InstancePerLifetimeScope();
         }
 
         protected override void AttachToComponentRegistration(IComponentRegistryBuilder componentRegistry, IComponentRegistration registration)
@@ -530,32 +538,24 @@ namespace SmartStore.Web.Framework
             if (userProperty == null)
                 return;
 
-            registration.Metadata.Add("Property.T", FastProperty.Create(userProperty));
+            var prop = FastProperty.Create(userProperty);
+            registration.Metadata["Property.T"] = prop;
 
-            registration.Activated += (sender, e) =>
+            CoreModule.OnActivated(registration, ctx =>
             {
-                if (DataSettings.DatabaseIsInstalled() && e.Context.Resolve<IEngine>().IsFullyInitialized)
+                if (DataSettings.DatabaseIsInstalled() && ctx.Resolve<IEngine>().IsFullyInitialized)
                 {
-                    if (e.Component.Metadata.Get("Property.T") is FastProperty prop)
+                    try
                     {
-                        try
+                        // Localizer or LocalizerEx, both resolved from IText.
+                        if (ctx.TryResolve(prop.Property.PropertyType, out var localizer))
                         {
-                            var iText = e.Context.Resolve<IText>();
-                            if (prop.Property.PropertyType == typeof(Localizer))
-                            {
-                                Localizer localizer = e.Context.Resolve<IText>().Get;
-                                prop.SetValue(e.Instance, localizer);
-                            }
-                            else
-                            {
-                                LocalizerEx localizerEx = e.Context.Resolve<IText>().GetEx;
-                                prop.SetValue(e.Instance, localizerEx);
-                            }
+                            prop.SetValue(ctx.Instance, localizer);
                         }
-                        catch { }
                     }
+                    catch { }
                 }
-            };
+            });
         }
 
         private static PropertyInfo FindUserProperty(Type type)
@@ -569,15 +569,15 @@ namespace SmartStore.Web.Framework
         protected override void Load(ContainerBuilder builder)
         {
             // Output cache
-            builder.RegisterType<DisplayControl>().As<IDisplayControl>().InstancePerRequest();
+            builder.RegisterType<DisplayControl>().As<IDisplayControl>().InstancePerLifetimeScope();
             builder.Register(c => NullOutputCacheInvalidationObserver.Instance).SingleInstance();
-            builder.RegisterType<NullCacheableRouteRegistrar>().As<ICacheableRouteRegistrar>().InstancePerRequest();
+            builder.RegisterType<NullCacheableRouteRegistrar>().As<ICacheableRouteRegistrar>().InstancePerLifetimeScope();
 
             // Request cache
-            builder.RegisterType<RequestCache>().As<IRequestCache>().InstancePerRequest();
+            builder.RegisterType<RequestCache>().As<IRequestCache>().InstancePerLifetimeScope();
 
             // Model/Business cache (application scoped)
-            builder.RegisterType<CacheScopeAccessor>().As<ICacheScopeAccessor>().InstancePerRequest();
+            builder.RegisterType<CacheScopeAccessor>().As<ICacheScopeAccessor>().InstancePerLifetimeScope();
             builder.RegisterType<MemoryCacheManager>().As<ICacheManager>().SingleInstance();
             builder.RegisterType<NullCache>().Named<ICacheManager>("null").SingleInstance();
 
@@ -585,15 +585,15 @@ namespace SmartStore.Web.Framework
             // We may need this later in decorator classes as a kind of fallback.
             builder.RegisterType<MemoryCacheManager>().Named<ICacheManager>("memory").SingleInstance();
 
-            // Asset cache
-            if (DataSettings.DatabaseIsInstalled())
-            {
-                builder.RegisterType<DefaultAssetCache>().As<IAssetCache>().InstancePerRequest();
-            }
-            else
-            {
-                builder.Register<IAssetCache>(c => DefaultAssetCache.Null).SingleInstance();
-            }
+            // Asset cache: #155 (Theming/Assets).
+            //if (DataSettings.DatabaseIsInstalled())
+            //{
+            //    builder.RegisterType<DefaultAssetCache>().As<IAssetCache>().InstancePerLifetimeScope();
+            //}
+            //else
+            //{
+            //    builder.Register<IAssetCache>(c => DefaultAssetCache.Null).SingleInstance();
+            //}
         }
     }
 
@@ -602,21 +602,21 @@ namespace SmartStore.Web.Framework
         protected override void Load(ContainerBuilder builder)
         {
             // General.
-            builder.RegisterType<DefaultIndexManager>().As<IIndexManager>().InstancePerRequest();
-            builder.RegisterType<FacetUrlHelper>().InstancePerRequest();
-            builder.RegisterType<FacetTemplateProvider>().As<IFacetTemplateProvider>().InstancePerRequest();
+            builder.RegisterType<DefaultIndexManager>().As<IIndexManager>().InstancePerLifetimeScope();
+            builder.RegisterType<FacetUrlHelper>().InstancePerLifetimeScope();
+            builder.RegisterType<FacetTemplateProvider>().As<IFacetTemplateProvider>().InstancePerLifetimeScope();
 
             // Catalog.
-            builder.RegisterType<CatalogSearchService>().As<ICatalogSearchService>().As<IXmlSitemapPublisher>().InstancePerRequest();
-            builder.RegisterType<LinqCatalogSearchService>().Named<ICatalogSearchService>("linq").InstancePerRequest();
-            builder.RegisterType<CatalogSearchQueryFactory>().As<ICatalogSearchQueryFactory>().InstancePerRequest();
-            builder.RegisterType<CatalogSearchQueryAliasMapper>().As<ICatalogSearchQueryAliasMapper>().InstancePerRequest();
+            builder.RegisterType<CatalogSearchService>().As<ICatalogSearchService>().As<IXmlSitemapPublisher>().InstancePerLifetimeScope();
+            builder.RegisterType<LinqCatalogSearchService>().Named<ICatalogSearchService>("linq").InstancePerLifetimeScope();
+            builder.RegisterType<CatalogSearchQueryFactory>().As<ICatalogSearchQueryFactory>().InstancePerLifetimeScope();
+            builder.RegisterType<CatalogSearchQueryAliasMapper>().As<ICatalogSearchQueryAliasMapper>().InstancePerLifetimeScope();
 
             // Forum.
-            builder.RegisterType<ForumSearchService>().As<IForumSearchService>().InstancePerRequest();
-            builder.RegisterType<LinqForumSearchService>().Named<IForumSearchService>("linq").InstancePerRequest();
-            builder.RegisterType<ForumSearchQueryFactory>().As<IForumSearchQueryFactory>().InstancePerRequest();
-            builder.RegisterType<ForumSearchQueryAliasMapper>().As<IForumSearchQueryAliasMapper>().InstancePerRequest();
+            builder.RegisterType<ForumSearchService>().As<IForumSearchService>().InstancePerLifetimeScope();
+            builder.RegisterType<LinqForumSearchService>().Named<IForumSearchService>("linq").InstancePerLifetimeScope();
+            builder.RegisterType<ForumSearchQueryFactory>().As<IForumSearchQueryFactory>().InstancePerLifetimeScope();
+            builder.RegisterType<ForumSearchQueryAliasMapper>().As<IForumSearchQueryAliasMapper>().InstancePerLifetimeScope();
         }
     }
 
@@ -647,7 +647,7 @@ namespace SmartStore.Web.Framework
                     .RegisterType(type)
                     .As<IConsumer>()
                     .Keyed<IConsumer>(type)
-                    .InstancePerRequest();
+                    .InstancePerLifetimeScope();
 
                 var pluginDescriptor = _pluginFinder.GetPluginDescriptorByAssembly(type.Assembly);
                 var isActive = PluginManager.IsActivePluginAssembly(type.Assembly);
@@ -670,219 +670,65 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<LiquidTemplateEngine>().As<ITemplateEngine>().SingleInstance();
             builder.RegisterType<DefaultTemplateManager>().As<ITemplateManager>().SingleInstance();
 
-            builder.RegisterType<MessageModelProvider>().As<IMessageModelProvider>().InstancePerRequest();
-            builder.RegisterType<MessageFactory>().As<IMessageFactory>().InstancePerRequest();
+            builder.RegisterType<MessageModelProvider>().As<IMessageModelProvider>().InstancePerLifetimeScope();
+            builder.RegisterType<MessageFactory>().As<IMessageFactory>().InstancePerLifetimeScope();
 
-            builder.RegisterType<MessageTemplateService>().As<IMessageTemplateService>().InstancePerRequest();
-            builder.RegisterType<QueuedEmailService>().As<IQueuedEmailService>().InstancePerRequest();
-            builder.RegisterType<NewsLetterSubscriptionService>().As<INewsLetterSubscriptionService>().InstancePerRequest();
-            builder.RegisterType<CampaignService>().As<ICampaignService>().InstancePerRequest();
-            builder.RegisterType<EmailAccountService>().As<IEmailAccountService>().InstancePerRequest();
-            builder.RegisterType<DefaultEmailSender>().As<IEmailSender>().InstancePerRequest();
+            builder.RegisterType<MessageTemplateService>().As<IMessageTemplateService>().InstancePerLifetimeScope();
+            builder.RegisterType<QueuedEmailService>().As<IQueuedEmailService>().InstancePerLifetimeScope();
+            builder.RegisterType<NewsLetterSubscriptionService>().As<INewsLetterSubscriptionService>().InstancePerLifetimeScope();
+            builder.RegisterType<CampaignService>().As<ICampaignService>().InstancePerLifetimeScope();
+            builder.RegisterType<EmailAccountService>().As<IEmailAccountService>().InstancePerLifetimeScope();
+            builder.RegisterType<DefaultEmailSender>().As<IEmailSender>().InstancePerLifetimeScope();
             builder.RegisterType<LocalAsyncState>().As<IAsyncState>().SingleInstance();
         }
     }
 
     internal class WebModule : Module
     {
-        private readonly ITypeFinder _typeFinder;
-
-        public WebModule(ITypeFinder typeFinder)
-        {
-            _typeFinder = typeFinder;
-        }
-
         protected override void Load(ContainerBuilder builder)
         {
-            var foundAssemblies = _typeFinder.GetAssemblies(ignoreInactivePlugins: true).ToArray();
+            // HttpContextBase and HttpRequestBase (AutofacWebTypesModule) are gone: components take IHttpContextAccessor.
+            // The host adds it to the service collection; register it here too for containers built without a host.
+            builder.RegisterType<HttpContextAccessor>().As<IHttpContextAccessor>().SingleInstance().IfNotRegistered(typeof(IHttpContextAccessor));
 
-            builder.RegisterModule(new AutofacWebTypesModule());
-            builder.Register(HttpContextBaseFactory).As<HttpContextBase>();
+            // #149: controllers are activated by ASP.NET Core MVC (AddControllersAsServices to resolve them from Autofac),
+            // and HandleExceptionFilter (SmartController) and CookieConsentFilter (PublicControllerBase) become MVC filters.
+            // The MVC 5 model binders are replaced by #152's binder provider.
+            // #151: builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
+            // #155: builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
+            // #155: builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();
+            builder.RegisterType<FileDownloadManager>().InstancePerLifetimeScope();
 
-            // register all controllers
-            builder.RegisterControllers(foundAssemblies);
-
-            builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
-            builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
-            builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerRequest();
-            builder.RegisterType<FileDownloadManager>().InstancePerRequest();
-
-            // Filter provider
-            builder.RegisterFilterProvider();
-
-            // Model binding
-            builder.RegisterModelBinders(foundAssemblies);
-            builder.RegisterModelBinderProvider();
-
-            var pageHelperRegistration = builder.RegisterType<WebViewPageHelper>().InstancePerRequest();
-
-            // Global exception handling
-            if (DataSettings.DatabaseIsInstalled())
-            {
-                pageHelperRegistration.PropertiesAutowired(PropertyWiringOptions.None);
-
-                builder.RegisterType<HandleExceptionFilter>()
-                    .AsExceptionFilterFor<SmartController>(-100)
-                    .AsActionFilterFor<SmartController>(int.MaxValue)
-                    .InstancePerRequest();
-
-                builder.RegisterType<CookieConsentFilter>()
-                    .AsActionFilterFor<PublicControllerBase>()
-                    .InstancePerRequest();
-            }
+            // #154: WebViewPageHelper, with PropertiesAutowired(PropertyWiringOptions.None) when the database is installed.
+            // builder.RegisterType<WebViewPageHelper>().InstancePerLifetimeScope();
         }
-
-        static HttpContextBase HttpContextBaseFactory(IComponentContext ctx)
-        {
-            if (IsRequestValid())
-            {
-                return new HttpContextWrapper(HttpContext.Current);
-            }
-
-            // register FakeHttpContext when HttpContext is not available
-            return new FakeHttpContext("~/");
-        }
-
-        static bool IsRequestValid()
-        {
-            if (HttpContext.Current == null)
-            {
-                return false;
-            }
-
-            return HttpContext.Current.SafeGetHttpRequest() != null;
-        }
-    }
-
-    internal class WebApiModule : Module
-    {
-        private readonly ITypeFinder _typeFinder;
-
-        public WebApiModule(ITypeFinder typeFinder)
-        {
-            _typeFinder = typeFinder;
-        }
-
-        protected override void Load(ContainerBuilder builder)
-        {
-            var foundAssemblies = _typeFinder.GetAssemblies(ignoreInactivePlugins: true).ToArray();
-
-            // register all api controllers
-            builder.RegisterApiControllers(foundAssemblies);
-
-            builder.RegisterType<WebApiConfigurationPublisher>().As<IWebApiConfigurationPublisher>();
-        }
-
-        protected override void AttachToComponentRegistration(IComponentRegistryBuilder componentRegistry, IComponentRegistration registration)
-        {
-            if (!DataSettings.DatabaseIsInstalled())
-                return;
-
-            var baseType = typeof(WebApiEntityController<,>);
-            var type = registration.Activator.LimitType;
-
-            if (!type.IsSubClass(baseType, out var implementingType))
-                return;
-
-            var repoProperty = FindRepositoryProperty(type, implementingType.GetGenericArguments()[0]);
-            var serviceProperty = FindServiceProperty(type, implementingType.GetGenericArguments()[1]);
-
-            if (repoProperty != null || serviceProperty != null)
-            {
-                registration.Activated += (sender, e) =>
-                {
-                    if (repoProperty != null)
-                    {
-                        var repo = e.Context.Resolve(repoProperty.PropertyType);
-                        repoProperty.SetValue(e.Instance, repo, null);
-                    }
-
-                    if (serviceProperty != null)
-                    {
-                        var service = e.Context.Resolve(serviceProperty.PropertyType);
-                        serviceProperty.SetValue(e.Instance, service, null);
-                    }
-                };
-            }
-        }
-
-        private static PropertyInfo FindRepositoryProperty(Type type, Type entityType)
-        {
-            var pi = type.GetProperty("Repository", typeof(IRepository<>).MakeGenericType(entityType));
-            return pi;
-        }
-
-        private static PropertyInfo FindServiceProperty(Type type, Type serviceType)
-        {
-            var pi = type.GetProperty("Service", serviceType);
-            return pi;
-        }
-
     }
 
     internal class UiModule : Module
     {
-        private readonly ITypeFinder _typeFinder;
-
-        public UiModule(ITypeFinder typeFinder)
-        {
-            _typeFinder = typeFinder;
-        }
-
         protected override void Load(ContainerBuilder builder)
         {
             // register theming services
             builder.Register(x => new DefaultThemeRegistry(x.Resolve<IEventPublisher>(), x.Resolve<IApplicationEnvironment>(), null, null, true)).As<IThemeRegistry>().SingleInstance();
-            builder.RegisterType<DefaultThemeFileResolver>().As<IThemeFileResolver>().SingleInstance();
+            // #154: builder.RegisterType<DefaultThemeFileResolver>().As<IThemeFileResolver>().SingleInstance();
+            // #154: builder.RegisterType<ThemeContext>().As<IThemeContext>().InstancePerLifetimeScope();
+            builder.RegisterType<ThemeVariablesService>().As<IThemeVariablesService>().InstancePerLifetimeScope();
 
-            builder.RegisterType<ThemeContext>().As<IThemeContext>().InstancePerRequest();
-            builder.RegisterType<ThemeVariablesService>().As<IThemeVariablesService>().InstancePerRequest();
+            // #156: UI component renderers, breadcrumb and icons.
+            // builder.RegisterType<TabStripRenderer>().As<ComponentRenderer<TabStrip>>();
+            // builder.RegisterType<PagerRenderer>().As<ComponentRenderer<Pager>>();
+            // builder.RegisterType<WindowRenderer>().As<ComponentRenderer<Window>>();
+            // builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerLifetimeScope();
+            // builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();
 
-            // register UI component renderers
-            builder.RegisterType<TabStripRenderer>().As<ComponentRenderer<TabStrip>>();
-            builder.RegisterType<PagerRenderer>().As<ComponentRenderer<Pager>>();
-            builder.RegisterType<WindowRenderer>().As<ComponentRenderer<Window>>();
-
-            builder.RegisterType<WidgetProvider>().As<IWidgetProvider>().InstancePerRequest();
-            builder.RegisterType<MenuPublisher>().As<IMenuPublisher>().InstancePerRequest();
-            builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerRequest();
-            builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();
-
-            // Menus
-            builder.RegisterType<MenuService>().As<IMenuService>().InstancePerRequest();
-
-            var menuResolverTypes = _typeFinder.FindClassesOfType<IMenuResolver>(ignoreInactivePlugins: true);
-            foreach (var type in menuResolverTypes)
-            {
-                builder.RegisterType(type).As<IMenuResolver>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerRequest();
-            }
-
-            builder.RegisterType<DatabaseMenu>().Named<IMenu>("database").InstancePerDependency();
-
-            var menuTypes = _typeFinder.FindClassesOfType<IMenu>(ignoreInactivePlugins: true);
-            foreach (var type in menuTypes)
-            {
-                builder.RegisterType(type).As<IMenu>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerRequest();
-            }
-
-            var menuItemProviderTypes = _typeFinder.FindClassesOfType<IMenuItemProvider>(ignoreInactivePlugins: true);
-            foreach (var type in menuItemProviderTypes)
-            {
-                var attribute = type.GetAttribute<MenuItemProviderAttribute>(false);
-                var registration = builder.RegisterType(type).As<IMenuItemProvider>().PropertiesAutowired(PropertyWiringOptions.None).InstancePerRequest();
-                registration.WithMetadata<MenuItemProviderMetadata>(m =>
-                {
-                    m.For(em => em.ProviderName, attribute.ProviderName);
-                    m.For(em => em.AppendsMultipleItems, attribute.AppendsMultipleItems);
-                });
-            }
-
-            if (DataSettings.DatabaseIsInstalled())
-            {
-                // We have to register two classes, otherwise the filters would be called twice.
-                builder.RegisterType<MenuActionFilter>().AsActionFilterFor<SmartController>(0);
-                builder.RegisterType<MenuResultFilter>().AsResultFilterFor<SmartController>(0);
-            }
+            // #157: widgets and menus. The module took the type finder for the menu types (see git history):
+            // builder.RegisterType<WidgetProvider>().As<IWidgetProvider>().InstancePerLifetimeScope();
+            // builder.RegisterType<MenuPublisher>().As<IMenuPublisher>().InstancePerLifetimeScope();
+            // builder.RegisterType<MenuService>().As<IMenuService>().InstancePerLifetimeScope();
+            // every IMenuResolver, IMenu and IMenuItemProvider (with MenuItemProviderMetadata) of active assemblies:
+            //     .PropertiesAutowired(PropertyWiringOptions.None).InstancePerLifetimeScope()
+            // builder.RegisterType<DatabaseMenu>().Named<IMenu>("database").InstancePerDependency();
+            // MenuActionFilter and MenuResultFilter for SmartController when the database is installed (MVC filters, with #149).
         }
     }
 
@@ -907,10 +753,10 @@ namespace SmartStore.Web.Framework
     {
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<PackageBuilder>().As<IPackageBuilder>().InstancePerRequest();
-            builder.RegisterType<PackageInstaller>().As<IPackageInstaller>().InstancePerRequest();
-            builder.RegisterType<PackageManager>().As<IPackageManager>().InstancePerRequest();
-            builder.RegisterType<FolderUpdater>().As<IFolderUpdater>().InstancePerRequest();
+            builder.RegisterType<PackageBuilder>().As<IPackageBuilder>().InstancePerLifetimeScope();
+            builder.RegisterType<PackageInstaller>().As<IPackageInstaller>().InstancePerLifetimeScope();
+            builder.RegisterType<PackageManager>().As<IPackageManager>().InstancePerLifetimeScope();
+            builder.RegisterType<FolderUpdater>().As<IFolderUpdater>().InstancePerLifetimeScope();
         }
     }
 
@@ -927,7 +773,7 @@ namespace SmartStore.Web.Framework
 
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<ProviderManager>().As<IProviderManager>().InstancePerRequest();
+            // #158 (Plugins/ProviderManager.cs): builder.RegisterType<ProviderManager>().As<IProviderManager>().InstancePerLifetimeScope();
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
@@ -949,7 +795,7 @@ namespace SmartStore.Web.Framework
                 var isHidden = GetIsHidden(type);
                 var exportFeature = GetExportFeature(type);
 
-                var registration = builder.RegisterType(type).Named<IProvider>(systemName).InstancePerRequest().PropertiesAutowired(PropertyWiringOptions.None);
+                var registration = builder.RegisterType(type).Named<IProvider>(systemName).InstancePerLifetimeScope().PropertiesAutowired(PropertyWiringOptions.None);
                 registration.WithMetadata<ProviderMetadata>(m =>
                 {
                     m.For(em => em.PluginDescriptor, pluginDescriptor);
@@ -1150,14 +996,14 @@ namespace SmartStore.Web.Framework
                 return;
 
             builder.RegisterType<DefaultTaskScheduler>().As<ITaskScheduler>().SingleInstance();
-            builder.RegisterType<TaskExecutor>().As<ITaskExecutor>().InstancePerRequest();
+            builder.RegisterType<TaskExecutor>().As<ITaskExecutor>().InstancePerLifetimeScope();
 
             var taskTypes = _typeFinder.FindClassesOfType<ITask>(ignoreInactivePlugins: true).ToList();
 
             foreach (var type in taskTypes)
             {
                 var typeName = type.FullName;
-                builder.RegisterType(type).Named<ITask>(typeName).Keyed<ITask>(type).InstancePerRequest();
+                builder.RegisterType(type).Named<ITask>(typeName).Keyed<ITask>(type).InstancePerLifetimeScope();
             }
 
             // Register resolving delegate
@@ -1187,20 +1033,20 @@ namespace SmartStore.Web.Framework
 
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<ExportProfileService>().As<IExportProfileService>().InstancePerRequest();
-            builder.RegisterType<ImportProfileService>().As<IImportProfileService>().InstancePerRequest();
+            builder.RegisterType<ExportProfileService>().As<IExportProfileService>().InstancePerLifetimeScope();
+            builder.RegisterType<ImportProfileService>().As<IImportProfileService>().InstancePerLifetimeScope();
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            builder.RegisterType<DataExporter>().As<IDataExporter>().InstancePerRequest();
-            builder.RegisterType<DataImporter>().As<IDataImporter>().InstancePerRequest();
+            builder.RegisterType<DataExporter>().As<IDataExporter>().InstancePerLifetimeScope();
+            builder.RegisterType<DataImporter>().As<IDataImporter>().InstancePerLifetimeScope();
 
             // IEntityImporter implementations
-            builder.RegisterType<ProductImporter>().Keyed<IEntityImporter>(ImportEntityType.Product).InstancePerRequest();
-            builder.RegisterType<CategoryImporter>().Keyed<IEntityImporter>(ImportEntityType.Category).InstancePerRequest();
-            builder.RegisterType<CustomerImporter>().Keyed<IEntityImporter>(ImportEntityType.Customer).InstancePerRequest();
-            builder.RegisterType<NewsLetterSubscriptionImporter>().Keyed<IEntityImporter>(ImportEntityType.NewsLetterSubscription).InstancePerRequest();
+            builder.RegisterType<ProductImporter>().Keyed<IEntityImporter>(ImportEntityType.Product).InstancePerLifetimeScope();
+            builder.RegisterType<CategoryImporter>().Keyed<IEntityImporter>(ImportEntityType.Category).InstancePerLifetimeScope();
+            builder.RegisterType<CustomerImporter>().Keyed<IEntityImporter>(ImportEntityType.Customer).InstancePerLifetimeScope();
+            builder.RegisterType<NewsLetterSubscriptionImporter>().Keyed<IEntityImporter>(ImportEntityType.NewsLetterSubscription).InstancePerLifetimeScope();
 
             // Register resolving delegate
             builder.Register<Func<ImportEntityType, IEntityImporter>>(c =>
@@ -1225,25 +1071,25 @@ namespace SmartStore.Web.Framework
             var cartRuleTypes = _typeFinder.FindClassesOfType<IRule>(ignoreInactivePlugins: true).ToList();
             foreach (var ruleType in cartRuleTypes)
             {
-                builder.RegisterType(ruleType).Keyed<IRule>(ruleType).InstancePerRequest();
+                builder.RegisterType(ruleType).Keyed<IRule>(ruleType).InstancePerLifetimeScope();
             }
 
             builder.RegisterType<CartRuleProvider>()
                 .As<ICartRuleProvider>()
                 .Keyed<IRuleProvider>(RuleScope.Cart)
-                .InstancePerRequest();
+                .InstancePerLifetimeScope();
 
             builder.RegisterType<TargetGroupService>()
                 .As<ITargetGroupService>()
                 .Keyed<IRuleProvider>(RuleScope.Customer)
-                .InstancePerRequest();
+                .InstancePerLifetimeScope();
 
             builder.RegisterType<ProductRuleProvider>()
                 .As<IProductRuleProvider>()
                 .Keyed<IRuleProvider>(RuleScope.Product)
-                .InstancePerRequest();
+                .InstancePerLifetimeScope();
 
-            builder.RegisterType<DefaultRuleOptionsProvider>().As<IRuleOptionsProvider>().InstancePerRequest();
+            builder.RegisterType<DefaultRuleOptionsProvider>().As<IRuleOptionsProvider>().InstancePerLifetimeScope();
 
             base.Load(builder);
         }
@@ -1259,7 +1105,7 @@ namespace SmartStore.Web.Framework
             "BuildRegistration",
             BindingFlags.Static | BindingFlags.NonPublic);
 
-        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<IComponentRegistration>> registrations)
+        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<ServiceRegistration>> registrations)
         {
             if (service is TypedService ts && typeof(ISettings).IsAssignableFrom(ts.ServiceType))
             {
@@ -1297,7 +1143,7 @@ namespace SmartStore.Web.Framework
                         return new TSettings();
                     }
                 })
-                .InstancePerRequest()
+                .InstancePerLifetimeScope()
                 .CreateRegistration();
         }
 
@@ -1314,7 +1160,7 @@ namespace SmartStore.Web.Framework
             return type.IsGenericType && type.GetGenericTypeDefinition() == openGenericType;
         }
 
-        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<IComponentRegistration>> registrationAccessor)
+        public IEnumerable<IComponentRegistration> RegistrationsFor(Service service, Func<Service, IEnumerable<ServiceRegistration>> registrationAccessor)
         {
             if (!(service is IServiceWithType swt) || !IsClosingTypeOf(swt.ServiceType, typeof(Work<>)))
                 return Enumerable.Empty<IComponentRegistration>();
@@ -1326,14 +1172,14 @@ namespace SmartStore.Web.Framework
             var registrationCreator = CreateMetaRegistrationMethod.MakeGenericMethod(valueType);
 
             return registrationAccessor(valueService)
-                .Select(v => registrationCreator.Invoke(null, new object[] { service, v }))
+                .Select(v => registrationCreator.Invoke(null, new object[] { service, valueService, v }))
                 .Cast<IComponentRegistration>();
         }
 
         public bool IsAdapterForIndividualComponents => true;
 
         [SuppressMessage("CodeQuality", "IDE0051", Justification = "Called by reflection")]
-        static IComponentRegistration CreateMetaRegistration<T>(Service providedService, IComponentRegistration valueRegistration) where T : class
+        static IComponentRegistration CreateMetaRegistration<T>(Service providedService, Service valueService, ServiceRegistration valueRegistration) where T : class
         {
             var rb = RegistrationBuilder.ForDelegate(
                 (c, p) =>
@@ -1349,7 +1195,7 @@ namespace SmartStore.Web.Framework
 
                         if (!workValues.Values.TryGetValue(w, out T value))
                         {
-                            var request = new ResolveRequest(providedService, valueRegistration, p);
+                            var request = new ResolveRequest(valueService, valueRegistration, p);
                             value = (T)workValues.ComponentContext.ResolveComponent(request);
                             workValues.Values[w] = value;
                         }
@@ -1361,7 +1207,6 @@ namespace SmartStore.Web.Framework
                     });
                 })
                 .As(providedService)
-                .Targeting(valueRegistration, false)
                 .SingleInstance();
 
             return rb.CreateRegistration();

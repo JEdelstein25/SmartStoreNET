@@ -7,11 +7,11 @@ namespace SmartStore.Rules
     {
         protected override void Load(ContainerBuilder builder)
         {
-            builder.RegisterType<RuleStorage>().As<IRuleStorage>().InstancePerRequest();
-            builder.RegisterType<RuleFactory>().As<IRuleFactory>().InstancePerRequest();
+            builder.RegisterType<RuleStorage>().As<IRuleStorage>().InstancePerLifetimeScope();
+            builder.RegisterType<RuleFactory>().As<IRuleFactory>().InstancePerLifetimeScope();
 
             // Rendering.
-            builder.RegisterType<RuleTemplateSelector>().As<IRuleTemplateSelector>().InstancePerRequest();
+            builder.RegisterType<RuleTemplateSelector>().As<IRuleTemplateSelector>().InstancePerLifetimeScope();
 
             // Register provider resolver delegate.
             builder.Register<Func<RuleScope, IRuleProvider>>(c =>
