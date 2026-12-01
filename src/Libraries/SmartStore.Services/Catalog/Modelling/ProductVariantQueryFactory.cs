@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Collections;
 using SmartStore.Services.Search.Modelling;
 
@@ -15,17 +15,17 @@ namespace SmartStore.Services.Catalog.Modelling
         internal static readonly Regex IsGiftCardKey = new Regex(@"giftcard[0-9]+-[0-9]+-\.\w+$", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
         internal static readonly Regex IsCheckoutAttributeKey = new Regex(@"cattr[0-9]+", RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-        protected readonly HttpContextBase _httpContext;
+        protected readonly IHttpContextAccessor _httpContextAccessor;
         protected readonly ICommonServices _services;
         protected readonly ICatalogSearchQueryAliasMapper _catalogSearchQueryAliasMapper;
         private Multimap<string, string> _queryItems;
 
         public ProductVariantQueryFactory(
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             ICommonServices services,
             ICatalogSearchQueryAliasMapper catalogSearchQueryAliasMapper)
         {
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _services = services;
             _catalogSearchQueryAliasMapper = catalogSearchQueryAliasMapper;
         }
@@ -38,29 +38,25 @@ namespace SmartStore.Services.Catalog.Modelling
                 {
                     _queryItems = new Multimap<string, string>();
 
-                    if (_httpContext.Request?.Unvalidated != null)
+                    var request = _httpContextAccessor.HttpContext?.Request;
+                    if (request != null)
                     {
-                        var form = _httpContext.Request.Unvalidated.Form;
-                        if (form != null)
+                        if (request.HasFormContentType)
                         {
-                            foreach (var key in form.AllKeys)
+                            foreach (var pair in request.Form)
                             {
-                                if (key.HasValue())
+                                if (pair.Key.HasValue())
                                 {
-                                    _queryItems.AddRange(key, form[key].SplitSafe(","));
+                                    _queryItems.AddRange(pair.Key, pair.Value.ToString().SplitSafe(","));
                                 }
                             }
                         }
 
-                        var query = _httpContext.Request.Unvalidated.QueryString;
-                        if (query != null)
+                        foreach (var pair in request.Query)
                         {
-                            foreach (var key in query.AllKeys)
+                            if (pair.Key.HasValue())
                             {
-                                if (key.HasValue())
-                                {
-                                    _queryItems.AddRange(key, query[key].SplitSafe(","));
-                                }
+                                _queryItems.AddRange(pair.Key, pair.Value.ToString().SplitSafe(","));
                             }
                         }
                     }
@@ -77,7 +73,8 @@ namespace SmartStore.Services.Catalog.Modelling
             var query = new ProductVariantQuery();
             Current = query;
 
-            if (_httpContext.Request == null)
+            var request = _httpContextAccessor.HttpContext?.Request;
+            if (request == null)
                 return query;
 
             var languageId = _services.WorkContext.WorkingLanguage.Id;
@@ -113,7 +110,7 @@ namespace SmartStore.Services.Catalog.Modelling
                 }
                 else
                 {
-                    ConvertItems(_httpContext.Request, query, item.Key, item.Value);
+                    ConvertItems(request, query, item.Key, item.Value);
                 }
             }
 
@@ -348,7 +345,7 @@ namespace SmartStore.Services.Catalog.Modelling
             }
         }
 
-        protected virtual void ConvertItems(HttpRequestBase request, ProductVariantQuery query, string key, ICollection<string> values)
+        protected virtual void ConvertItems(HttpRequest request, ProductVariantQuery query, string key, ICollection<string> values)
         {
         }
     }

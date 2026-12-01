@@ -6,6 +6,7 @@ using SmartStore.Core.Domain.Media;
 using SmartStore.Services.Common;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Media.Imaging;
+using SmartStore.Utilities;
 
 namespace SmartStore.Services.Media
 {

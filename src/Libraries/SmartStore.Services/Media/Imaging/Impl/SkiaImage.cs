@@ -92,7 +92,7 @@ namespace SmartStore.Services.Media.Imaging.Impl
             var dir = Path.GetDirectoryName(path);
             if (dir.HasValue())
             {
-                Directory.CreateDirectory(dir);
+                System.IO.Directory.CreateDirectory(dir);
             }
 
             using var stream = File.Create(path);

@@ -6,7 +6,7 @@ namespace SmartStore.Services.Common
     internal static class HttpRequestExtensions
     {
         /// <summary>
-        /// Same check as System.Web's <c>HttpRequest.IsLocal</c>: the client is on loopback or on the server's own address.
+        /// Same check as the classic ASP.NET <c>HttpRequest.IsLocal</c>: the client is on loopback or on the server's own address.
         /// </summary>
         public static bool IsLocal(this HttpRequest request)
         {

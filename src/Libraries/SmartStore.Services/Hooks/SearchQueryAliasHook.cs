@@ -300,7 +300,7 @@ namespace SmartStore.Services.Hooks
         {
             if (_errorMessage.HasValue())
             {
-                var message = string.Copy(_errorMessage);
+                var message = _errorMessage;
                 _errorMessage = null;
 
                 throw new SmartException(message);

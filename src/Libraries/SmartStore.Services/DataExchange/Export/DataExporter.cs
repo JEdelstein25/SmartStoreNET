@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Text;
 using System.Threading;
-using System.Web;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Core.Data;
@@ -763,7 +763,7 @@ namespace SmartStore.Services.DataExchange.Export
             if (ctx.IsFileBasedExport && File.Exists(zipPath))
             {
                 var fileName = Path.GetFileName(zipPath);
-                body.AppendFormat("<p><a href='{0}{1}' download>{2}</a></p>", downloadUrl, HttpUtility.UrlEncode(fileName), fileName);
+                body.AppendFormat("<p><a href='{0}{1}' download>{2}</a></p>", downloadUrl, WebUtility.UrlEncode(fileName), fileName);
             }
 
             if (ctx.IsFileBasedExport && ctx.Result.Files.Any())
@@ -771,7 +771,7 @@ namespace SmartStore.Services.DataExchange.Export
                 body.Append("<p>");
                 foreach (var file in ctx.Result.Files)
                 {
-                    body.AppendFormat("<div><a href='{0}{1}' download>{2}</a></div>", downloadUrl, HttpUtility.UrlEncode(file.FileName), file.FileName);
+                    body.AppendFormat("<div><a href='{0}{1}' download>{2}</a></div>", downloadUrl, WebUtility.UrlEncode(file.FileName), file.FileName);
                 }
                 body.Append("</p>");
             }
