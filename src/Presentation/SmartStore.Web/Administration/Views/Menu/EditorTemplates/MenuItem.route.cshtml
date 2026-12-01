@@ -4,7 +4,7 @@
 
 @{
     var rnd = CommonHelper.GenerateRandomInteger();
-    var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+    var id = Html.IdForModel();
     var routeNameFieldId = string.Concat("RouteName", rnd);
     var routeValuesFieldId = string.Concat("RouteValues", rnd);
     var routeName = string.Empty;

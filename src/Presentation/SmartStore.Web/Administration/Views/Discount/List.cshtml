@@ -18,15 +18,15 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<DiscountModel>()
+	@(Html.SmartStore().Grid<DiscountModel>()
 		.Name("discounts-grid")
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
 				.Width(500)
 				.ClientTemplate(
-                    "<div><a href=\"Edit/<#= Id #>\"><#= Name #></a></div>" + 
-                    "<div class='muted'><#= DiscountTypeName #></div>");
+                    "<div><a href=\"Edit/<#= Id #>\"><#: Name #></a></div>" + 
+                    "<div class='muted'><#: DiscountTypeName #></div>");
 			columns.Bound(x => x.NumberOfRules)
                 .Centered();
 			columns.Bound(x => x.StartDateUtc);

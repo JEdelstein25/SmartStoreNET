@@ -1,15 +1,19 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Routing;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Collections;
 using SmartStore.Core.Localization;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Admin.Models.Menus
 {
@@ -106,8 +110,13 @@ namespace SmartStore.Admin.Models.Menus
 
     public partial class MenuItemRecordValidator : AbstractValidator<MenuItemRecordModel>
     {
-        public MenuItemRecordValidator(Localizer T)
+        // Validators are created per request (SmartValidatorProvider), so the request's URL helper can be taken here.
+        // ASP.NET Core does not register IUrlHelper itself; IUrlHelperFactory makes it for the current request.
+        public MenuItemRecordValidator(Localizer T, IHttpContextAccessor httpContextAccessor, IUrlHelperFactory urlHelperFactory)
         {
+            var httpContext = httpContextAccessor.HttpContext;
+            var urlHelper = urlHelperFactory.GetUrlHelper(new ActionContext(httpContext, httpContext.GetRouteData(), new ActionDescriptor()));
+
             RuleFor(x => x.ProviderName).NotEmpty();
 
             RuleFor(x => x.Model)
@@ -120,7 +129,6 @@ namespace SmartStore.Admin.Models.Menus
                             var node = new TreeNode<MenuItem>(new MenuItem());
                             node.ApplyRouteData(x);
 
-                            var urlHelper = new UrlHelper(HttpContext.Current.Request.RequestContext);
                             var result = node.Value.GenerateUrl(urlHelper);
 
                             return result.HasValue();

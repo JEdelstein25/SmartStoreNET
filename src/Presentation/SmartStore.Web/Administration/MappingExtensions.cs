@@ -1,4 +1,4 @@
-﻿using SmartStore.Admin.Models.Blogs;
+using SmartStore.Admin.Models.Blogs;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Admin.Models.Common;
 using SmartStore.Admin.Models.Customers;
@@ -218,26 +218,6 @@ namespace SmartStore.Admin
         }
 
         public static NewsLetterSubscription ToEntity(this NewsLetterSubscriptionModel model, NewsLetterSubscription entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Discounts
-
-        public static DiscountModel ToModel(this Discount entity)
-        {
-            return MapperFactory.Map<Discount, DiscountModel>(entity);
-        }
-
-        public static Discount ToEntity(this DiscountModel model)
-        {
-            return MapperFactory.Map<DiscountModel, Discount>(model);
-        }
-
-        public static Discount ToEntity(this DiscountModel model, Discount entity)
         {
             MapperFactory.Map(model, entity);
             return entity;
