@@ -34,20 +34,6 @@
 			<dd>@Model.ReleaseDateUtc.ToShortDateString().ReplaceNativeDigits()</dd>
 		</dl>
 
-		if (Model.AutoUpdatePossible && Model.AutoUpdatePackageUrl.IsWebUrl())
-		{
-			<div class="alert alert-success mt-0">
-				<h4>@T("Admin.CheckUpdate.AutoUpdatePossible")</h4>
-				@Html.Raw(T("Admin.CheckUpdate.AutoUpdatePossibleInfo"))
-				<p class="mt-4">
-					<a id="install-update" class="btn btn-primary" href="#" data-url='@Url.Action("InstallUpdate")' onclick='return confirm(@T("Admin.Common.AskToProceed").JsText);'>
-						<i class="fa fa-level-up-alt"></i>
-						<span>@T("Admin.CheckUpdate.UpdateNow")</span>
-					</a>
-				</p>
-			</div>
-		}
-
 		<div class="admin-config-group">
 			<div class="title">@T("Admin.CheckUpdate.ReleaseNotes")</div>
 			<div>@Html.Raw(Model.ReleaseNotes)</div>
@@ -66,7 +52,7 @@
 				</a>
 			}
 
-			<a id="check-update-surpress" class="btn btn-link" href="#" data-url="@Url.Action("CheckUpdateSuppress")">
+			<a id="check-update-surpress" class="btn btn-link" href="#" data-url="@Url.Action("CheckUpdateSuppress", "Common", new { area = "Admin" })">
 				<span>@T("Admin.CheckUpdate.DontNotifyAnymore")</span>
 			</a>
 		</div>
@@ -96,22 +82,5 @@
             return false;
         });
 
-		$("#install-update").on('click', function (e) {
-            e.preventDefault();
-
-            $({}).doAjax({
-                type: 'POST',
-                url: $(e.target).data("url"),
-                data: {
-                    "__RequestVerificationToken": token,
-                    "packageUrl": "@Model.AutoUpdatePackageUrl"
-                },
-                callbackSuccess: function (data) {
-					displayNotification(data.Message, 'success');
-                }
-            });
-
-            return false;
-        });
     });
 </script>

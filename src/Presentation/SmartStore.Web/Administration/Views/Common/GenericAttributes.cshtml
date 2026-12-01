@@ -1,12 +1,16 @@
-﻿@model object
+@model object
 
-@(Html.Telerik().Grid<GenericAttributeModel>()
+@{
+    var entityName = (string)ViewBag.EntityName;
+    var entityId = (int)ViewBag.EntityId;
+}
+
+@* The grid posts one data key, so the entity travels in the URLs. *@
+@(Html.SmartStore().Grid<GenericAttributeModel>()
         .Name("generic-attributes-grid")
         .DataKeys(x =>
         {
             x.Add(y => y.Id).RouteKey("id");
-            x.Add(y => y.EntityName).RouteKey("entityName");
-            x.Add(y => y.EntityId).RouteKey("entityId");
         })
         .Columns(columns =>
         {
@@ -17,28 +21,27 @@
                 commands.Edit().Localize(T);
                 commands.Delete().Localize(T);
             }).Width(200);
-
         })
         .ToolBar(x => x.Insert())
         .Editable(x =>
         {
             x.Mode(GridEditMode.InLine);
         })
-        //.Pageable(settings => settings.PageSize(gridPageSize).Total(Model.Total).Position(GridPagerPosition.Both))
         .DataBinding(dataBinding =>
         {
+            var routeValues = new { entityName, entityId, area = "Admin" };
             dataBinding.Ajax()
-                .Select("GenericAttributesSelect", "Common", new { entityName = ViewBag.EntityName, entityId = ViewBag.EntityId })
-                .Update("GenericAttributeUpdate", "Common")
-                .Delete("GenericAttributeDelete", "Common")
-                .Insert("GenericAttributeAdd", "Common");
+                .Select("GenericAttributesSelect", "Common", routeValues)
+                .Update("GenericAttributeUpdate", "Common", routeValues)
+                .Delete("GenericAttributeDelete", "Common", routeValues)
+                .Insert("GenericAttributeAdd", "Common", routeValues);
         })
         .EnableCustomBinding(true)
         .ClientEvents(x => x.OnError("Grid_onError")))
 
 <script>
     function Grid_onError(e) {
-        alert(e.XMLHttpRequest.responseText);
+        displayNotification(getAjaxErrorText(e.XMLHttpRequest), 'error');
         e.preventDefault();
     }
 </script>

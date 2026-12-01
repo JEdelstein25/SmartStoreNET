@@ -1,5 +1,19 @@
+@using Microsoft.AspNetCore.Mvc.Controllers
+@using Microsoft.AspNetCore.Mvc.Infrastructure
+@using Microsoft.Extensions.DependencyInjection
 @{
     Layout = "_MinimalLayout";
+
+    // Reports of controllers that are not ported yet (CustomerController, #62) are left out instead of failing the page.
+    // Remove this check once every admin controller is ported.
+    var actions = Context.RequestServices.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+        .OfType<ControllerActionDescriptor>()
+        .Where(x => x.RouteValues.TryGetValue("area", out var area) && area == "Admin")
+        .Select(x => x.ControllerName + "." + x.ActionName)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    Func<string, string, Task<IHtmlContent>> report = async (action, controller) =>
+        actions.Contains(controller + "." + action) ? await Html.ActionAsync(action, controller, new { area = "Admin" }) : HtmlString.Empty;
 }
 
 <div class="section-header">
@@ -13,28 +27,28 @@
     @{ Html.RenderWidget("admin_dashboard_top"); }
 
     <div class="report-incomplete-orders">
-        @{ Html.RenderAction("OrdersIncompleteDashboardReport", "Order"); }
+        @await report("OrdersIncompleteDashboardReport", "Order")
     </div>
     <div class="report-orders">
-        @{ Html.RenderAction("OrdersDashboardReport", "Order"); }
+        @await report("OrdersDashboardReport", "Order")
     </div>
     <div class="report-bestsellers">
-        @{ Html.RenderAction("BestsellersDashboardReport", "Order"); }
+        @await report("BestsellersDashboardReport", "Order")
     </div>
     <div class="report-top-customers">
-        @{ Html.RenderAction("TopCustomersDashboardReport", "Customer"); }
+        @await report("TopCustomersDashboardReport", "Customer")
     </div>
     <div class="report-customer-registrations">
-        @{ Html.RenderAction("RegisteredCustomersDashboardReport", "Customer"); }
+        @await report("RegisteredCustomersDashboardReport", "Customer")
     </div>
     <div class="report-latest-orders">
-        @{ Html.RenderAction("LatestOrdersDashboardReport", "Order"); }
+        @await report("LatestOrdersDashboardReport", "Order")
     </div>
     <div class="report-store-statistics">
-        @{ Html.RenderPartial("~/Administration/Views/Store/StoreDashboardReport.cshtml"); }
+        @await Html.PartialAsync("~/Administration/Views/Store/StoreDashboardReport.cshtml")
     </div>
     <div class="marketplace-feed">
-        @{ Html.RenderAction("MarketplaceFeed"); }
+        @await Html.ActionAsync("MarketplaceFeed", "Home", new { area = "Admin" })
     </div>
 
     @{ Html.RenderWidget("admin_dashboard_bottom"); }

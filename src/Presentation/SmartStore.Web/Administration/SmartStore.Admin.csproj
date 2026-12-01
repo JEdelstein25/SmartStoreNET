@@ -34,7 +34,6 @@
     <Compile Remove="Extensions/HtmlHelperExtensions.cs" /> <!-- #65: ProviderList needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
-    <Content Remove="Views/Shared/Partials/Navbar.cshtml" /> <!-- #65: needs Models/Common; rendered by CommonController.Navbar -->
 
     <!-- #60 Catalog -->
     <Compile Remove="Controllers/CategoryController.cs" />
@@ -108,8 +107,6 @@
     <Content Remove="Views/Theme/**" />
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/HomeController.cs" />
-    <Compile Remove="Controllers/CommonController.cs" />
     <Compile Remove="Controllers/LogController.cs" />
     <Compile Remove="Controllers/ScheduleTaskController.cs" />
     <Compile Remove="Controllers/PluginController.cs" />
@@ -125,12 +122,6 @@
     <Compile Remove="Models/Tasks/**" />
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
-    <Compile Remove="Models/Common/**" />
-    <Compile Include="Models/Common/AddressModel.cs" /> <!-- #62 ported AddressModel and AddressValidator -->
-    <Compile Remove="Models/Dashboard/**" />
-    <Compile Include="Models/Dashboard/DashboardChartReportModel.cs" /> <!-- #62 ported DashboardChartReportModel -->
-    <Content Remove="Views/Home/**" />
-    <Content Remove="Views/Common/**" />
     <Content Remove="Views/Log/**" />
     <Content Remove="Views/ScheduleTask/**" />
     <Content Remove="Views/Plugin/**" />
