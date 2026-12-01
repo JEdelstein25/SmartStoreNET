@@ -10,19 +10,11 @@
     removes its own line here.
   -->
   <ItemGroup>
-    <Compile Remove="Bundling/**" />
     <!-- Extensions that wait on other tasks: session (#183), Telerik (#120). -->
     <Compile Remove="Extensions/TelerikExtensions.cs" />
     <!-- Telerik localization: grid (#120). -->
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
-    <!-- Theming: assets and CSS handler (#155), and the virtual files the assets use (#155). -->
-    <Compile Remove="Theming/Assets/**" />
-    <Compile Remove="Theming/CssHttpHandler.cs" />
-    <Compile Remove="Theming/ThemeVarsVirtualFile.cs" />
-    <Compile Remove="Theming/IFileDependencyProvider.cs" />
-    <!-- UI: page assets and bundles (#155); menus, widgets and the menu publisher as view components (#157). -->
-    <Compile Remove="UI/PageAssetsBuilder.cs" />
-    <Compile Remove="UI/BundleBuilder.cs" />
+    <!-- UI: menus, widgets and the menu publisher as view components (#157). -->
     <Compile Remove="UI/Menus/**" />
     <Compile Remove="UI/WidgetProvider.cs" />
     <Compile Remove="UI/Components/Menu/MenuBuilder.cs" />
@@ -44,10 +36,18 @@
     <!-- Autofac versions match SmartStore.Core, which already references them. -->
     <PackageReference Include="Autofac" Version="9.3.4" />
     <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="11.0.2" />
+    <!-- Sass: Dart Sass (JavaScript build) on V8. ClearScript ships V8 as a native library per runtime. -->
+    <PackageReference Include="DartSassHost" Version="2.0.15" />
+    <PackageReference Include="JavaScriptEngineSwitcher.V8" Version="3.35.2" />
+    <PackageReference Include="Microsoft.ClearScript.V8.Native.linux-x64" Version="7.5.1.1" />
+    <PackageReference Include="Microsoft.ClearScript.V8.Native.osx-arm64" Version="7.5.1.1" />
+    <PackageReference Include="Microsoft.ClearScript.V8.Native.win-x64" Version="7.5.1.1" />
     <PackageReference Include="DotLiquid" Version="2.3.260" />
     <PackageReference Include="FluentValidation" Version="11.12.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- Minifies script and style bundles. -->
+    <PackageReference Include="NUglify" Version="1.24.1" />
   </ItemGroup>
 
   <ItemGroup>

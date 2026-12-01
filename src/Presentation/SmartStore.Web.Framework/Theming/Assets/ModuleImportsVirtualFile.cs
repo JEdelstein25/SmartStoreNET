@@ -1,12 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Web.Hosting;
 using SmartStore.Core.Data;
 using SmartStore.Core.Plugins;
-using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.Theming.Assets
 {
@@ -36,24 +34,25 @@ namespace SmartStore.Web.Framework.Theming.Assets
         }
     }
 
-    public class ModuleImportsVirtualFile : VirtualFile, IFileDependencyProvider
+    /// <summary>
+    /// The virtual "~/.app/moduleimports.scss" import: imports the public.scss (or admin.scss)
+    /// in the Content folder of each installed plugin.
+    /// </summary>
+    public class ModuleImportsVirtualFile : VirtualTextFile
     {
-        private static readonly HashSet<ModuleImport> _adminImports;
-        private static readonly HashSet<ModuleImport> _publicImports;
+        private static readonly Lazy<(HashSet<ModuleImport> Public, HashSet<ModuleImport> Admin)> _imports
+            = new Lazy<(HashSet<ModuleImport>, HashSet<ModuleImport>)>(CollectModuleImports);
 
-        static ModuleImportsVirtualFile()
+        private static (HashSet<ModuleImport>, HashSet<ModuleImport>) CollectModuleImports()
         {
-            _adminImports = new HashSet<ModuleImport>();
-            _publicImports = new HashSet<ModuleImport>();
+            var publicImports = new HashSet<ModuleImport>();
+            var adminImports = new HashSet<ModuleImport>();
 
-            if (DataSettings.DatabaseIsInstalled())
+            if (!DataSettings.DatabaseIsInstalled())
             {
-                CollectModuleImports();
+                return (publicImports, adminImports);
             }
-        }
 
-        private static void CollectModuleImports()
-        {
             var installedPlugins = PluginManager.ReferencedPlugins.Where(x => x.Installed);
             var root = PluginManager.PluginsLocation;
 
@@ -63,9 +62,11 @@ namespace SmartStore.Web.Framework.Theming.Assets
                 if (!Directory.Exists(contentDir))
                     continue;
 
-                TryAddImport(plugin, _publicImports, "public.scss");
-                TryAddImport(plugin, _adminImports, "admin.scss");
+                TryAddImport(plugin, publicImports, "public.scss");
+                TryAddImport(plugin, adminImports, "admin.scss");
             }
+
+            return (publicImports, adminImports);
 
             void TryAddImport(PluginDescriptor plugin, HashSet<ModuleImport> imports, string name)
             {
@@ -83,9 +84,9 @@ namespace SmartStore.Web.Framework.Theming.Assets
             }
         }
 
-        public static ModuleImport[] PublicImports => _publicImports.ToArray();
+        public static ModuleImport[] PublicImports => _imports.Value.Public.ToArray();
 
-        public static ModuleImport[] AdminImports => _adminImports.ToArray();
+        public static ModuleImport[] AdminImports => _imports.Value.Admin.ToArray();
 
         public ModuleImportsVirtualFile(string virtualPath, bool isAdmin)
             : base(virtualPath)
@@ -93,58 +94,18 @@ namespace SmartStore.Web.Framework.Theming.Assets
             IsAdmin = isAdmin;
         }
 
-        public override bool IsDirectory => false;
+        public bool IsAdmin { get; }
 
-        public bool IsAdmin
-        {
-            get;
-            private set;
-        }
-
-        public override Stream Open()
+        protected override string GetContent()
         {
             var sb = new StringBuilder();
 
-            var imports = IsAdmin ? _adminImports : _publicImports;
-            foreach (var imp in imports)
+            foreach (var imp in IsAdmin ? AdminImports : PublicImports)
             {
                 sb.AppendLine($"@import '{imp.VirtualPath}';");
             }
 
-            return GenerateStreamFromString(sb.ToString());
-        }
-
-        public void HashCombine(HashCodeCombiner combiner)
-        {
-            Guard.NotNull(combiner, nameof(combiner));
-
-            var imports = IsAdmin ? _adminImports : _publicImports;
-            foreach (var imp in imports)
-            {
-                combiner.Add(new FileInfo(imp.PhysicalPath));
-            }
-        }
-
-        private Stream GenerateStreamFromString(string value)
-        {
-            var stream = new MemoryStream();
-
-            using (var writer = new StreamWriter(stream, Encoding.Unicode, 1024, true))
-            {
-                writer.Write(value);
-                writer.Flush();
-                stream.Seek(0, SeekOrigin.Begin);
-                return stream;
-            }
-        }
-
-        public void AddFileDependencies(ICollection<string> mappedPaths, ICollection<string> cacheKeys)
-        {
-            var imports = IsAdmin ? _adminImports : _publicImports;
-            foreach (var imp in imports)
-            {
-                mappedPaths.Add(imp.PhysicalPath);
-            }
+            return sb.ToString();
         }
     }
 }

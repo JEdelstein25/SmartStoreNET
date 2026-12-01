@@ -87,10 +87,12 @@ using SmartStore.Services.Topics;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
+using SmartStore.Web.Framework.Bundling;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Routing;
 using SmartStore.Web.Framework.Theming;
+using SmartStore.Web.Framework.Theming.Assets;
 using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
@@ -263,7 +265,7 @@ namespace SmartStore.Web.Framework
 
             builder.RegisterType<DateTimeHelper>().As<IDateTimeHelper>().InstancePerLifetimeScope();
             builder.RegisterType<XmlSitemapGenerator>().As<IXmlSitemapGenerator>().InstancePerLifetimeScope();
-            // #155 (UI/PageAssetsBuilder.cs): builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerLifetimeScope();
+            builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerLifetimeScope();
 
             builder.RegisterType<ScheduleTaskService>().As<IScheduleTaskService>().InstancePerLifetimeScope();
             builder.RegisterType<SyncMappingService>().As<ISyncMappingService>().InstancePerLifetimeScope();
@@ -591,15 +593,15 @@ namespace SmartStore.Web.Framework
             // We may need this later in decorator classes as a kind of fallback.
             builder.RegisterType<MemoryCacheManager>().Named<ICacheManager>("memory").SingleInstance();
 
-            // Asset cache: #155 (Theming/Assets).
-            //if (DataSettings.DatabaseIsInstalled())
-            //{
-            //    builder.RegisterType<DefaultAssetCache>().As<IAssetCache>().InstancePerLifetimeScope();
-            //}
-            //else
-            //{
-            //    builder.Register<IAssetCache>(c => DefaultAssetCache.Null).SingleInstance();
-            //}
+            // Asset cache (compiled Sass in the tenant folder).
+            if (DataSettings.DatabaseIsInstalled())
+            {
+                builder.RegisterType<DefaultAssetCache>().As<IAssetCache>().InstancePerLifetimeScope();
+            }
+            else
+            {
+                builder.Register<IAssetCache>(c => DefaultAssetCache.Null).SingleInstance();
+            }
         }
     }
 
@@ -717,8 +719,8 @@ namespace SmartStore.Web.Framework
 
             // The MVC 5 model binders are replaced by SmartModelBinderProvider (AddSmartModelBinding on the MVC builder).
             builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
-            // #155: builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
-            // #155: builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();
+            builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
+            builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();
             builder.RegisterType<FileDownloadManager>().InstancePerLifetimeScope();
 
             var pageHelperRegistration = builder.RegisterType<WebViewPageHelper>().InstancePerLifetimeScope();

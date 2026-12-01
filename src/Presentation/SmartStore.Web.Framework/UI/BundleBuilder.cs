@@ -1,29 +1,25 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web;
-using System.Web.Optimization;
-using BundleTransformer.Core.Bundles;
-using BundleTransformer.Core.Orderers;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using SmartStore.Core;
 using SmartStore.Core.Themes;
-using SmartStore.Services.Seo;
-using SmartStore.Utilities.Threading;
-using SmartStore.Web.Framework.Theming.Assets;
+using SmartStore.Web.Framework.Bundling;
 
 namespace SmartStore.Web.Framework.UI
 {
-    public enum BundleType
-    {
-        Script,
-        Stylesheet
-    }
-
     public interface IBundleBuilder
     {
-        string Build(BundleType type, IEnumerable<string> files);
+        /// <summary>
+        /// Renders the script or link tags for <paramref name="files"/> (app-relative paths, such as "~/Scripts/a.js"):
+        /// one tag for a bundle of all files while bundling is on, else one tag per file.
+        /// </summary>
+        /// <param name="enableBundling">Whether to bundle; <c>null</c> follows <see cref="AssetOptimization"/>.</param>
+        string Build(BundleType type, IEnumerable<string> files, bool? enableBundling = null);
     }
 
     public class BundleBuilder : IBundleBuilder
@@ -31,52 +27,48 @@ namespace SmartStore.Web.Framework.UI
         private readonly IStoreContext _storeContext;
         private readonly IWorkContext _workContext;
         private readonly IThemeContext _themeContext;
+        private readonly BundleCollection _bundles;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public BundleBuilder(IStoreContext storeContext, IWorkContext workContext, IThemeContext themeContext)
+        public BundleBuilder(
+            IStoreContext storeContext,
+            IWorkContext workContext,
+            IThemeContext themeContext,
+            BundleCollection bundles,
+            IHttpContextAccessor httpContextAccessor)
         {
             _storeContext = storeContext;
             _workContext = workContext;
             _themeContext = themeContext;
+            _bundles = bundles;
+            _httpContextAccessor = httpContextAccessor;
         }
 
-        public string Build(BundleType type, IEnumerable<string> files)
+        public string Build(BundleType type, IEnumerable<string> files, bool? enableBundling = null)
         {
             if (files == null || !files.Any())
                 return string.Empty;
 
-            var bundleVirtualPath = this.GetBundleVirtualPath(type, files);
-            var bundleFor = BundleTable.Bundles.GetBundleFor(bundleVirtualPath);
-            if (bundleFor == null)
+            var httpContext = _httpContextAccessor.HttpContext;
+            var pathBase = httpContext?.Request.PathBase.Value ?? string.Empty;
+
+            IEnumerable<string> urls;
+            if (enableBundling ?? (httpContext == null || AssetOptimization.IsEnabled(httpContext.RequestServices)))
             {
-                using (KeyedLock.Lock("BundleBuilder.Build." + bundleVirtualPath))
-                {
-                    bundleFor = BundleTable.Bundles.GetBundleFor(bundleVirtualPath);
-                    if (bundleFor == null)
-                    {
-                        var nullOrderer = new NullOrderer();
-
-                        Bundle bundle = (type == BundleType.Script) ?
-                            new CustomScriptBundle(bundleVirtualPath) as Bundle :
-                            new SmartStyleBundle(bundleVirtualPath) as Bundle;
-                        bundle.Orderer = nullOrderer;
-
-                        bundle.Include(files.ToArray());
-
-                        BundleTable.Bundles.Add(bundle);
-                    }
-                }
+                var bundleVirtualPath = GetBundleVirtualPath(type, files);
+                var bundle = _bundles.GetOrAdd(bundleVirtualPath, path => new Bundle(path, type).Include(files.ToArray()));
+                urls = new[] { bundle.Path };
+            }
+            else
+            {
+                urls = files.Select(Bundle.NormalizePath).Distinct(StringComparer.OrdinalIgnoreCase);
             }
 
-            if (type == BundleType.Script)
-            {
-                return Scripts.Render(bundleVirtualPath).ToString();
+            var format = type == BundleType.Script
+                ? "<script src=\"{0}\"></script>"
+                : "<link href=\"{0}\" rel=\"stylesheet\" type=\"text/css\" />";
 
-                //// Uncomment this if you want to bypass asset caching on mobile browsers
-                //return Scripts.RenderFormat("<script src='{0}?" + CommonHelper.GenerateRandomDigitCode(5) + "'></script>", 
-                //	files.Select(x => VirtualPathUtility.ToAppRelative(x)).ToArray()).ToString();
-            }
-
-            return Styles.Render(bundleVirtualPath).ToString();
+            return string.Join(Environment.NewLine, urls.Select(x => format.FormatInvariant(WebUtility.HtmlEncode(pathBase + x.TrimStart('~')))));
         }
 
         protected virtual string GetBundleVirtualPath(BundleType type, IEnumerable<string> files)
@@ -84,42 +76,24 @@ namespace SmartStore.Web.Framework.UI
             if (files == null || !files.Any())
                 throw new ArgumentException("parts");
 
-            string prefix = "~/bundles/js/";
-            string postfix = ".js";
-            if (type == BundleType.Stylesheet)
+            var prefix = type == BundleType.Stylesheet ? "~/bundles/css/" : "~/bundles/js/";
+
+            string hash;
+            using (var sha = SHA256.Create())
             {
-                prefix = "~/bundles/css/";
-                postfix = ".css";
+                var input = sha.ComputeHash(Encoding.Unicode.GetBytes(string.Join(",", files) + ","));
+                hash = WebEncoders.Base64UrlEncode(input);
             }
 
-            // TBD: routing fix
-            postfix = "";
-
-            // compute hash
-            var hash = "";
-            using (SHA256 sha = new SHA256Managed())
+            // append StoreId & ThemeName to hash in order to vary cache by store/theme combination
+            if (type == BundleType.Stylesheet && !_workContext.IsAdmin && files.Any(x => x.EndsWith(".scss", StringComparison.OrdinalIgnoreCase)))
             {
-                var hashInput = "";
-                foreach (var file in files)
-                {
-                    hashInput += file;
-                    hashInput += ",";
-                }
-
-                byte[] input = sha.ComputeHash(Encoding.Unicode.GetBytes(hashInput));
-                hash = HttpServerUtility.UrlTokenEncode(input);
-
-                // append StoreId & ThemeName to hash in order to vary cache by store/theme combination
-                if (type == BundleType.Stylesheet && !_workContext.IsAdmin && files.Any(x => x.EndsWith(".scss", StringComparison.OrdinalIgnoreCase)))
-                {
-                    hash += "-s" + _storeContext.CurrentStore.Id;
-                    hash += "-t" + _themeContext.CurrentTheme.ThemeName;
-                }
+                hash += "-s" + _storeContext.CurrentStore.Id;
+                hash += "-t" + _themeContext.CurrentTheme.ThemeName;
             }
 
-            // ensure only valid chars
-            hash = SeoExtensions.GetSeName(hash);
-            return prefix + hash + postfix;
+            // Base64Url and theme names (folder names) are valid in a URL path.
+            return prefix + hash;
         }
     }
 }

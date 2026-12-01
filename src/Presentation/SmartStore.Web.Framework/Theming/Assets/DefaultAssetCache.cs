@@ -1,57 +1,62 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
-using System.Web;
-using System.Web.Caching;
-using System.Web.Hosting;
-using System.Web.Optimization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Themes;
 using SmartStore.Core.IO;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Themes;
-using SmartStore.Services;
 using SmartStore.Utilities.Threading;
 
 namespace SmartStore.Web.Framework.Theming.Assets
 {
+    /// <summary>
+    /// Keeps compiled stylesheets on disk in the tenant folder ("App_Data/Tenants/{tenant}/AssetCache"),
+    /// one directory per stylesheet, theme and store.
+    /// </summary>
+    /// <remarks>
+    /// An entry is valid while the files it was compiled from are unchanged (a hash of their name, size and
+    /// modification time, read through the theme file provider) and the caller's <c>variablesHash</c> matches.
+    /// The theme variables are part of that hash, so changing one makes the entry stale without the former
+    /// HttpRuntime.Cache eviction observer.
+    /// </remarks>
     public class DefaultAssetCache : IAssetCache
     {
-        public const string MinificationCode = "min";
-        public const string AutoprefixCode = "autoprefix";
-        public const string UrlRewriteCode = "urlrewrite";
-
         public static readonly IAssetCache Null = new NullCache();
-        const string CacheKeyPrefix = "sm:AssetCacheEntry:";
+
+        private const string DepsFileName = "asset.dependencies";
+        private const string HashFileName = "asset.hash";
+        private const string ContentFileName = "asset.css";
 
         private readonly bool _isEnabled;
-        private readonly ThemeSettings _themeSettings;
         private readonly IApplicationEnvironment _env;
         private readonly IThemeContext _themeContext;
+        private readonly IStoreContext _storeContext;
         private readonly IThemeRegistry _themeRegistry;
-        private readonly IThemeFileResolver _themeFileResolver;
-        private readonly ICommonServices _services;
+        private readonly IFileProvider _fileProvider;
 
         private VirtualFolder _cacheFolder;
 
         public DefaultAssetCache(
             ThemeSettings themeSettings,
+            IWebHostEnvironment hostEnvironment,
             IApplicationEnvironment env,
-            IThemeFileResolver themeFileResolver,
             IThemeContext themeContext,
+            IStoreContext storeContext,
             IThemeRegistry themeRegistry,
-            ICommonServices services)
+            AssetFileProvider fileProvider)
         {
-            _themeSettings = themeSettings;
-            _isEnabled = _themeSettings.AssetCachingEnabled == 2 || (_themeSettings.AssetCachingEnabled == 0 && !HttpContext.Current.IsDebuggingEnabled);
-
+            _isEnabled = themeSettings.AssetCachingEnabled == 2 || (themeSettings.AssetCachingEnabled == 0 && !hostEnvironment.IsDevelopment());
             _env = env;
             _themeContext = themeContext;
-            _themeFileResolver = themeFileResolver;
+            _storeContext = storeContext;
             _themeRegistry = themeRegistry;
-            _services = services;
+            _fileProvider = fileProvider;
 
             Logger = NullLogger.Instance;
         }
@@ -74,70 +79,57 @@ namespace SmartStore.Web.Framework.Theming.Assets
             }
         }
 
-        public CachedAssetEntry GetAsset(string virtualPath)
+        public CachedAssetEntry GetAsset(string virtualPath, string variablesHash)
         {
             if (!_isEnabled)
                 return null;
 
             Guard.NotEmpty(virtualPath, nameof(virtualPath));
 
-            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out string themeName, out int storeId);
+            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out var themeName, out var storeId);
 
-            if (CacheFolder.DirectoryExists(cacheDirectoryName))
+            if (!CacheFolder.DirectoryExists(cacheDirectoryName))
+                return null;
+
+            try
             {
-                try
-                {
-                    var deps = CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, "asset.dependencies"));
-                    var hash = CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, "asset.hash"));
+                var deps = ParseFileContent(CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, DepsFileName))).ToList();
+                var lastHash = CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, HashFileName));
+                var currentHash = deps.Count > 0 ? ComputeHash(deps, variablesHash) : null;
+                var content = currentHash != null && currentHash == lastHash?.Trim()
+                    ? CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, ContentFileName))
+                    : null;
 
-                    if (!TryValidate(virtualPath, deps, hash, out IEnumerable<string> parsedDeps, out string currentHash))
+                if (content == null)
+                {
+                    Logger.DebugFormat("Invalidating cached asset for '{0}' because it is not valid anymore.", virtualPath);
+                    using (KeyedLock.Lock(BuildLockKey(cacheDirectoryName)))
                     {
-                        Logger.DebugFormat("Invalidating cached asset for '{0}' because it is not valid anymore.", virtualPath);
-                        InvalidateAssetInternal(cacheDirectoryName, themeName, storeId);
-                        return null;
+                        CacheFolder.TryDeleteDirectory(cacheDirectoryName);
                     }
 
-                    // TODO: determine correct file extension
-                    var content = CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, "asset.css"));
-                    if (content == null)
-                    {
-                        using (KeyedLock.Lock(BuildLockKey(cacheDirectoryName)))
-                        {
-                            InvalidateAssetInternal(cacheDirectoryName, themeName, storeId);
-                            return null;
-                        }
-                    }
-
-                    var codes = ParseFileContent(CacheFolder.ReadFile(CacheFolder.Combine(cacheDirectoryName, "asset.pcodes")));
-
-                    var entry = new CachedAssetEntry
-                    {
-                        Content = content,
-                        HashCode = currentHash,
-                        OriginalVirtualPath = virtualPath,
-                        VirtualPathDependencies = parsedDeps,
-                        PhysicalPath = CacheFolder.MapPath(cacheDirectoryName),
-                        ThemeName = themeName,
-                        StoreId = storeId,
-                        ProcessorCodes = codes.ToArray()
-                    };
-
-                    SetupEvictionObserver(entry);
-
-                    Logger.DebugFormat("Succesfully read asset '{0}' from cache.", virtualPath);
-
-                    return entry;
+                    return null;
                 }
-                catch (Exception ex)
+
+                return new CachedAssetEntry
                 {
-                    Logger.ErrorFormat(ex, "Error while resolving asset '{0}' from the asset cache.", virtualPath);
-                }
+                    Content = content,
+                    HashCode = currentHash,
+                    OriginalVirtualPath = virtualPath,
+                    VirtualPathDependencies = deps,
+                    PhysicalPath = CacheFolder.MapPath(cacheDirectoryName),
+                    ThemeName = themeName,
+                    StoreId = storeId
+                };
             }
-
-            return null;
+            catch (Exception ex)
+            {
+                Logger.ErrorFormat(ex, "Error while resolving asset '{0}' from the asset cache.", virtualPath);
+                return null;
+            }
         }
 
-        public CachedAssetEntry InsertAsset(string virtualPath, IEnumerable<string> virtualPathDependencies, string content, params string[] processorCodes)
+        public CachedAssetEntry InsertAsset(string virtualPath, IEnumerable<string> virtualPathDependencies, string content, string variablesHash)
         {
             if (!_isEnabled)
                 return null;
@@ -145,30 +137,24 @@ namespace SmartStore.Web.Framework.Theming.Assets
             Guard.NotEmpty(virtualPath, nameof(virtualPath));
             Guard.NotEmpty(content, nameof(content));
 
-            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out string themeName, out int storeId);
+            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out var themeName, out var storeId);
 
             using (KeyedLock.Lock(BuildLockKey(cacheDirectoryName)))
             {
-                CacheFolder.CreateDirectory(cacheDirectoryName);
-
                 try
                 {
-                    // Save main content file
-                    // TODO: determine correct file extension
-                    CreateFileFromEntries(cacheDirectoryName, "asset.css", new[] { content });
+                    CacheFolder.CreateDirectory(cacheDirectoryName);
 
-                    // Save dependencies file
                     var deps = ResolveVirtualPathDependencies(virtualPath, virtualPathDependencies, themeName);
-                    CreateFileFromEntries(cacheDirectoryName, "asset.dependencies", deps);
+                    var currentHash = ComputeHash(deps, variablesHash);
 
-                    // Save hash file
-                    var currentHash = BundleTable.VirtualPathProvider.GetFileHash(virtualPath, deps);
-                    CreateFileFromEntries(cacheDirectoryName, "asset.hash", new[] { currentHash });
+                    CacheFolder.CreateTextFile(CacheFolder.Combine(cacheDirectoryName, ContentFileName), content);
+                    CacheFolder.CreateTextFile(CacheFolder.Combine(cacheDirectoryName, DepsFileName), string.Join(Environment.NewLine, deps));
+                    CacheFolder.CreateTextFile(CacheFolder.Combine(cacheDirectoryName, HashFileName), currentHash);
 
-                    // Save codes file
-                    CreateFileFromEntries(cacheDirectoryName, "asset.pcodes", processorCodes);
+                    Logger.DebugFormat("Succesfully inserted asset '{0}' to cache.", virtualPath);
 
-                    var entry = new CachedAssetEntry
+                    return new CachedAssetEntry
                     {
                         Content = content,
                         HashCode = currentHash,
@@ -176,20 +162,13 @@ namespace SmartStore.Web.Framework.Theming.Assets
                         VirtualPathDependencies = deps,
                         PhysicalPath = CacheFolder.MapPath(cacheDirectoryName),
                         ThemeName = themeName,
-                        StoreId = storeId,
-                        ProcessorCodes = processorCodes
+                        StoreId = storeId
                     };
-
-                    SetupEvictionObserver(entry);
-
-                    Logger.DebugFormat("Succesfully inserted asset '{0}' to cache.", virtualPath);
-
-                    return entry;
                 }
                 catch (Exception ex)
                 {
                     Logger.ErrorFormat(ex, "Error while inserting asset '{0}' to the asset cache.", virtualPath);
-                    InvalidateAssetInternal(cacheDirectoryName, themeName, storeId);
+                    CacheFolder.TryDeleteDirectory(cacheDirectoryName);
                 }
             }
 
@@ -201,8 +180,6 @@ namespace SmartStore.Web.Framework.Theming.Assets
             if (_env.TenantFolder.DirectoryExists("AssetCache"))
             {
                 _env.TenantFolder.TryDeleteDirectory("AssetCache");
-                // Remove the eviction observer also
-                HttpRuntime.Cache.RemoveByPattern(CacheKeyPrefix);
             }
         }
 
@@ -210,140 +187,61 @@ namespace SmartStore.Web.Framework.Theming.Assets
         {
             Guard.NotEmpty(virtualPath, nameof(virtualPath));
 
-            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out string themeName, out int storeId);
+            var cacheDirectoryName = ResolveCacheDirectoryName(virtualPath, out _, out _);
 
             using (KeyedLock.Lock(BuildLockKey(cacheDirectoryName)))
             {
-                if (CacheFolder.DirectoryExists(cacheDirectoryName))
-                {
-                    return InvalidateAssetInternal(cacheDirectoryName, themeName, storeId);
-                }
-
-                return false;
+                return CacheFolder.DirectoryExists(cacheDirectoryName) && CacheFolder.TryDeleteDirectory(cacheDirectoryName);
             }
         }
 
-        private string BuildLockKey(string dirName)
+        private static string BuildLockKey(string dirName)
         {
             return "AssetCache.Dir." + dirName;
         }
 
-        /// <summary>
-        /// Invalidates a cached asset when any themevar was changed or the theme was touched on file system
-        /// </summary>
-        /// <param name="entry"></param>
-        private static void SetupEvictionObserver(CachedAssetEntry entry)
-        {
-            if (entry.ThemeName == null)
-                return;
-
-            var cacheKey = CacheKeyPrefix + "{0}:{1}".FormatInvariant(entry.ThemeName, entry.StoreId);
-
-            var cacheDependency = new CacheDependency(
-                new string[0],
-                new[] { FrameworkCacheConsumer.BuildThemeVarsCacheKey(entry.ThemeName, entry.StoreId) },
-                DateTime.UtcNow);
-
-            HttpRuntime.Cache.Insert(
-                cacheKey,
-                entry.PhysicalPath,
-                cacheDependency,
-                Cache.NoAbsoluteExpiration,
-                Cache.NoSlidingExpiration,
-                CacheItemPriority.Default,
-                OnCacheItemRemoved);
-        }
-
-        private static void OnCacheItemRemoved(string key, object value, CacheItemRemovedReason reason)
-        {
-            if (HostingEnvironment.ShutdownReason > ApplicationShutdownReason.None)
-            {
-                // Don't evict cached files during app shutdown. Dependant cache keys change
-                // during a shutdown caused by HttpRuntime.Cache full eviction.
-                return;
-            }
-
-            // Keep this low level
-            var path = value as string;
-            if (path.HasValue() && reason == CacheItemRemovedReason.DependencyChanged)
-            {
-                try
-                {
-                    Directory.Delete(path, true);
-                }
-                catch { }
-            }
-        }
-
-        private IEnumerable<string> ResolveVirtualPathDependencies(string virtualPath, IEnumerable<string> deps, string themeName)
+        private List<string> ResolveVirtualPathDependencies(string virtualPath, IEnumerable<string> deps, string themeName)
         {
             var list = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var d in (deps ?? new string[0]).Concat(new[] { virtualPath }))
+            foreach (var d in (deps ?? Enumerable.Empty<string>()).Concat(new[] { virtualPath }))
             {
-                var result = _themeFileResolver.Resolve(d);
-                list.Add(result != null ? result.ResultVirtualPath : d);
+                list.Add(ThemeHelper.ToAppRelative(d.EnsureStartsWith("/").Replace("/~/", "~/")));
             }
 
             // Add all theme.config files in the theme hierarchy chain
-            var manifest = _themeRegistry.GetThemeManifest(themeName);
+            var manifest = themeName.HasValue() ? _themeRegistry.GetThemeManifest(themeName) : null;
             while (manifest != null)
             {
-                list.Add(VirtualPathUtility.ToAbsolute(CacheFolder.Combine(manifest.Location, manifest.ThemeName, "theme.config")));
+                list.Add(ThemeHelper.ThemesBasePath + manifest.ThemeName + "/theme.config");
                 manifest = manifest.BaseTheme;
             }
 
-            return list;
-        }
-
-        private bool InvalidateAssetInternal(string cacheDirectoryName, string theme, int storeId)
-        {
-            if (CacheFolder.TryDeleteDirectory(cacheDirectoryName))
-            {
-                if (theme.HasValue())
-                {
-                    // Remove the eviction observer
-                    var cacheKey = CacheKeyPrefix + "{0}:{1}".FormatInvariant(theme, storeId);
-                    HttpRuntime.Cache.Remove(cacheKey);
-
-                }
-
-                return true;
-            }
-
-            return false;
+            return list.ToList();
         }
 
         /// <summary>
-        /// Checks whether asset is up-to-date.
+        /// A hash of the dependency files as the theme file provider serves them (so a file added
+        /// to a child theme changes it) and of <paramref name="variablesHash"/>.
         /// </summary>
-        /// <param name="lastDeps"></param>
-        /// <param name="lastHash"></param>
-        /// <param name="parsedDeps"></param>
-        /// <param name="currentHash"></param>
-        /// <returns><c>false</c> if asset is not valid anymore and must be evicted from cache</returns>
-        private bool TryValidate(string virtualPath, string lastDeps, string lastHash, out IEnumerable<string> parsedDeps, out string currentHash)
+        private string ComputeHash(IEnumerable<string> deps, string variablesHash)
         {
-            parsedDeps = null;
-            currentHash = null;
+            var sb = new StringBuilder(variablesHash).Append('|');
 
-            try
+            foreach (var dep in deps)
             {
-                if (lastDeps.IsEmpty() || lastHash.IsEmpty())
+                var file = _fileProvider.GetFileInfo(dep.TrimStart('~'));
+                sb.Append(dep).Append('|');
+                if (file.Exists)
                 {
-                    return false;
+                    sb.Append(file.LastModified.UtcTicks).Append('|').Append(file.Length);
                 }
-
-                parsedDeps = ParseFileContent(lastDeps);
-
-                // Check if dependency files hash matches the last saved hash
-                currentHash = BundleTable.VirtualPathProvider.GetFileHash(virtualPath, parsedDeps);
-
-                return lastHash == currentHash;
+                sb.Append(';');
             }
-            catch
+
+            using (var sha = SHA256.Create())
             {
-                return false;
+                return Convert.ToHexString(sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString())), 0, 16);
             }
         }
 
@@ -352,10 +250,7 @@ namespace SmartStore.Web.Framework.Theming.Assets
             themeName = null;
             storeId = 0;
 
-            if (virtualPath[0] != '~')
-            {
-                virtualPath = VirtualPathUtility.ToAppRelative(virtualPath);
-            }
+            virtualPath = ThemeHelper.ToAppRelative(virtualPath);
 
             // Build a dir name: ~/Themes/Flex/Content/theme.scss > themes-flex-content-theme.scss-flex-1
             var folderName = virtualPath.TrimStart('~', '/', '\\')
@@ -365,51 +260,23 @@ namespace SmartStore.Web.Framework.Theming.Assets
             if (ThemeHelper.PathIsInheritableThemeFile(virtualPath))
             {
                 themeName = _themeContext.CurrentTheme.ThemeName;
-                storeId = _services.StoreContext.CurrentStore.Id;
+                storeId = _storeContext.CurrentStore.Id;
                 folderName += "-" + themeName + "-" + storeId;
             }
 
             return folderName.ToLowerInvariant();
         }
 
-        private IEnumerable<string> ParseFileContent(string content)
+        private static IEnumerable<string> ParseFileContent(string content)
         {
-            var list = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (content.IsEmpty()) return list;
+            if (content.IsEmpty())
+                return Enumerable.Empty<string>();
 
-            var sr = new StringReader(content);
-            while (true)
-            {
-                var f = sr.ReadLine();
-                if (f != null && f.HasValue())
-                {
-                    list.Add(f);
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            return list;
-        }
-
-        private void CreateFileFromEntries(string dirName, string fileName, IEnumerable<string> entries)
-        {
-            if (entries == null || !entries.Any())
-                return;
-
-            var sb = new StringBuilder();
-            foreach (var f in entries)
-            {
-                sb.AppendLine(f);
-            }
-
-            var content = sb.ToString().TrimEnd();
-            if (content.HasValue())
-            {
-                CacheFolder.CreateTextFile(CacheFolder.Combine(dirName, fileName), content);
-            }
+            return content
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => x.HasValue())
+                .Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
         class NullCache : IAssetCache
@@ -418,12 +285,12 @@ namespace SmartStore.Web.Framework.Theming.Assets
             {
             }
 
-            public CachedAssetEntry GetAsset(string virtualPath)
+            public CachedAssetEntry GetAsset(string virtualPath, string variablesHash)
             {
                 return null;
             }
 
-            public CachedAssetEntry InsertAsset(string virtualPath, IEnumerable<string> virtualPathDependencies, string content, params string[] processorCodes)
+            public CachedAssetEntry InsertAsset(string virtualPath, IEnumerable<string> virtualPathDependencies, string content, string variablesHash)
             {
                 return null;
             }

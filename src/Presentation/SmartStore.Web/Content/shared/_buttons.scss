@@ -33,28 +33,16 @@ $btn-size-sm: $input-height-sm;
 // General
 // --------------------------------------------------
 
-.btn-secondary.hover {
-	@extend .btn-secondary:hover;
-}
-
-.btn-primary.hover {
-	@extend .btn-primary:hover;
-}
-
-.btn-warning.hover {
-	@extend .btn-warning:hover;
-}
-
-.btn-danger.hover {
-	@extend .btn-danger:hover;
-}
-
-.btn-info.hover {
-	@extend .btn-info:hover;
-}
-
-.btn-success.hover {
-	@extend .btn-success:hover;
+// A ".hover" class shows a button as hovered (set by script).
+// LibSass let us "@extend .btn-primary:hover"; Dart Sass rejects extending a compound selector,
+// so these repeat the hover colors of Bootstrap's button-variant mixin (default arguments).
+@each $color in (secondary, primary, warning, danger, info, success) {
+	.btn-#{$color}.hover {
+		$hover-background: darken(theme-color($color), 7.5%);
+		color: color-yiq($hover-background);
+		@include gradient-bg($hover-background);
+		border-color: darken(theme-color($color), 10%);
+	}
 }
 
 

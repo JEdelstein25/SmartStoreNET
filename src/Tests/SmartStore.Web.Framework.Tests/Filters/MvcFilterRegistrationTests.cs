@@ -7,6 +7,7 @@ using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -18,13 +19,17 @@ using Moq;
 using NUnit.Framework;
 using SmartStore.Core;
 using SmartStore.Core.Data;
+using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Domain.Seo;
+using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.Plugins;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Localization;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Tests.Filters
 {
@@ -33,6 +38,21 @@ namespace SmartStore.Web.Framework.Tests.Filters
         public IActionResult Throw() => throw new InvalidOperationException("boom");
 
         public IActionResult HasServices() => Content(Services == null ? "no" : "yes");
+
+        public IActionResult CustomHead() => new CustomHeadViewResult();
+    }
+
+    /// <summary>
+    /// A view result (SetWorkingCultureAttribute adds its script only to those) that writes the page's custom head parts
+    /// instead of rendering a view.
+    /// </summary>
+    public class CustomHeadViewResult : ViewResult
+    {
+        public override Task ExecuteResultAsync(ActionContext context)
+        {
+            var head = context.HttpContext.RequestServices.GetRequiredService<IPageAssetsBuilder>().GenerateCustomHead();
+            return context.HttpContext.Response.WriteAsync(head);
+        }
     }
 
     public class FilterTestPublicController : PublicControllerBase
@@ -96,11 +116,24 @@ namespace SmartStore.Web.Framework.Tests.Filters
             _app = builder.Build();
 
             // SetWorkingCultureAttribute reads the working language, which needs the database; a fixed work context stands in.
-            var workContext = new Mock<IWorkContext>();
-            workContext.SetupGet(x => x.WorkingLanguage).Returns(new Language { Id = 1, LanguageCulture = "en-US" });
+            // "?culture=" picks the working language per request (default en-US).
+            var storeContext = new Mock<IStoreContext>();
+            storeContext.SetupGet(x => x.CurrentStore).Returns(new Store { Id = 1 });
             _app.Use((context, next) =>
             {
-                var scope = context.RequestServices.GetRequiredService<ILifetimeScope>().BeginLifetimeScope(b => b.RegisterInstance(workContext.Object));
+                var culture = context.Request.Query["culture"].ToString();
+                var language = new Language { Id = 1, LanguageCulture = culture.HasValue() ? culture : "en-US", UniqueSeoCode = culture.HasValue() ? culture.Substring(0, 2) : "en" };
+                var workContext = new Mock<IWorkContext>();
+                workContext.SetupGet(x => x.WorkingLanguage).Returns(language);
+                workContext.SetupGet(x => x.CurrentCustomer).Returns(new Customer());
+
+                // The page assets builder reads SEO settings and the store, which come from the database.
+                var scope = context.RequestServices.GetRequiredService<ILifetimeScope>().BeginLifetimeScope(b =>
+                {
+                    b.RegisterInstance(workContext.Object);
+                    b.RegisterInstance(storeContext.Object);
+                    b.RegisterInstance(new SeoSettings());
+                });
                 context.Response.RegisterForDispose(scope);
                 context.RequestServices = new AutofacServiceProvider(scope);
                 return next(context);
@@ -159,6 +192,16 @@ namespace SmartStore.Web.Framework.Tests.Filters
             Assert.That(registered.Headers.TryGetValues("X-Filter", out var values) ? values : null, Is.EqualTo(new[] { "action" }));
             Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(other.Headers.Contains("X-Filter"), Is.False);
+        }
+
+        [Test]
+        public async Task Non_en_US_request_gets_the_culture_script_in_the_page_head()
+        {
+            var response = await _app.GetTestClient().GetAsync("/FilterTestSmart/CustomHead?culture=de-DE");
+            var body = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
+            Assert.That(body, Does.Contain("SmartStore.globalization.culture = ").And.Contain("\"name\":\"de-DE\""));
         }
 
         [Test]
