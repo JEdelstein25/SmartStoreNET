@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       legacy_ref:
-        description: Commit of the legacy app to build (default: the last commit before the migration)
+        description: 'Commit of the legacy app to build (default: the last commit before the migration)'
         default: b6520754a3793da1bd4157589459b6cac7f2ef8c
   push:
     # Tag a commit of this branch, such as legacy-reference-1, to publish a reference build.
