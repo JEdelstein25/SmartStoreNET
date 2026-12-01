@@ -1,6 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<PollModel>
-@using Telerik.Web.Mvc.UI
-
+﻿@model SmartStore.Web.Framework.UI.GridModel<PollModel>
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     
@@ -20,15 +18,15 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<PollModel>()
+	@(Html.SmartStore().Grid<PollModel>()
 		.Name("polls-grid")
-		.BindTo(Model.Data)
+		.BindTo(Model.Data.Cast<PollModel>())
+		.Total(Model.Total)
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
 				.Width(400)
-				.Template(x => Html.ActionLink(x.Name, "Edit", new { id = x.Id }))
-				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Name #></a>");
+				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Name #></a>");
 			columns.Bound(x => x.LanguageName)
 					.Width(150);
 			columns.Bound(x => x.DisplayOrder)
@@ -36,12 +34,10 @@
 				.Centered();
 			columns.Bound(x => x.Published)
 				.Width(100)
-				.Template(item => @Html.SymbolForBool(item.Published))
 				.ClientTemplate(@Html.SymbolForBool("Published"))
 				.Centered();
 			columns.Bound(x => x.ShowOnHomePage)
 				.Width(100)
-				.Template(item => @Html.SymbolForBool(item.ShowOnHomePage))
 				.ClientTemplate(@Html.SymbolForBool("ShowOnHomePage"))
 				.Centered();
 			columns.Bound(x => x.StartDate)
@@ -49,7 +45,7 @@
 			columns.Bound(x => x.EndDate)
 				.Width(180);
 		})
-		.Pageable(settings => settings.Total(Model.Total).PageSize(gridPageSize).Position(GridPagerPosition.Both))
+		.Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
 		.DataBinding(dataBinding => dataBinding.Ajax().Select("List", "Poll"))
 		.PreserveGridState()
 		.EnableCustomBinding(true))

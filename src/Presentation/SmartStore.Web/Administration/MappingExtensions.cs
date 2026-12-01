@@ -48,26 +48,6 @@ namespace SmartStore.Admin
     public static partial class MappingExtensions
     {
 
-        #region Topics
-
-        public static TopicModel ToModel(this Topic entity)
-        {
-            return MapperFactory.Map<Topic, TopicModel>(entity);
-        }
-
-        public static Topic ToEntity(this TopicModel model)
-        {
-            return MapperFactory.Map<TopicModel, Topic>(model);
-        }
-
-        public static Topic ToEntity(this TopicModel model, Topic entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
         #region Tax providers
 
         public static TaxProviderModel ToModel(this Provider<ITaxProvider> entity)
@@ -119,102 +99,6 @@ namespace SmartStore.Admin
         }
 
         public static ShippingMethod ToEntity(this ShippingMethodModel model, ShippingMethod entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Forums
-
-        public static ForumGroupModel ToModel(this ForumGroup entity)
-        {
-            return MapperFactory.Map<ForumGroup, ForumGroupModel>(entity);
-        }
-
-        public static ForumGroup ToEntity(this ForumGroupModel model)
-        {
-            return MapperFactory.Map<ForumGroupModel, ForumGroup>(model);
-        }
-
-        public static ForumGroup ToEntity(this ForumGroupModel model, ForumGroup entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        public static ForumModel ToModel(this Forum entity)
-        {
-            return MapperFactory.Map<Forum, ForumModel>(entity);
-        }
-
-        public static Forum ToEntity(this ForumModel model)
-        {
-            return MapperFactory.Map<ForumModel, Forum>(model);
-        }
-
-        public static Forum ToEntity(this ForumModel model, Forum entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Blog
-
-        public static BlogPostModel ToModel(this BlogPost entity)
-        {
-            return MapperFactory.Map<BlogPost, BlogPostModel>(entity);
-        }
-
-        public static BlogPost ToEntity(this BlogPostModel model)
-        {
-            return MapperFactory.Map<BlogPostModel, BlogPost>(model);
-        }
-
-        public static BlogPost ToEntity(this BlogPostModel model, BlogPost entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region News
-
-        public static NewsItemModel ToModel(this NewsItem entity)
-        {
-            return MapperFactory.Map<NewsItem, NewsItemModel>(entity);
-        }
-
-        public static NewsItem ToEntity(this NewsItemModel model)
-        {
-            return MapperFactory.Map<NewsItemModel, NewsItem>(model);
-        }
-
-        public static NewsItem ToEntity(this NewsItemModel model, NewsItem entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Polls
-
-        public static PollModel ToModel(this Poll entity)
-        {
-            return MapperFactory.Map<Poll, PollModel>(entity);
-        }
-
-        public static Poll ToEntity(this PollModel model)
-        {
-            return MapperFactory.Map<PollModel, Poll>(model);
-        }
-
-        public static Poll ToEntity(this PollModel model, Poll entity)
         {
             MapperFactory.Map(model, entity);
             return entity;

@@ -33,26 +33,6 @@
     <Compile Remove="MappingExtensions.cs" /> <!-- maps to the models of every task; move a ported model's region into MappingExtensions.{ModelFolder}.cs -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
-    <!-- #63 Content and marketing -->
-    <Compile Remove="Controllers/BlogController.cs" />
-    <Compile Remove="Controllers/NewsController.cs" />
-    <Compile Remove="Controllers/ForumController.cs" />
-    <Compile Remove="Controllers/PollController.cs" />
-    <Compile Remove="Controllers/TopicController.cs" />
-    <Compile Remove="Controllers/WidgetController.cs" />
-    <Compile Remove="Models/Blogs/**" />
-    <Compile Remove="Models/News/**" />
-    <Compile Remove="Models/Forums/**" />
-    <Compile Remove="Models/Polls/**" />
-    <Compile Remove="Models/Topics/**" />
-    <Compile Remove="Models/Cms/**" />
-    <Content Remove="Views/Blog/**" />
-    <Content Remove="Views/News/**" />
-    <Content Remove="Views/Forum/**" />
-    <Content Remove="Views/Poll/**" />
-    <Content Remove="Views/Topic/**" />
-    <Content Remove="Views/Widget/**" />
-
     <!-- #64 Configuration (#58 ported QuantityUnit, the reference page for these tasks) -->
     <Compile Remove="Controllers/TaxController.cs" />
     <Compile Remove="Controllers/ShippingController.cs" />

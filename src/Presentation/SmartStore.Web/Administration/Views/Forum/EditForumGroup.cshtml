@@ -28,6 +28,6 @@
         </div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdateForumGroup", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdateForumGroup", Model);
 }
 @Html.DeleteConfirmation("DeleteForumGroup", "forumgroup-delete")

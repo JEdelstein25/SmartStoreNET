@@ -29,6 +29,6 @@
         </div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdateForum", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdateForum", Model);
 }
 @Html.DeleteConfirmation("DeleteForum", "forum-delete")
