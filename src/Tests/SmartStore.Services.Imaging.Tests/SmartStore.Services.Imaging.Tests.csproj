@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests the SkiaSharp image processor (task #92). SmartStore.Services does not build yet,
+    so this project compiles the Media/Imaging sources directly. Once SmartStore.Services
+    builds (#94) and SmartStore.Services.Tests is ported (#96), move these tests there and
+    delete this project.
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Services.Tests.Media</RootNamespace>
+    <AssemblyName>SmartStore.Services.Imaging.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\**\*.cs"
+             Exclude="..\..\Libraries\SmartStore.Services\Media\Imaging\ImageCache.cs;..\..\Libraries\SmartStore.Services\Media\Imaging\IImageCache.cs"
+             Link="Imaging\%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj" />
+  </ItemGroup>
+
+</Project>

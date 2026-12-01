@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using NuGet;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Core.Data;
@@ -73,12 +72,12 @@ namespace SmartStore.Services.Media
                     var idsOrderedByVersion = downloads
                         .Select(x =>
                         {
-                            if (SemanticVersion.TryParse(x.FileVersion.HasValue() ? x.FileVersion : "1.0.0.0", out var version))
+                            if (NuGet.Versioning.NuGetVersion.TryParse(x.FileVersion.HasValue() ? x.FileVersion : "1.0.0.0", out var version))
                             {
                                 return new { x.Id, Version = version };
                             }
                             
-                            return new { x.Id, Version = new SemanticVersion(0, 0, 0, 0) };
+                            return new { x.Id, Version = new NuGet.Versioning.NuGetVersion(0, 0, 0, 0) };
                         })
                         .OrderByDescending(x => x.Version)
                         .Select(x => x.Id);

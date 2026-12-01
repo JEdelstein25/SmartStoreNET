@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Drawing;
-using System.IO;
 using System.Web;
 using SmartStore.Services.Media.Imaging;
 
@@ -59,35 +58,5 @@ namespace SmartStore.Services.Media
         public HttpContextBase HttpContext { get; private set; }
         public string MimeType { get; private set; }
         public string Extension { get; private set; }
-    }
-
-    /// <summary>
-    /// Published before processing begins, but after the source has been loaded.
-    /// </summary>
-    public class ImageProcessingEvent
-    {
-        public ImageProcessingEvent(ProcessImageQuery query, IImage image)
-        {
-            Query = query;
-            Image = image;
-        }
-
-        public ProcessImageQuery Query { get; private set; }
-        public IImage Image { get; private set; }
-    }
-
-    /// <summary>
-    /// Published after processing finishes.
-    /// </summary>
-    public class ImageProcessedEvent
-    {
-        public ImageProcessedEvent(ProcessImageQuery query, ProcessImageResult result)
-        {
-            Query = query;
-            Result = result;
-        }
-
-        public ProcessImageQuery Query { get; private set; }
-        public ProcessImageResult Result { get; private set; }
     }
 }
