@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Linq;
 using SmartStore.Core;
@@ -423,8 +423,8 @@ namespace SmartStore.Services.Rules
                         Hint = x.Sku
                     })
                     .OrderBy(x => x.Text)
-                    .Skip(() => skip)
-                    .Take(() => take)
+                    .Skip(skip)
+                    .Take(take)
                     .ToList();
             }
 

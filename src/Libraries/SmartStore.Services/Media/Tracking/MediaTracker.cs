@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core;
@@ -158,8 +158,8 @@ namespace SmartStore.Services.Media
                     var dbTrack = file.Tracks.FirstOrDefault(x => x == track);
                     if (dbTrack != null)
                     {
-                        file.Tracks.Remove(track);
-                        _dbContext.ChangeState(dbTrack, System.Data.Entity.EntityState.Deleted);
+                        file.Tracks.Remove(dbTrack);
+                        _dbContext.ChangeState(dbTrack, SmartStore.Core.Data.EntityState.Deleted);
                     }
                 }
 
@@ -266,8 +266,8 @@ namespace SmartStore.Services.Media
                             var dbTrack = file.Tracks.FirstOrDefault(x => x == track);
                             if (dbTrack != null)
                             {
-                                file.Tracks.Remove(track);
-                                _dbContext.ChangeState(dbTrack, System.Data.Entity.EntityState.Deleted);
+                                file.Tracks.Remove(dbTrack);
+                                _dbContext.ChangeState(dbTrack, SmartStore.Core.Data.EntityState.Deleted);
                             }
                         }
 

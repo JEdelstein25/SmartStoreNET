@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using SmartStore.Collections;
 using SmartStore.Core;
@@ -1021,7 +1021,7 @@ namespace SmartStore.Services.Catalog
             {
                 query = query
                     .OrderBy(x => x.DisplayOrder)
-                    .Take(() => numberOfPictures);
+                    .Take(numberOfPictures);
             }
             else
             {

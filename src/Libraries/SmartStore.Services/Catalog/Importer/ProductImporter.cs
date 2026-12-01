@@ -90,7 +90,7 @@ namespace SmartStore.Services.Catalog.Importer
 
         protected override void Import(ImportExecuteContext context)
         {
-            using (var scope = new DbContextScope(ctx: context.Services.DbContext, hooksEnabled: false, autoDetectChanges: false, proxyCreation: false, validateOnSave: false))
+            using (var scope = new DbContextScope(ctx: context.Services.DbContext, hooksEnabled: false, autoDetectChanges: false, proxyCreation: false, lazyLoading: false, validateOnSave: false))
             {
                 Initialize(context);
 
@@ -1127,7 +1127,9 @@ namespace SmartStore.Services.Catalog.Importer
                         if (tagsToRemove.Any())
                         {
                             _productTagRepository.Context.LoadCollection(product, (Product x) => x.ProductTags);
-                            tagsToRemove.Each(x => product.ProductTags.Remove(x));
+                            // Navigation collections match by reference on EF Core, so remove the loaded instances.
+                            var idsToRemove = tagsToRemove.Select(x => x.Id).ToList();
+                            product.ProductTags.Where(x => idsToRemove.Contains(x.Id)).ToList().Each(x => product.ProductTags.Remove(x));
                         }
 
                         // Add tags.

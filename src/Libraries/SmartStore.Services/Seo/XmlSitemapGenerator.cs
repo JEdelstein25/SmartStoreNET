@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Web.Mvc;
 using System.Xml.Linq;
 using System.IO;

@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Rules;
@@ -68,7 +68,7 @@ namespace SmartStore.Services.Cart.Rules.Impl
                     batchQuery = batchQuery.Where(x => x.Id > lastId);
                 }
 
-                batchQuery = batchQuery.Take(() => take);
+                batchQuery = batchQuery.Take(take);
                 var batch = batchQuery.ToList();
 
                 productIds.AddRange(batch.Select(x => x.ProductId));

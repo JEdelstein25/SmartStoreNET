@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -910,7 +910,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -920,7 +920,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query;
@@ -1031,7 +1031,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -1040,7 +1040,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query;
@@ -1095,7 +1095,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -1104,7 +1104,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query;
@@ -1154,7 +1154,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -1163,7 +1163,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query;
@@ -1282,7 +1282,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -1291,7 +1291,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query;
@@ -1393,7 +1393,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {
@@ -1402,7 +1402,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (take != int.MaxValue)
             {
-                query = query.Take(() => take);
+                query = query.Take(take);
             }
 
             return query.Select(x => x.Subscription);
@@ -1522,7 +1522,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (skipValue > 0)
             {
-                query = query.Skip(() => skipValue);
+                query = query.Skip(skipValue);
             }
             else if (ctx.LastId > 0)
             {

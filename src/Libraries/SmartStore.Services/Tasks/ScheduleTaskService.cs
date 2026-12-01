@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity.Core;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Common;
@@ -278,11 +276,8 @@ namespace SmartStore.Services.Tasks
 
         private static void RetryOnDeadlockException(int attemp, Exception ex)
         {
-            var isDeadLockException =
-                (ex as EntityCommandExecutionException).IsDeadlockException() ||
-                (ex as SqlException).IsDeadlockException();
-
-            if (!isDeadLockException)
+            // Finds SQL Server and PostgreSQL deadlocks in the inner exceptions.
+            if (!ex.IsDeadlockException())
             {
                 // We only want to retry on deadlock stuff.
                 throw ex;

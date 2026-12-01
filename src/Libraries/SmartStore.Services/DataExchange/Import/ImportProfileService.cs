@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity.Core.Metadata.Edm;
-using System.Data.Entity.Infrastructure;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.DataExchange;
@@ -344,8 +345,8 @@ namespace SmartStore.Services.DataExchange.Import
                     {
                         _entityProperties = new Dictionary<ImportEntityType, Dictionary<string, string>>();
 
-                        var context = ((IObjectContextAdapter)_importProfileRepository.Context).ObjectContext;
-                        var container = context.MetadataWorkspace.GetEntityContainer(context.DefaultContainerName, DataSpace.CSpace);
+                        // IDbContext has no metadata API, so read the EF Core model from the context.
+                        var model = ((DbContext)_importProfileRepository.Context).Model;
 
                         var allLanguages = _languageService.GetAllLanguages(true);
                         var allLanguageNames = allLanguages.ToDictionarySafe(x => x.UniqueSeoCode, x => LocalizationHelper.GetLanguageNativeName(x.LanguageCulture) ?? x.Name);
@@ -358,33 +359,19 @@ namespace SmartStore.Services.DataExchange.Import
                             { ImportEntityType.NewsLetterSubscription, new string[] {  } }
                         };
 
-                        var addressSet = container.GetEntitySetByName("Addresses", true);
-
-                        var addressProperties = addressSet.ElementType.Members
-                            .Where(x => !x.Name.IsCaseInsensitiveEqual("Id") && x.BuiltInTypeKind.HasFlag(BuiltInTypeKind.EdmProperty))
-                            .Select(x => x.Name)
+                        var addressProperties = GetScalarPropertyNames(model.FindEntityType(typeof(Address)))
                             .ToList();
 
 
                         foreach (ImportEntityType type in Enum.GetValues(typeof(ImportEntityType)))
                         {
-                            EntitySet entitySet = null;
-
-                            try
-                            {
-                                if (type == ImportEntityType.Category)
-                                    entitySet = container.GetEntitySetByName("Categories", true);
-                                else
-                                    entitySet = container.GetEntitySetByName(type.ToString() + "s", true);
-                            }
-                            catch (Exception)
+                            var modelType = model.GetEntityTypes().FirstOrDefault(x => x.ClrType.Name == type.ToString());
+                            if (modelType == null)
                             {
                                 throw new SmartException("There is no entity set for ImportEntityType {0}. Note, the enum value must equal the entity name.".FormatInvariant(type.ToString()));
                             }
 
-                            var dic = entitySet.ElementType.Members
-                                .Where(x => !x.Name.IsCaseInsensitiveEqual("Id") && x.BuiltInTypeKind.HasFlag(BuiltInTypeKind.EdmProperty))
-                                .Select(x => x.Name)
+                            var dic = GetScalarPropertyNames(modelType)
                                 .ToDictionarySafe(x => x, x => "", StringComparer.OrdinalIgnoreCase);
 
                             // lack of abstractness?
@@ -432,6 +419,16 @@ namespace SmartStore.Services.DataExchange.Import
             }
 
             return _entityProperties.ContainsKey(entityType) ? _entityProperties[entityType] : null;
+        }
+
+        /// <summary>
+        /// Mapped scalar properties except Id, as EF6's conceptual model listed them: no navigations and no shadow properties.
+        /// </summary>
+        private static IEnumerable<string> GetScalarPropertyNames(IEntityType entityType)
+        {
+            return entityType.GetProperties()
+                .Where(x => !x.IsShadowProperty() && !x.Name.IsCaseInsensitiveEqual("Id"))
+                .Select(x => x.Name);
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
@@ -871,8 +871,8 @@ namespace SmartStore.Services.Search
                     var skip = searchQuery.PageIndex * searchQuery.Take;
 
                     query = query
-                        .Skip(() => skip)
-                        .Take(() => searchQuery.Take);
+                        .Skip(skip)
+                        .Take(searchQuery.Take);
 
                     hitsEntityIds = query.Select(x => x.Id).ToArray();
                     hitsFactory = () => _productService.GetProductsByIds(hitsEntityIds, loadFlags);

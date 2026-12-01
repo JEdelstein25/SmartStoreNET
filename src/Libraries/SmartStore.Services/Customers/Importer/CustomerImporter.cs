@@ -102,7 +102,7 @@ namespace SmartStore.Services.Customers.Importer
                 _customerRepository.Table.Where(x => !string.IsNullOrEmpty(x.CustomerNumber)).Select(x => x.CustomerNumber),
                 StringComparer.OrdinalIgnoreCase);
 
-            using (var scope = new DbContextScope(ctx: _services.DbContext, hooksEnabled: false, autoDetectChanges: false, proxyCreation: false, validateOnSave: false, autoCommit: false))
+            using (var scope = new DbContextScope(ctx: _services.DbContext, hooksEnabled: false, autoDetectChanges: false, proxyCreation: false, lazyLoading: false, validateOnSave: false, autoCommit: false))
             {
                 var segmenter = context.DataSegmenter;
 

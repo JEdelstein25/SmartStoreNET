@@ -1,5 +1,5 @@
 using System;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using System.Linq;
 using SmartStore.Core;
@@ -297,7 +297,7 @@ namespace SmartStore.Services.Orders
 
             if (recordsToReturn > 0)
             {
-                query3 = query3.Take(() => recordsToReturn);
+                query3 = query3.Take(recordsToReturn);
             }
 
             var report = query3.ToList();

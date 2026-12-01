@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
@@ -121,7 +121,7 @@ namespace SmartStore.Services.Catalog
             var referenceCategory = GetCategoryById(categoryId);
             var referenceRoleIds = _aclService.GetCustomerRoleIdsWithAccessTo(referenceCategory);
 
-            using (var scope = new DbContextScope(ctx: _aclRepository.Context, autoDetectChanges: false, proxyCreation: false, validateOnSave: false, autoCommit: false))
+            using (var scope = new DbContextScope(ctx: _aclRepository.Context, autoDetectChanges: false, proxyCreation: false, lazyLoading: false, validateOnSave: false, autoCommit: false))
             {
                 ProcessCategory(scope, referenceCategory);
             }
@@ -226,7 +226,7 @@ namespace SmartStore.Services.Catalog
             var referenceCategory = GetCategoryById(categoryId);
             var referenceStoreMappings = _storeMappingService.GetStoresIdsWithAccess(referenceCategory);
 
-            using (var scope = new DbContextScope(ctx: _storeMappingRepository.Context, autoDetectChanges: false, proxyCreation: false, validateOnSave: false, autoCommit: false))
+            using (var scope = new DbContextScope(ctx: _storeMappingRepository.Context, autoDetectChanges: false, proxyCreation: false, lazyLoading: false, validateOnSave: false, autoCommit: false))
             {
                 ProcessCategory(scope, referenceCategory);
             }
