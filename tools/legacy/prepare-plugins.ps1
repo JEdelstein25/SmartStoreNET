@@ -19,7 +19,7 @@ $cfg = Read-ReferenceEnv $EnvFile
 function Connect-Admin {
     $session = New-ShopSession
     $r = Send-Login $session $cfg.REFERENCE_ADMIN_EMAIL $cfg.REFERENCE_ADMIN_PASSWORD
-    $cookies = ($session.Cookies.GetCookies([Uri]$BaseUrl) | ForEach-Object Name) -join ', '
+    $cookies = $session.Jar.Keys -join ', '
     Write-Host "POST /login -> $($r.StatusCode), Location: $($r.Headers['Location']), cookies: $cookies"
     if ($r.StatusCode -ne 302) { throw "Admin sign-in failed with status $($r.StatusCode)" }
     $session

@@ -11,22 +11,49 @@ function Read-ReferenceEnv([string] $path) {
 }
 
 # A cookie session that does not follow redirects. HttpClient, because Invoke-WebRequest
-# -MaximumRedirection 0 throws on a 302 instead of returning it.
+# -MaximumRedirection 0 throws on a 302 instead of returning it. Cookies are kept in the
+# session's Jar like a browser keeps them, not in a CookieContainer: the shop's consent cookie
+# holds JSON with commas, which CookieContainer splits into a bogus cookie that is sent before
+# the auth cookie, and the legacy app then treats the admin as signed out.
 function New-ShopSession {
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $false
-    $handler.UseCookies = $true
-    $handler.CookieContainer = [System.Net.CookieContainer]::new()
+    $handler.UseCookies = $false
     $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(300)
-    $client | Add-Member -NotePropertyName Cookies -NotePropertyValue $handler.CookieContainer
+    $client | Add-Member -NotePropertyName Jar -NotePropertyValue ([ordered]@{})
     $client
+}
+
+function Update-Jar($session, $resp) {
+    $values = $null
+    if (-not $resp.Headers.TryGetValues('Set-Cookie', [ref]$values)) { return }
+    foreach ($setCookie in $values) {
+        $parts = $setCookie -split ';'
+        $eq = $parts[0].IndexOf('=')
+        if ($eq -lt 1) { continue }
+        $name = $parts[0].Substring(0, $eq).Trim()
+        $value = $parts[0].Substring($eq + 1).Trim()
+        $expired = $false
+        foreach ($attr in $parts | Select-Object -Skip 1) {
+            if ($attr -match '^\s*expires=(.+)$') {
+                $when = [DateTimeOffset]::MinValue
+                if ([DateTimeOffset]::TryParse($Matches[1], [Globalization.CultureInfo]::InvariantCulture,
+                        [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$when) -and $when -lt [DateTimeOffset]::UtcNow) { $expired = $true }
+            }
+            if ($attr -match '^\s*max-age=(-?\d+)\s*$' -and [int]$Matches[1] -le 0) { $expired = $true }
+        }
+        if ($expired -or $value -eq '') { $session.Jar.Remove($name) } else { $session.Jar[$name] = $value }
+    }
 }
 
 function Invoke-Shop([string] $method, [string] $path, $session, $form = $null, $headers = @{}) {
     for ($attempt = 1; ; $attempt++) {
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$BaseUrl$path")
         foreach ($k in $headers.Keys) { $null = $req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) }
+        if ($session.Jar.Count) {
+            $null = $req.Headers.TryAddWithoutValidation('Cookie', (($session.Jar.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join '; '))
+        }
         if ($form) {
             $pairs = [System.Collections.Generic.List[System.Collections.Generic.KeyValuePair[string, string]]]::new()
             foreach ($k in $form.Keys) { $pairs.Add([System.Collections.Generic.KeyValuePair[string, string]]::new($k, [string]$form[$k])) }
@@ -40,6 +67,7 @@ function Invoke-Shop([string] $method, [string] $path, $session, $form = $null, 
             Start-Sleep -Seconds 2
         }
     }
+    Update-Jar $session $resp
     $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
     $h = @{}
     foreach ($x in $resp.Headers) { $h[$x.Key] = $x.Value -join ', ' }
