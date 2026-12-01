@@ -30,12 +30,13 @@ namespace SmartStore.WebApi.Client
                 var product = products[0];
                 var price = (decimal)product["Price"];
                 var storeId = (int)First(odata + "Stores?$top=1&$select=Id", publicKey, secretKey)["Id"];
-                var customerId = (int)First(odata + "Customers?$top=1&$orderby=Id&$filter=Deleted eq false and Email ne null&$select=Id", publicKey, secretKey)["Id"];
+                var customerId = (int)First(odata + "Customers?$top=1&$orderby=Id&$filter=Email ne null&$select=Id", publicKey, secretKey)["Id"];
                 var addressId = (int)First(odata + "Addresses?$top=1&$orderby=Id&$select=Id", publicKey, secretKey)["Id"];
                 var currencyCode = (string)First(odata + "Currencies?$top=1&$orderby=Id&$select=CurrencyCode", publicKey, secretKey)["CurrencyCode"];
                 var languageId = (int)First(odata + "Languages?$top=1&$orderby=Id&$select=Id", publicKey, secretKey)["Id"];
                 var now = DateTime.UtcNow.ToString("o");
 
+                // The item is deep-inserted with the order: POST OrderItems is not implemented by the store (501).
                 var order = Send(odata + "Orders", "POST", new JObject
                 {
                     ["OrderGuid"] = Guid.NewGuid(),
@@ -54,22 +55,23 @@ namespace SmartStore.WebApi.Client
                     ["OrderTotal"] = price,
                     ["CustomerOrderComment"] = "Created by the SmartStore Web API client smoke test.",
                     ["CreatedOnUtc"] = now,
-                    ["UpdatedOnUtc"] = now
+                    ["UpdatedOnUtc"] = now,
+                    ["OrderItems"] = new JArray
+                    {
+                        new JObject
+                        {
+                            ["OrderItemGuid"] = Guid.NewGuid(),
+                            ["ProductId"] = (int)product["Id"],
+                            ["Quantity"] = 1,
+                            ["UnitPriceInclTax"] = price,
+                            ["UnitPriceExclTax"] = price,
+                            ["PriceInclTax"] = price,
+                            ["PriceExclTax"] = price
+                        }
+                    }
                 }, publicKey, secretKey);
 
                 var orderId = (int)order["Id"];
-
-                Send(odata + "OrderItems", "POST", new JObject
-                {
-                    ["OrderItemGuid"] = Guid.NewGuid(),
-                    ["OrderId"] = orderId,
-                    ["ProductId"] = (int)product["Id"],
-                    ["Quantity"] = 1,
-                    ["UnitPriceInclTax"] = price,
-                    ["UnitPriceExclTax"] = price,
-                    ["PriceInclTax"] = price,
-                    ["PriceExclTax"] = price
-                }, publicKey, secretKey);
 
                 var items = (JArray)Send(odata + $"Orders({orderId})/OrderItems", "GET", null, publicKey, secretKey)["value"];
                 if (items.Count != 1 || (int)items[0]["ProductId"] != (int)product["Id"])
