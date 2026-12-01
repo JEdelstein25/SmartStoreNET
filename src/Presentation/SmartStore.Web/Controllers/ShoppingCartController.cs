@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -39,6 +41,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Media;
 using SmartStore.Web.Models.ShoppingCart;
 
@@ -78,7 +81,6 @@ namespace SmartStore.Web.Controllers
         private readonly ICustomerActivityService _customerActivityService;
         private readonly IGenericAttributeService _genericAttributeService;
         private readonly IDeliveryTimeService _deliveryTimeService;
-        private readonly HttpContextBase _httpContext;
         private readonly MediaSettings _mediaSettings;
         private readonly ShoppingCartSettings _shoppingCartSettings;
         private readonly CatalogSettings _catalogSettings;
@@ -140,7 +142,6 @@ namespace SmartStore.Web.Controllers
             CaptchaSettings captchaSettings,
             AddressSettings addressSettings,
             CustomerSettings customerSettings,
-            HttpContextBase httpContext,
             PluginMediator pluginMediator,
             IQuantityUnitService quantityUnitService,
             IMeasureService measureService,
@@ -180,7 +181,6 @@ namespace SmartStore.Web.Controllers
             _customerActivityService = customerActivityService;
             _genericAttributeService = genericAttributeService;
             _deliveryTimeService = deliveryTimeService;
-            _httpContext = httpContext;
             _mediaSettings = mediaSettings;
             _shoppingCartSettings = shoppingCartSettings;
             _catalogSettings = catalogSettings;
@@ -961,7 +961,7 @@ namespace SmartStore.Web.Controllers
 
             if (prepareAndDisplayOrderReviewData)
             {
-                var checkoutState = _httpContext.GetCheckoutState();
+                var checkoutState = HttpContext.GetCheckoutState();
 
                 model.OrderReviewData.Display = true;
 
@@ -1438,8 +1438,7 @@ namespace SmartStore.Web.Controllers
         //add product to cart using AJAX
         //currently we use this method on the product details pages
         [HttpPost]
-        [ValidateInput(false)]
-        public ActionResult AddProduct(int productId, int shoppingCartTypeId, ProductVariantQuery query, FormCollection form)
+        public ActionResult AddProduct(int productId, int shoppingCartTypeId, ProductVariantQuery query, IFormCollection form)
         {
             var product = _productService.GetProductById(productId);
             if (product == null)
@@ -1454,12 +1453,12 @@ namespace SmartStore.Web.Controllers
             decimal customerEnteredPriceConverted = decimal.Zero;
             if (product.CustomerEntersPrice)
             {
-                foreach (string formKey in form.AllKeys)
+                foreach (string formKey in form.Keys)
                 {
                     if (formKey.Equals(string.Format("addtocart_{0}.CustomerEnteredPrice", productId), StringComparison.InvariantCultureIgnoreCase))
                     {
                         decimal customerEnteredPrice = decimal.Zero;
-                        if (decimal.TryParse(form[formKey], out customerEnteredPrice))
+                        if (decimal.TryParse(form[formKey], NumberStyles.Number, CultureInfo.InvariantCulture, out customerEnteredPrice))
                             customerEnteredPriceConverted = _currencyService.ConvertToPrimaryStoreCurrency(customerEnteredPrice, _workContext.WorkingCurrency);
                         break;
                     }
@@ -1473,11 +1472,11 @@ namespace SmartStore.Web.Controllers
             string key1 = "addtocart_{0}.EnteredQuantity".FormatWith(productId);
             string key2 = "addtocart_{0}.AddToCart.EnteredQuantity".FormatWith(productId);
 
-            if (form.AllKeys.Contains(key1))
+            if (form.Keys.Contains(key1))
             {
                 int.TryParse(form[key1], out quantity);
             }
-            else if (form.AllKeys.Contains(key2))
+            else if (form.Keys.Contains(key2))
             {
                 int.TryParse(form[key2], out quantity);
             }
@@ -1640,7 +1639,7 @@ namespace SmartStore.Web.Controllers
             var model = new ShoppingCartModel();
             PrepareShoppingCartModel(model, cart);
 
-            _httpContext.Session.SafeSet(CheckoutState.CheckoutStateSessionKey, new CheckoutState());
+            HttpContext.RemoveCheckoutState();
 
             return View(model);
         }
@@ -1703,7 +1702,7 @@ namespace SmartStore.Web.Controllers
                 var model = new ShoppingCartModel();
                 PrepareShoppingCartModel(model, cart);
                 cartHtml = this.RenderPartialViewToString("CartItems", model);
-                totalsHtml = this.InvokeAction("OrderTotals", routeValues: new RouteValueDictionary(new { isEditable = true })).ToString();
+                totalsHtml = RenderOrderTotals(true);
                 cartItemCount = cart.Count;
             }
 
@@ -1753,7 +1752,7 @@ namespace SmartStore.Web.Controllers
                 }
                 else
                 {
-                    return new HttpUnauthorizedResult();
+                    return Challenge();
                 }
             }
             else
@@ -1976,6 +1975,13 @@ namespace SmartStore.Web.Controllers
             return View(model);
         }
 
+        // Renders the totals of an updated cart into an AJAX response (child actions cannot be invoked from a controller in ASP.NET Core).
+        private string RenderOrderTotals(bool isEditable)
+        {
+            var result = (PartialViewResult)OrderTotals(isEditable);
+            return this.RenderPartialViewToString("OrderTotals", result.Model);
+        }
+
         [ChildActionOnly]
         public ActionResult OrderTotals(bool isEditable)
         {
@@ -2175,7 +2181,7 @@ namespace SmartStore.Web.Controllers
             PrepareShoppingCartModel(model, cart);
 
             var discountHtml = this.RenderPartialViewToString("_DiscountBox", model.DiscountBox);
-            var totalsHtml = this.InvokeAction("OrderTotals", routeValues: new RouteValueDictionary(new { isEditable = true })).ToString();
+            var totalsHtml = RenderOrderTotals(true);
 
             // Updated cart.
             return Json(new
@@ -2202,7 +2208,7 @@ namespace SmartStore.Web.Controllers
 
             PrepareShoppingCartModel(model, cart);
 
-            var totalsHtml = this.InvokeAction("OrderTotals", routeValues: new RouteValueDictionary(new { isEditable = true })).ToString();
+            var totalsHtml = RenderOrderTotals(true);
 
             // Updated cart.
             return Json(new
@@ -2237,7 +2243,7 @@ namespace SmartStore.Web.Controllers
 
             var model = PrepareMiniShoppingCartModel();
 
-            _httpContext.Session.SafeSet(CheckoutState.CheckoutStateSessionKey, new CheckoutState());
+            HttpContext.RemoveCheckoutState();
 
             return PartialView(model);
         }
@@ -2306,7 +2312,7 @@ namespace SmartStore.Web.Controllers
                     var model = new ShoppingCartModel();
                     PrepareShoppingCartModel(model, cart);
                     cartHtml = this.RenderPartialViewToString("CartItems", model);
-                    totalsHtml = this.InvokeAction("OrderTotals", routeValues: new RouteValueDictionary(new { isEditable = true })).ToString();
+                    totalsHtml = RenderOrderTotals(true);
 
                     var sci = model.Items.Where(x => x.Id == sciItemId).FirstOrDefault();
                     newItemPrice = sci.UnitPrice;
@@ -2397,7 +2403,7 @@ namespace SmartStore.Web.Controllers
 
         [HttpPost, ActionName("Wishlist")]
         [FormValueRequired("addtocartbutton")]
-        public ActionResult AddItemstoCartFromWishlist(Guid? customerGuid, FormCollection form)
+        public ActionResult AddItemstoCartFromWishlist(Guid? customerGuid, IFormCollection form)
         {
             if (!_permissionService.Authorize(Permissions.Cart.AccessShoppingCart) || !_permissionService.Authorize(Permissions.Cart.AccessWishlist))
                 return RedirectToRoute("HomePage");
@@ -2414,8 +2420,8 @@ namespace SmartStore.Web.Controllers
 
             var allWarnings = new List<string>();
             var numberOfAddedItems = 0;
-            var allIdsToAdd = form["addtocart"] != null
-                ? form["addtocart"].Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => int.Parse(x)).ToList()
+            var allIdsToAdd = form["addtocart"].ToString().HasValue()
+                ? form["addtocart"].ToString().Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => int.Parse(x)).ToList()
                 : new List<int>();
 
             foreach (var sci in pageCart)
@@ -2516,7 +2522,7 @@ namespace SmartStore.Web.Controllers
                             PrepareShoppingCartModel(model, cart);
 
                             cartHtml = this.RenderPartialViewToString("CartItems", model);
-                            totalsHtml = this.InvokeAction("OrderTotals", routeValues: new RouteValueDictionary(new { isEditable = true })).ToString();
+                            totalsHtml = RenderOrderTotals(true);
                             message = T("Products.ProductHasBeenAddedToTheWishlist");
                             cartItemCount = cart.Count;
                         }

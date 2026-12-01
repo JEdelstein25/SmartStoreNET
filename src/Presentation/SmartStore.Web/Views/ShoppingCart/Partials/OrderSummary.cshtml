@@ -79,7 +79,7 @@
 							@{
 								if (Model.IsEditable)
 								{
-									Html.RenderPartial("_CheckoutAttributes", Model.CheckoutAttributes, new ViewDataDictionary());
+									Html.RenderPartial("_CheckoutAttributes", Model.CheckoutAttributes, new ViewDataDictionary(ViewData));
 								}
 								Html.RenderWidget("order_summary_totals_before");
 

@@ -45,7 +45,7 @@
 										   @Html.Attr("checked", "checked", shippingMethod.Selected)
 										   value="@(shippingMethod.Name)___@(shippingMethod.ShippingRateComputationMethodSystemName)" />
 									<label class="form-check-label" for="shippingoption_@(i)">
-										<span class="opt-name" dir="auto">@Html.Raw(HttpUtility.HtmlDecode(shippingMethod.Name))</span>
+										<span class="opt-name" dir="auto">@Html.Raw(System.Net.WebUtility.HtmlDecode(shippingMethod.Name))</span>
 									</label>
 								</div>
 								@if (shippingMethod.FeeRaw != 0)

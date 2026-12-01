@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
@@ -26,6 +27,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Checkout;
 using SmartStore.Web.Models.Common;
 
@@ -52,7 +54,6 @@ namespace SmartStore.Web.Controllers
         private readonly IPaymentService _paymentService;
         private readonly IOrderTotalCalculationService _orderTotalCalculationService;
         private readonly IOrderService _orderService;
-        private readonly HttpContextBase _httpContext;
         private readonly OrderSettings _orderSettings;
         private readonly PaymentSettings _paymentSettings;
         private readonly AddressSettings _addressSettings;
@@ -81,7 +82,6 @@ namespace SmartStore.Web.Controllers
             IPaymentService paymentService,
             IOrderTotalCalculationService orderTotalCalculationService,
             IOrderService orderService,
-            HttpContextBase httpContext,
             OrderSettings orderSettings,
             PaymentSettings paymentSettings,
             AddressSettings addressSettings,
@@ -105,7 +105,6 @@ namespace SmartStore.Web.Controllers
             _paymentService = paymentService;
             _orderTotalCalculationService = orderTotalCalculationService;
             _orderService = orderService;
-            _httpContext = httpContext;
             _orderSettings = orderSettings;
             _paymentSettings = paymentSettings;
             _addressSettings = addressSettings;
@@ -127,7 +126,7 @@ namespace SmartStore.Web.Controllers
             if (shoppingCartTotalBase.HasValue && shoppingCartTotalBase.Value == decimal.Zero)
                 return false;
 
-            if (_httpContext.GetCheckoutState().IsPaymentSelectionSkipped)
+            if (HttpContext.GetCheckoutState().IsPaymentSelectionSkipped)
                 return false;
 
             return true;
@@ -372,10 +371,10 @@ namespace SmartStore.Web.Controllers
             return model;
         }
 
-        private bool IsValidPaymentForm(IPaymentMethod paymentMethod, FormCollection form)
+        private bool IsValidPaymentForm(IPaymentMethod paymentMethod, IFormCollection form)
         {
             var paymentControllerType = paymentMethod.GetControllerType();
-            var paymentController = DependencyResolver.Current.GetService(paymentControllerType) as PaymentControllerBase;
+            var paymentController = HttpContext.RequestServices.GetService(paymentControllerType) as PaymentControllerBase;
             var warnings = paymentController.ValidatePaymentForm(form);
 
             foreach (var warning in warnings)
@@ -386,9 +385,9 @@ namespace SmartStore.Web.Controllers
             if (ModelState.IsValid)
             {
                 var paymentInfo = paymentController.GetPaymentInfo(form);
-                _httpContext.Session["OrderPaymentInfo"] = paymentInfo;
+                HttpContext.SetOrderPaymentInfo(paymentInfo);
 
-                _httpContext.GetCheckoutState().PaymentSummary = paymentController.GetPaymentSummary(form);
+                HttpContext.GetCheckoutState().PaymentSummary = paymentController.GetPaymentSummary(form);
 
                 return true;
             }
@@ -400,7 +399,7 @@ namespace SmartStore.Web.Controllers
 
         #region Methods (multistep checkout)
 
-        public ActionResult Index()
+        public IActionResult Index()
         {
             var store = _storeContext.CurrentStore;
             var customer = _workContext.CurrentCustomer;
@@ -412,7 +411,7 @@ namespace SmartStore.Web.Controllers
 
             if ((customer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             _customerService.ResetCheckoutData(customer, store.Id);
@@ -472,7 +471,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if (_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed)
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = PrepareBillingAddressModel();
             return View(model);
@@ -499,7 +498,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if ((_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (ModelState.IsValid)
             {
@@ -531,7 +530,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if (_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed)
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (!cart.RequiresShipping())
             {
@@ -567,7 +566,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if ((_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (!cart.RequiresShipping())
             {
@@ -611,7 +610,7 @@ namespace SmartStore.Web.Controllers
 
             if (customer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (!cart.RequiresShipping())
@@ -623,7 +622,7 @@ namespace SmartStore.Web.Controllers
 
             var response = _shippingService.GetShippingOptions(cart, customer.ShippingAddress, "", store.Id);
             var options = response.ShippingOptions;
-            var state = _httpContext.GetCheckoutState();
+            var state = HttpContext.GetCheckoutState();
 
             if (state.CustomProperties.ContainsKey("HasOnlyOneActiveShippingMethod"))
             {
@@ -662,7 +661,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if ((_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (!cart.RequiresShipping())
             {
@@ -724,7 +723,7 @@ namespace SmartStore.Web.Controllers
             }
             if (!_orderSettings.AnonymousCheckoutAllowed && customer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             // Check whether payment workflow is required. We ignore reward points during cart total calculation.
@@ -734,7 +733,7 @@ namespace SmartStore.Web.Controllers
             var model = PreparePaymentMethodModel(cart);
             var onlyOnePassiveMethod = model.PaymentMethods.Count == 1 && !model.PaymentMethods[0].RequiresInteraction;
 
-            var checkoutState = _httpContext.GetCheckoutState();
+            var checkoutState = HttpContext.GetCheckoutState();
             checkoutState.CustomProperties["HasOnlyOneActivePaymentMethod"] = model.PaymentMethods.Count == 1;
             checkoutState.IsPaymentSelectionSkipped = !isPaymentWorkflowRequired || (_paymentSettings.BypassPaymentMethodSelectionIfOnlyOne && onlyOnePassiveMethod);
 
@@ -758,7 +757,7 @@ namespace SmartStore.Web.Controllers
 
         [HttpPost, ActionName("PaymentMethod")]
         [FormValueRequired("nextstep")]
-        public ActionResult SelectPaymentMethod(string paymentmethod, CheckoutPaymentMethodModel model, FormCollection form)
+        public ActionResult SelectPaymentMethod(string paymentmethod, CheckoutPaymentMethodModel model, IFormCollection form)
         {
             // validation
             var storeId = _storeContext.CurrentStore.Id;
@@ -769,7 +768,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if ((customer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             // payment method 
             if (String.IsNullOrEmpty(paymentmethod))
@@ -787,7 +786,11 @@ namespace SmartStore.Web.Controllers
                 return PaymentMethod();
 
             // save payment data so that the user must not re-enter it
-            form.CopyTo(_httpContext.GetCheckoutState().PaymentData, true);
+            var paymentData = HttpContext.GetCheckoutState().PaymentData;
+            foreach (var key in form.Keys)
+            {
+                paymentData[key] = form[key].ToString();
+            }
 
             return RedirectToAction("Confirm");
         }
@@ -799,11 +802,11 @@ namespace SmartStore.Web.Controllers
                 return Content("");
 
             if (paymentMethodSystemName.IsEmpty())
-                return new HttpStatusCodeResult(404);
+                return NotFound();
 
             var paymentMethod = _paymentService.LoadPaymentMethodBySystemName(paymentMethodSystemName);
             if (paymentMethod == null)
-                return new HttpStatusCodeResult(404);
+                return NotFound();
 
             var infoRoute = paymentMethod.Value.GetPaymentInfoRoute();
 
@@ -822,7 +825,7 @@ namespace SmartStore.Web.Controllers
                 return RedirectToRoute("ShoppingCart");
 
             if ((_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = PrepareConfirmOrderModel(cart);
 
@@ -833,7 +836,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, ActionName("Confirm")]
-        public ActionResult ConfirmOrder(FormCollection form)
+        public IActionResult ConfirmOrder(IFormCollection form)
         {
             var store = _storeContext.CurrentStore;
             var customer = _workContext.CurrentCustomer;
@@ -846,7 +849,7 @@ namespace SmartStore.Web.Controllers
 
             if (customer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var scWarnings = new List<string>();
@@ -870,7 +873,7 @@ namespace SmartStore.Web.Controllers
 
             try
             {
-                var processPaymentRequest = _httpContext.Session["OrderPaymentInfo"] as ProcessPaymentRequest;
+                var processPaymentRequest = HttpContext.GetOrderPaymentInfo();
                 if (processPaymentRequest == null)
                 {
                     // Check whether payment workflow is required.
@@ -935,8 +938,8 @@ namespace SmartStore.Web.Controllers
             }
             finally
             {
-                _httpContext.Session["OrderPaymentInfo"] = null;
-                _httpContext.RemoveCheckoutState();
+                HttpContext.RemoveOrderPaymentInfo();
+                HttpContext.RemoveCheckoutState();
             }
 
             if (postProcessPaymentRequest != null && postProcessPaymentRequest.RedirectUrl.HasValue())
@@ -952,7 +955,7 @@ namespace SmartStore.Web.Controllers
         {
             //validation
             if ((_workContext.CurrentCustomer.IsGuest() && !_orderSettings.AnonymousCheckoutAllowed))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             //model
             var model = new CheckoutCompletedModel();
@@ -962,7 +965,7 @@ namespace SmartStore.Web.Controllers
 
             if (order == null || order.Deleted || _workContext.CurrentCustomer.Id != order.CustomerId)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             //disable "order completed" page?
