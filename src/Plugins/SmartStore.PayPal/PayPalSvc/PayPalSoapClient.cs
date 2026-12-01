@@ -13,7 +13,7 @@ namespace SmartStore.PayPal.PayPalSvc
 {
     /// <summary>
     /// SOAP 1.1 client for PayPal's classic API. It replaces the wsdl.exe proxy, whose base class
-    /// System.Web.Services.Protocols.SoapHttpClientProtocol does not exist on .NET 10, and sends the
+    /// the ASMX SoapHttpClientProtocol does not exist on .NET 10, and sends the
     /// same envelope: the RequesterCredentials header and the {operation}Req body element in the
     /// urn:ebay:api:PayPalAPI namespace, serialized from the generated types in PayPalSvcTypes.cs.
     /// </summary>
@@ -22,12 +22,17 @@ namespace SmartStore.PayPal.PayPalSvc
         private const string SoapNamespace = "http://schemas.xmlsoap.org/soap/envelope/";
         private const string ApiNamespace = "urn:ebay:api:PayPalAPI";
 
-        // One HttpClient for the process, so calls reuse connections instead of exhausting sockets.
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private readonly HttpClient _httpClient;
 
         // XmlSerializer instances built with a root override are not cached by the runtime and leak a
         // generated assembly each, so cache them per type and element name.
         private static readonly ConcurrentDictionary<(Type, string), XmlSerializer> _serializers = new ConcurrentDictionary<(Type, string), XmlSerializer>();
+
+        /// <param name="httpClient">Sends the requests. Callers get it from IHttpClientFactory, which pools the connections.</param>
+        protected PayPalSoapClient(HttpClient httpClient)
+        {
+            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        }
 
         /// <summary>The endpoint, such as https://api-3t.paypal.com/2.0/.</summary>
         public string Url { get; set; }
@@ -114,7 +119,7 @@ namespace SmartStore.PayPal.PayPalSvc
             return _serializers.GetOrAdd((type, elementName), key => new XmlSerializer(key.Item1, new XmlRootAttribute(key.Item2) { Namespace = ApiNamespace }));
         }
 
-        /// <summary>Does nothing: the shared HttpClient outlives the client. Kept so callers can dispose it like the old proxy.</summary>
+        /// <summary>Does nothing: the caller owns the HttpClient. Kept so callers can dispose it like the old proxy.</summary>
         public void Dispose()
         {
         }
@@ -123,6 +128,10 @@ namespace SmartStore.PayPal.PayPalSvc
     /// <summary>PayPalAPIAA operations used by PayPal Direct.</summary>
     public class PayPalAPIAASoapBinding : PayPalSoapClient
     {
+        public PayPalAPIAASoapBinding(HttpClient httpClient) : base(httpClient)
+        {
+        }
+
         public DoDirectPaymentResponseType DoDirectPayment(DoDirectPaymentReq DoDirectPaymentReq)
             => Invoke<DoDirectPaymentResponseType>("DoDirectPayment", DoDirectPaymentReq);
 
@@ -142,6 +151,10 @@ namespace SmartStore.PayPal.PayPalSvc
     /// <summary>PayPalAPI operations used by PayPal Direct.</summary>
     public class PayPalAPISoapBinding : PayPalSoapClient
     {
+        public PayPalAPISoapBinding(HttpClient httpClient) : base(httpClient)
+        {
+        }
+
         public RefundTransactionResponseType RefundTransaction(RefundTransactionReq RefundTransactionReq)
             => Invoke<RefundTransactionResponseType>("RefundTransaction", RefundTransactionReq);
     }
