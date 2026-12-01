@@ -6,22 +6,18 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Web;
-using System.Web.Compilation;
-using Microsoft.Web.Infrastructure.DynamicModuleHelper;
+using System.Runtime.Loader;
+using System.Text;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
-using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Packaging;
-using SmartStore.Core.Plugins;
 using SmartStore.Utilities;
 
 // Contributor: Umbraco (http://www.umbraco.com). Thanks a lot!
 // SEE THIS POST for full details of what this does
 //http://shazwazza.com/post/Developing-a-plugin-framework-in-ASPNET-with-medium-trust.aspx
 
-[assembly: PreApplicationStartMethod(typeof(PluginManager), "Initialize")]
 namespace SmartStore.Core.Plugins
 {
     /// <summary>
@@ -29,13 +25,14 @@ namespace SmartStore.Core.Plugins
     /// </summary>
     public partial class PluginManager
     {
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetDllDirectory(string lpPathName);
-
         private static readonly object _lock = new object();
         private static DirectoryInfo _shadowCopyDir;
         private static readonly ConcurrentDictionary<string, PluginDescriptor> _referencedPlugins = new ConcurrentDictionary<string, PluginDescriptor>(StringComparer.OrdinalIgnoreCase);
         private static readonly HashSet<Assembly> _inactiveAssemblies = new HashSet<Assembly>();
+
+        // Simple assembly name > shadow copied plugin assembly file, resolved by the default load context on demand.
+        private static readonly ConcurrentDictionary<string, string> _pluginAssemblyFiles = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static bool _loadContextHooked;
 
         private static ILogger Logger { get; set; } = NullLogger.Instance;
 
@@ -85,7 +82,21 @@ namespace SmartStore.Core.Plugins
         }
 
         /// <summary>
-        /// Initialize
+        /// Gets the main assemblies of all loaded plugins, installed or not.
+        /// The host registers them as application parts, so that MVC finds plugin controllers and views.
+        /// </summary>
+        public static IEnumerable<Assembly> PluginAssemblies
+        {
+            get => _referencedPlugins.Values
+                .Select(x => x.Assembly.Assembly)
+                .Where(x => x != null)
+                .Distinct();
+        }
+
+        /// <summary>
+        /// Loads all plugin assemblies into the default <see cref="AssemblyLoadContext"/>.
+        /// The host calls this once at startup, after <see cref="CommonHelper.InitializeHosting"/>
+        /// and before the engine is initialized.
         /// </summary>
         public static void Initialize()
         {
@@ -99,12 +110,6 @@ namespace SmartStore.Core.Plugins
 
         private static void InitializeCore()
         {
-            var isFullTrust = WebHelper.GetTrustLevel() == AspNetHostingPermissionLevel.Unrestricted;
-            if (!isFullTrust)
-            {
-                throw new ApplicationException("Smartstore requires Full Trust mode. Please enable Full Trust for your web site or contact your hosting provider.");
-            }
-
             using (var updater = new AppUpdater())
             {
                 // update from NuGet package, if it exists and is valid
@@ -117,11 +122,8 @@ namespace SmartStore.Core.Plugins
                 updater.ExecuteMigrations();
             }
 
-            // adding a process-specific environment path (either bin/x86 or bin/x64)
-            // ensures that unmanaged native dependencies can be resolved successfully.
-            SetNativeDllPath();
-
-            DynamicModuleUtility.RegisterModule(typeof(AutofacRequestLifetimeHttpModule));
+            // The default load context resolves plugin assemblies and their native libraries through these handlers.
+            HookLoadContext();
 
             var incompatiblePlugins = (new HashSet<string>(StringComparer.OrdinalIgnoreCase)).AsSynchronized();
             var inactiveAssemblies = _inactiveAssemblies.AsSynchronized();
@@ -129,7 +131,7 @@ namespace SmartStore.Core.Plugins
 
             var watch = Stopwatch.StartNew();
 
-            _shadowCopyDir = new DirectoryInfo(AppDomain.CurrentDomain.DynamicDirectory);
+            _shadowCopyDir = GetShadowCopyDirectory();
 
             var plugins = LoadPluginDescriptors().ToArray();
             var compatiblePlugins = plugins.Where(x => !x.Incompatible).ToArray();
@@ -147,7 +149,7 @@ namespace SmartStore.Core.Plugins
             // Perf: Initialize/probe all plugins in parallel
             plugins.AsParallel().ForAll(x =>
             {
-                // Deploy to ASP.NET dynamic folder.
+                // Deploy to the shadow copy folder and load.
                 DeployPlugin(x, dirty);
 
                 // Finalize
@@ -516,33 +518,84 @@ namespace SmartStore.Core.Plugins
             return !_inactiveAssemblies.Contains(assembly);
         }
 
-        private static void SetPrivateEnvPath()
+        /// <summary>
+        /// Lets the default load context resolve plugin assemblies by name and native libraries from the plugin folders.
+        /// Plugins share the host's load context, so plugin types bind to the host's SmartStore and framework assemblies,
+        /// and code that loads types by name (e.g. <c>Type.GetType</c>) also finds plugin types.
+        /// </summary>
+        private static void HookLoadContext()
         {
-            string envPath = Environment.GetEnvironmentVariable("PATH");
-
-            if (Environment.Is64BitProcess)
+            lock (_lock)
             {
-                envPath = envPath.EnsureEndsWith(";") + Path.Combine(AppDomain.CurrentDomain.RelativeSearchPath, "amd64");
-                envPath = envPath.EnsureEndsWith(";") + Path.Combine(AppDomain.CurrentDomain.RelativeSearchPath, "x64");
-            }
-            else
-            {
-                envPath = envPath.EnsureEndsWith(";") + Path.Combine(AppDomain.CurrentDomain.RelativeSearchPath, "x86");
-            }
+                if (_loadContextHooked)
+                {
+                    return;
+                }
 
+                AssemblyLoadContext.Default.Resolving += (context, name) =>
+                {
+                    return _pluginAssemblyFiles.TryGetValue(name.Name, out var path)
+                        ? context.LoadFromAssemblyPath(path)
+                        : null;
+                };
 
-            Environment.SetEnvironmentVariable("PATH", envPath, EnvironmentVariableTarget.Process);
+                AssemblyLoadContext.Default.ResolvingUnmanagedDll += ResolveNativeLibrary;
+
+                _loadContextHooked = true;
+            }
         }
 
-        private static void SetNativeDllPath()
+        /// <summary>
+        /// Resolves a native library that a plugin assembly imports. Searches the folder of the plugin that owns the
+        /// assembly (or every plugin folder), then the application base directory, each in the folder itself,
+        /// in the process architecture subfolder (e.g. x64) and in runtimes/{rid}/native.
+        /// </summary>
+        private static IntPtr ResolveNativeLibrary(Assembly assembly, string libraryName)
         {
-            var currentDomain = AppDomain.CurrentDomain;
-            var privateBinPath = currentDomain.SetupInformation.PrivateBinPath.NullEmpty() ?? currentDomain.BaseDirectory;
-            var dir = Path.Combine(privateBinPath, Environment.Is64BitProcess ? "x64" : "x86");
+            var owner = _referencedPlugins.Values.FirstOrDefault(p =>
+                p.Assembly.Assembly == assembly || p.ReferencedLocalAssemblies.Any(x => x.Assembly == assembly));
 
-            Logger.DebugFormat("Setting native DLL path to '{0}'.", dir);
+            var roots = (owner != null ? new[] { owner } : _referencedPlugins.Values)
+                .Select(x => x.PhysicalPath)
+                .Where(x => x.HasValue())
+                .Append(AppContext.BaseDirectory);
 
-            SetDllDirectory(dir);
+            var arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
+            var subfolders = new[] { "", arch, Path.Combine("runtimes", RuntimeInformation.RuntimeIdentifier, "native") };
+
+            var (prefix, suffix) = OperatingSystem.IsWindows() ? ("", ".dll") : OperatingSystem.IsMacOS() ? ("lib", ".dylib") : ("lib", ".so");
+            var fileNames = new[] { libraryName, libraryName + suffix, prefix + libraryName + suffix }.Distinct();
+
+            foreach (var root in roots)
+            {
+                foreach (var subfolder in subfolders)
+                {
+                    foreach (var fileName in fileNames)
+                    {
+                        var path = Path.Combine(root, subfolder, fileName);
+                        if (File.Exists(path) && NativeLibrary.TryLoad(path, out var handle))
+                        {
+                            Logger.DebugFormat("Loaded native library '{0}' from '{1}'.", libraryName, path);
+                            return handle;
+                        }
+                    }
+                }
+            }
+
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// Gets the machine local folder that plugin assemblies are copied to before they are loaded,
+        /// so that the files in the plugins folder are never locked and can be replaced while the application runs.
+        /// </summary>
+        private static DirectoryInfo GetShadowCopyDirectory()
+        {
+            var appKey = CommonHelper.ContentRootPath.Hash(Encoding.UTF8).Substring(0, 12);
+            var dir = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "SmartStore", appKey, "Plugins"));
+            dir.Create();
+
+            return dir;
         }
 
         /// <summary>
@@ -562,22 +615,30 @@ namespace SmartStore.Core.Plugins
                                                         " file exists in a folder outside of the allowed SmartStore folder hierarchy");
                 }
 
-                ar.File = InitializeFullTrust(file, shadowCopy);
+                ar.File = ShadowCopy(file, shadowCopy);
+
+                AssemblyName assemblyName;
+                try
+                {
+                    assemblyName = AssemblyName.GetAssemblyName(ar.File.FullName);
+                }
+                catch (BadImageFormatException)
+                {
+                    // Not a managed assembly but a native library: ResolveNativeLibrary() loads it on demand.
+                    ar.ActivationException = null;
+                    return null;
+                }
+
+                _pluginAssemblyFiles[assemblyName.Name] = ar.File.FullName;
 
                 // Load assembly locked, because concurrent load calls - even with different assemblies -
                 // will result in strange app init behaviour.
                 lock (_lock)
                 {
-                    // We can now register the plugin definition
-                    ar.Assembly = Assembly.Load(AssemblyName.GetAssemblyName(ar.File.FullName));
-
-                    // Add the reference to the build manager
-                    if (ar.Assembly != null)
-                    {
-                        // Loading assembly can fail in parallel loops.
-                        // In this case, we'll probe again later in a sequential loop.
-                        BuildManager.AddReferencedAssembly(ar.Assembly);
-                    }
+                    // Load by simple name: an assembly that the application already contains (e.g. a framework or
+                    // SmartStore assembly the plugin ships a copy of) wins, as with the former bin folder probing.
+                    // Otherwise the default load context raises Resolving, which loads the shadow copied file.
+                    ar.Assembly = AssemblyLoadContext.Default.LoadFromAssemblyName(new AssemblyName(assemblyName.Name));
                 }
 
                 ar.ActivationException = null;
@@ -622,11 +683,11 @@ namespace SmartStore.Core.Plugins
         }
 
         /// <summary>
-        /// Used to initialize plugins when running in Full Trust
+        /// Copies a plugin file to the shadow copy folder.
         /// </summary>
         /// <param name="dll">Plugin dll file</param>
         /// <returns>Shadow copied file</returns>
-        private static FileInfo InitializeFullTrust(FileInfo dll, bool shadowCopy)
+        private static FileInfo ShadowCopy(FileInfo dll, bool shadowCopy)
         {
             var probedDll = new FileInfo(Path.Combine(_shadowCopyDir.FullName, dll.Name));
 
