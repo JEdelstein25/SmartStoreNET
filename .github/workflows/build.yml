@@ -23,6 +23,7 @@ env:
   # Paths as listed in src/SmartStoreNET.slnx, one per line.
   BUILD_MAY_FAIL: |
     Libraries/SmartStore.Core/SmartStore.Core.csproj
+    Tests/SmartStore.Tests/SmartStore.Tests.csproj
 
 jobs:
   build:

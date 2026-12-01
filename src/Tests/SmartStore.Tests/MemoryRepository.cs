@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 
@@ -19,7 +19,7 @@ namespace SmartStore.Tests
 
         public IQueryable<T> TableUntracked => Table;
 
-        public ICollection<T> Local => _dbSet.Local;
+        public ICollection<T> Local => _dbSet.Data;
 
         public T Create()
         {
@@ -33,12 +33,13 @@ namespace SmartStore.Tests
 
         public Task<T> GetByIdAsync(object id)
         {
-            return _dbSet.FindAsync(id);
+            return _dbSet.FindAsync(id).AsTask();
         }
 
         public T Attach(T entity)
         {
-            return _dbSet.Attach(entity);
+            _dbSet.Attach(entity);
+            return entity;
         }
 
         public void Insert(T entity)
@@ -127,37 +128,43 @@ namespace SmartStore.Tests
             {
                 if (_dbContext == null)
                 {
-                    var ctx = MockRepository.GenerateMock<IDbContext>();
-                    ctx.Stub(x => x.Set<T>()).Return(_dbSet);
-                    ctx.Stub(x => x.SaveChangesAsync()).Return(Task.FromResult<int>(0));
-                    ctx.Stub(x => x.ExecuteStoredProcedureList<T>(Arg<string>.Is.Anything, Arg<object[]>.Is.Anything)).Return(new List<T>());
-                    ctx.Stub(x => x.GetModifiedProperties(Arg<BaseEntity>.Is.Anything)).Return(new Dictionary<string, object>());
-                    ctx.Stub(x => x.BeginTransaction(Arg<IsolationLevel>.Is.Anything)).Return(MockRepository.GenerateMock<ITransaction>());
-                    ctx.Stub(x => x.ChangeState(Arg<BaseEntity>.Is.TypeOf, Arg<System.Data.Entity.EntityState>.Is.Anything))
-                        .WhenCalled(ChangeState);
+                    var ctx = new Mock<IDbContext>();
+                    ctx.Setup(x => x.Set<T>()).Returns(_dbSet);
+                    ctx.Setup(x => x.SaveChangesAsync()).ReturnsAsync(0);
+                    ctx.Setup(x => x.ExecuteStoredProcedureList<T>(It.IsAny<string>(), It.IsAny<object[]>())).Returns(new List<T>());
+                    ctx.Setup(x => x.GetModifiedProperties(It.IsAny<BaseEntity>())).Returns(new Dictionary<string, object>());
+                    ctx.Setup(x => x.BeginTransaction(It.IsAny<IsolationLevel>())).Returns(Mock.Of<ITransaction>());
 
-                    _dbContext = ctx;
+                    // Callers pass either T or BaseEntity as the generic argument.
+                    ctx.Setup(x => x.ChangeState(It.IsAny<T>(), It.IsAny<EntityState>()))
+                        .Callback<T, EntityState>(ChangeState);
+                    ctx.Setup(x => x.ChangeState(It.IsAny<BaseEntity>(), It.IsAny<EntityState>()))
+                        .Callback<BaseEntity, EntityState>((entity, state) => ChangeState(entity as T, state));
+
+                    _dbContext = ctx.Object;
                 }
 
                 return _dbContext;
             }
         }
 
-        private void ChangeState(MethodInvocation invocation)
+        private void ChangeState(T entity, EntityState state)
         {
-            var entity = (T)invocation.Arguments[0];
-            var state = (System.Data.Entity.EntityState)invocation.Arguments[1];
-
-            if (state == System.Data.Entity.EntityState.Deleted)
+            if (entity == null)
             {
-                if (_dbSet.Contains(entity))
+                return;
+            }
+
+            if (state == EntityState.Deleted)
+            {
+                if (_dbSet.Data.Contains(entity))
                 {
                     _dbSet.Remove(entity);
                 }
             }
-            else if (state == System.Data.Entity.EntityState.Added)
+            else if (state == EntityState.Added)
             {
-                if (!_dbSet.Contains(entity))
+                if (!_dbSet.Data.Contains(entity))
                 {
                     _dbSet.Add(entity);
                 }

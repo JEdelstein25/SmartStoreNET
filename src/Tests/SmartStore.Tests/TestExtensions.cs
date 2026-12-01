@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 
 namespace SmartStore.Tests
 {
@@ -9,37 +10,37 @@ namespace SmartStore.Tests
     {
         public static T ShouldNotNull<T>(this T obj)
         {
-            Assert.IsNull(obj);
+            ClassicAssert.IsNull(obj);
             return obj;
         }
 
         public static T ShouldNotNull<T>(this T obj, string message)
         {
-            Assert.IsNull(obj, message);
+            ClassicAssert.IsNull(obj, message);
             return obj;
         }
 
         public static T ShouldNotBeNull<T>(this T obj)
         {
-            Assert.IsNotNull(obj);
+            ClassicAssert.IsNotNull(obj);
             return obj;
         }
 
         public static T ShouldNotBeNull<T>(this T obj, string message)
         {
-            Assert.IsNotNull(obj, message);
+            ClassicAssert.IsNotNull(obj, message);
             return obj;
         }
 
         public static T ShouldEqual<T>(this T actual, object expected)
         {
-            Assert.AreEqual(expected, actual);
+            ClassicAssert.AreEqual(expected, actual);
             return actual;
         }
 
         public static IEnumerable<T> ShouldSequenceEqual<T>(this IEnumerable<T> actual, IEnumerable<T> expected)
         {
-            Assert.IsTrue(actual.SequenceEqual(expected));
+            ClassicAssert.IsTrue(actual.SequenceEqual(expected));
             return actual;
         }
 
@@ -52,7 +53,7 @@ namespace SmartStore.Tests
         ///<exception cref="AssertionException"></exception>
         public static void ShouldEqual(this object actual, object expected, string message)
         {
-            Assert.AreEqual(expected, actual);
+            ClassicAssert.AreEqual(expected, actual);
         }
 
         public static Exception ShouldBeThrownBy(this Type exceptionType, TestDelegate testDelegate)
@@ -62,22 +63,22 @@ namespace SmartStore.Tests
 
         public static void ShouldBe<T>(this object actual)
         {
-            Assert.IsInstanceOf<T>(actual);
+            ClassicAssert.IsInstanceOf<T>(actual);
         }
 
         public static void ShouldBeNull(this object actual)
         {
-            Assert.IsNull(actual);
+            ClassicAssert.IsNull(actual);
         }
 
         public static void ShouldBeTheSameAs(this object actual, object expected)
         {
-            Assert.AreSame(expected, actual);
+            ClassicAssert.AreSame(expected, actual);
         }
 
         public static void ShouldBeNotBeTheSameAs(this object actual, object expected)
         {
-            Assert.AreNotSame(expected, actual);
+            ClassicAssert.AreNotSame(expected, actual);
         }
 
         public static T CastTo<T>(this object source)
@@ -87,12 +88,12 @@ namespace SmartStore.Tests
 
         public static void ShouldBeTrue(this bool source)
         {
-            Assert.IsTrue(source);
+            ClassicAssert.IsTrue(source);
         }
 
         public static void ShouldBeFalse(this bool source)
         {
-            Assert.IsFalse(source);
+            ClassicAssert.IsFalse(source);
         }
 
         /// <summary>
