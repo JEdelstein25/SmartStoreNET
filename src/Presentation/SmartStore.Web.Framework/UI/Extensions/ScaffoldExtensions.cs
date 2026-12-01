@@ -108,8 +108,6 @@ namespace SmartStore.Web.Framework.UI
         {
             return "Html";
         }
-
-        // The Localize() extensions of the Telerik grid command builders move to the grid replacement (#120).
     }
 }
 

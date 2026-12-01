@@ -10,10 +10,6 @@
     removes its own line here.
   -->
   <ItemGroup>
-    <!-- Extensions that wait on other tasks: session (#183), Telerik (#120). -->
-    <Compile Remove="Extensions/TelerikExtensions.cs" />
-    <!-- Telerik localization: grid (#120). -->
-    <Compile Remove="Localization/TelerikLocalizationService*.cs" />
     <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />

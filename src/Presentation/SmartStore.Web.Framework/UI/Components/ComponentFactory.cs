@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,6 +79,37 @@ namespace SmartStore.Web.Framework.UI
         public virtual MenuBuilder<TModel> Menu()
         {
             return new MenuBuilder<TModel>(new Menu(), this.HtmlHelper).WithRenderer(new MenuRenderer());
+        }
+
+        /// <summary>
+        /// A data grid of <typeparamref name="T"/> rows (replaces <c>Html.Telerik().Grid&lt;T&gt;()</c>).
+        /// </summary>
+        public virtual GridBuilder<T, TModel> Grid<T>() where T : class
+        {
+            return new GridBuilder<T, TModel>(new Grid(), this.HtmlHelper);
+        }
+
+        /// <summary>
+        /// A data grid that shows <paramref name="data"/> (replaces <c>Html.Telerik().Grid&lt;T&gt;(data)</c>).
+        /// </summary>
+        public virtual GridBuilder<T, TModel> Grid<T>(IEnumerable<T> data) where T : class
+        {
+            return Grid<T>().BindTo(data);
+        }
+
+        public virtual NumericTextBoxBuilder<T, TModel> NumericTextBox<T>() where T : struct
+        {
+            return new NumericTextBoxBuilder<T, TModel>(new NumericTextBox(), this.HtmlHelper);
+        }
+
+        public virtual NumericTextBoxBuilder<int, TModel> IntegerTextBox()
+        {
+            return NumericTextBox<int>();
+        }
+
+        public virtual TreeViewBuilder<TModel> TreeView()
+        {
+            return new TreeViewBuilder<TModel>(new TreeView(), this.HtmlHelper);
         }
 
         #endregion
