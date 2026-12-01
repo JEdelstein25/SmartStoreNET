@@ -15,6 +15,7 @@ using Microsoft.Extensions.FileProviders;
 using Moq;
 using NUnit.Framework;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Domain.Themes;
@@ -45,6 +46,11 @@ namespace SmartStore.Web.Framework.Tests.Theming
         [OneTimeSetUp]
         public async Task SetUp()
         {
+            // An installed shop: the theme context picks the theme. DatabaseIsInstalled() caches its answer, so reload first.
+            DataSettings.Reload();
+            DataSettings.Current.DataProvider = "sqlserver";
+            DataSettings.Current.DataConnectionString = "Data Source=unreachable.invalid;Initial Catalog=smartstore";
+
             var contentRoot = Path.Combine(TestContext.CurrentContext.TestDirectory, "Theming", "App");
             _tenantRoot = Path.Combine(Path.GetTempPath(), "sm-asset-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_tenantRoot);
@@ -108,6 +114,8 @@ namespace SmartStore.Web.Framework.Tests.Theming
             {
                 await _app.DisposeAsync();
             }
+
+            DataSettings.Reload();
 
             try { Directory.Delete(_tenantRoot, true); } catch { }
         }
@@ -173,9 +181,9 @@ namespace SmartStore.Web.Framework.Tests.Theming
             {
                 var httpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
                 var bundleBuilder = new BundleBuilder(
-                    scope.ServiceProvider.GetRequiredService<IStoreContext>(),
-                    new Mock<IWorkContext>().Object,
-                    scope.ServiceProvider.GetRequiredService<IThemeContext>(),
+                    new Lazy<IStoreContext>(() => scope.ServiceProvider.GetRequiredService<IStoreContext>()),
+                    new Lazy<IWorkContext>(() => new Mock<IWorkContext>().Object),
+                    new Lazy<IThemeContext>(() => scope.ServiceProvider.GetRequiredService<IThemeContext>()),
                     scope.ServiceProvider.GetRequiredService<BundleCollection>(),
                     new HttpContextAccessor { HttpContext = httpContext });
 
