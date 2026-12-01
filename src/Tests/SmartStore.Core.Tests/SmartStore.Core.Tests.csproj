@@ -110,6 +110,7 @@
     <Compile Include="Data\Hooks\FakeHooks.cs" />
     <Compile Include="Data\Hooks\HookedEntityMock.cs" />
     <Compile Include="Domain\Directory\CurrencyTests.cs" />
+    <Compile Include="Domain\Directory\MoneyFormattingTests.cs" />
     <Compile Include="FastPropertyTests.cs" />
     <Compile Include="PerformanceTests.cs" />
     <Compile Include="Rules\Filters\FilterTestsBase.cs" />

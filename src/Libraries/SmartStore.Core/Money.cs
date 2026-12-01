@@ -328,7 +328,14 @@ namespace SmartStore
 
             if (Currency.CustomFormatting.HasValue())
             {
-                return RoundedAmount.ToString(Currency.CustomFormatting, fmt);
+                // With ICU (.NET 5+), "N" uses NumberDecimalDigits, which is 3 for en-US and de-DE. Keep 2 decimals for a bare "N".
+                var customFormat = Currency.CustomFormatting;
+                if (customFormat.Trim() is "N" or "n")
+                {
+                    customFormat = "N2";
+                }
+
+                return RoundedAmount.ToString(customFormat, fmt);
             }
             else
             {
