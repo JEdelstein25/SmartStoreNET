@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NUnit.Framework;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
+using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Tests.Customers
 {
@@ -115,6 +116,31 @@ namespace SmartStore.Data.Tests.Customers
 
             Assert.That(customer.BillingAddress, Is.Null);
             Assert.That(customer.Addresses, Is.Empty);
+        }
+
+        [Test]
+        public void Untracked_reward_points_lazy_load_order_over_shadow_key()
+        {
+            // RewardPointsHistory.UsedWithOrder is a one-to-one over the shadow key UsedWithOrder_Id.
+            var order = new Order
+            {
+                OrderGuid = Guid.NewGuid(),
+                Customer = new Customer { CustomerGuid = Guid.NewGuid(), CreatedOnUtc = DateTime.UtcNow, LastActivityDateUtc = DateTime.UtcNow },
+                BillingAddress = new Address { FirstName = "Ada", CreatedOnUtc = DateTime.UtcNow },
+                CreatedOnUtc = DateTime.UtcNow,
+                UpdatedOnUtc = DateTime.UtcNow
+            };
+            var history = new RewardPointsHistory { Customer = order.Customer, UsedWithOrder = order, Points = -10, CreatedOnUtc = DateTime.UtcNow };
+            context.Set<RewardPointsHistory>().Add(history);
+            context.SaveChanges();
+            ReloadContext();
+
+            var fromDb = new EfRepository<RewardPointsHistory>(context).TableUntracked.Single(x => x.Id == history.Id);
+            Assert.That(fromDb.UsedWithOrder?.OrderGuid, Is.EqualTo(order.OrderGuid));
+
+            // The principal side of the same relationship, which EF Core loads itself.
+            var orderFromDb = new EfRepository<Order>(context).TableUntracked.Single(x => x.Id == order.Id);
+            Assert.That(orderFromDb.RedeemedRewardPointsEntry?.Points, Is.EqualTo(-10));
         }
 
         [Test]
