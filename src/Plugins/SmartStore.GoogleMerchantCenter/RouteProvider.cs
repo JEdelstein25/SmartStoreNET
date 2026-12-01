@@ -1,19 +1,17 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.GoogleMerchantCenter
 {
     public partial class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            routes.MapRoute("SmartStore.GoogleMerchantCenter",
-                 "Plugins/SmartStore.GoogleMerchantCenter/{action}",
-                 new { controller = "FeedGoogleMerchantCenter", action = "Configure" },
-                 new[] { "SmartStore.GoogleMerchantCenter.Controllers" }
-            )
-            .DataTokens["area"] = GoogleMerchantCenterFeedPlugin.SystemName;
+            routes.MapAreaControllerRoute("SmartStore.GoogleMerchantCenter",
+                GoogleMerchantCenterFeedPlugin.SystemName,
+                "Plugins/SmartStore.GoogleMerchantCenter/{action=Configure}",
+                new { controller = "FeedGoogleMerchantCenter" });
         }
 
         public int Priority => 0;
