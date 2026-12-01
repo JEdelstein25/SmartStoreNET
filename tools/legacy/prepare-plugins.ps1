@@ -43,11 +43,17 @@ $admin = Connect-Admin
 $list = Get-Page '/admin/plugin/list' $admin
 $token = Get-Token $list
 if (-not $token) { throw "No antiforgery token on /admin/plugin/list (status $($list.StatusCode))" }
-$r = Invoke-Shop POST '/admin/plugin/executetasks' $admin @{ pluginsToInstall = 'SmartStore.WebApi'; __RequestVerificationToken = $token }
-Write-Host "POST /admin/plugin/executetasks (install SmartStore.WebApi) -> $($r.StatusCode)"
+# ExecuteTasks matches system names case-sensitively, and the plugin's descriptor spells it
+# Smartstore.WebApi. It redirects to the list whether or not it installed anything, so check
+# afterwards that the API answers instead of the shop's 404 page.
+$r = Invoke-Shop POST '/admin/plugin/executetasks' $admin @{ pluginsToInstall = 'Smartstore.WebApi'; __RequestVerificationToken = $token }
+Write-Host "POST /admin/plugin/executetasks (install Smartstore.WebApi) -> $($r.StatusCode)"
 if ($r.StatusCode -ne 302) { throw 'Installing the Web API plugin failed' }
 Start-Sleep -Seconds 5
 Wait-Shop
+$api = Invoke-Shop GET '/odata/v1/Products?$top=1' (New-ShopSession) $null @{ Accept = 'application/json' }
+Write-Host "GET /odata/v1/Products (unsigned) -> $($api.StatusCode)"
+if ($api.StatusCode -eq 404) { throw 'The Web API plugin is not installed: /odata/v1 answers 404' }
 
 # Open the plugin lists, which creates the plugin tables.
 $admin = Connect-Admin
