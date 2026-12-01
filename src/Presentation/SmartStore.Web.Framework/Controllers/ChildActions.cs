@@ -385,6 +385,74 @@ namespace SmartStore.Web.Framework.Controllers
         {
             options.Filters.Add(new ChildActionResultFilter());
             options.ModelBinderProviders.Insert(0, new ChildActionModelBinderProvider(options.ModelBinderProviders));
+
+            for (var i = 0; i < options.Filters.Count; i++)
+            {
+                if (options.Filters[i] is SaveTempDataAttribute saveTempData)
+                {
+                    options.Filters[i] = new ParentActionSaveTempDataAttribute(saveTempData);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Saves TempData for the request's main action only, as MVC 5 did. ASP.NET Core's TempData filter would save it
+    /// when a child action's result is captured and mark it saved for the whole request, so that what the rest of the page read
+    /// (such as the layout's notifications) was never removed from the TempData cookie.
+    /// </summary>
+    internal class ParentActionSaveTempDataAttribute : IFilterFactory, IOrderedFilter
+    {
+        private readonly SaveTempDataAttribute _inner;
+
+        public ParentActionSaveTempDataAttribute(SaveTempDataAttribute inner)
+        {
+            _inner = inner;
+        }
+
+        public int Order => _inner.Order;
+
+        public bool IsReusable => _inner.IsReusable;
+
+        public IFilterMetadata CreateInstance(IServiceProvider serviceProvider)
+        {
+            return new Filter(_inner.CreateInstance(serviceProvider));
+        }
+
+        private class Filter : IResourceFilter, IResultFilter
+        {
+            private readonly IResourceFilter _resource;
+            private readonly IResultFilter _result;
+
+            public Filter(IFilterMetadata inner)
+            {
+                _resource = (IResourceFilter)inner;
+                _result = (IResultFilter)inner;
+            }
+
+            public void OnResourceExecuting(ResourceExecutingContext context)
+            {
+                if (!context.IsChildAction())
+                    _resource.OnResourceExecuting(context);
+            }
+
+            public void OnResourceExecuted(ResourceExecutedContext context)
+            {
+                if (!context.IsChildAction())
+                    _resource.OnResourceExecuted(context);
+            }
+
+            public void OnResultExecuting(ResultExecutingContext context)
+            {
+                if (!context.IsChildAction())
+                    _result.OnResultExecuting(context);
+            }
+
+            public void OnResultExecuted(ResultExecutedContext context)
+            {
+                if (!context.IsChildAction())
+                    _result.OnResultExecuted(context);
+            }
         }
     }
 }
