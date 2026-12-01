@@ -1,10 +1,10 @@
-﻿using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Security;
 using SmartStore.Services.Customers;
-using SmartStore.Web.Framework.WebApi.OData;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.Web.Framework.WebApi.Security;
 
 namespace SmartStore.WebApi.Controllers.OData
@@ -14,27 +14,27 @@ namespace SmartStore.WebApi.Controllers.OData
     {
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Role.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Role.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.Role.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.EditRole)]
-        public IHttpActionResult Post(CustomerRoleMapping entity)
+        public IActionResult Post([FromBody] CustomerRoleMapping entity)
         {
             var result = Insert(entity, () => Service.InsertCustomerRoleMapping(entity));
             return result;
@@ -42,7 +42,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.EditRole)]
-        public async Task<IHttpActionResult> Put(int key, CustomerRoleMapping entity)
+        public async Task<IActionResult> Put(int key, [FromBody] CustomerRoleMapping entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateCustomerRoleMapping(entity));
             return result;
@@ -50,14 +50,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.EditRole)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<CustomerRoleMapping> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<CustomerRoleMapping> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateCustomerRoleMapping(entity));
             return result;
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.EditRole)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteCustomerRoleMapping(entity));
             return result;
@@ -67,14 +67,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetCustomer(int key)
+        public IActionResult GetCustomer(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.Customer));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Role.Read)]
-        public IHttpActionResult GetCustomerRole(int key)
+        public IActionResult GetCustomerRole(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.CustomerRole));
         }

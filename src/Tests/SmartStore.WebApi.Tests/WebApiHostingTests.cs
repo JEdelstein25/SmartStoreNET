@@ -32,7 +32,6 @@ namespace SmartStore.WebApi.Tests
     /// <summary>
     /// The plugin on a test host built like the store's: Autofac with the plugin's DependencyRegistrar,
     /// the HMAC scheme, MVC with the plugin assembly as application part, and conventional routes.
-    /// The OData controllers are the plugin's own; the API controller below stands in for the plugin's until #132 ports it.
     /// </summary>
     [TestFixture]
     public partial class WebApiHostingTests
@@ -79,6 +78,7 @@ namespace SmartStore.WebApi.Tests
             services.AddSingleton(customerService.Object);
             AddCatalogServices(services);
             AddStoreContentServices(services);
+            AddOrderCustomerServices(services);
             services.AddSmartStoreWebApiAuthentication();
             services.AddControllersWithViews()
                 .AddApplicationPart(pluginAssembly)
@@ -234,7 +234,6 @@ namespace SmartStore.WebApi.Tests
         }
 
         [TestCase("json", "application/json", "\"SystemName\":\"Payments.Manual\"")]
-        [TestCase("xml", "application/xml", "<SystemName>Payments.Manual</SystemName>")]
         public async Task Api_route_returns_the_format_asked_for(string format, string contentType, string expected)
         {
             var response = await _client.SendAsync(CreateSignedRequest(HttpMethod.Get, "/api/v1/Payments?$format=" + format, "*/*"));
@@ -243,6 +242,16 @@ namespace SmartStore.WebApi.Tests
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), body);
             Assert.That(response.Content.Headers.ContentType.MediaType, Is.EqualTo(contentType));
             Assert.That(body, Does.Contain(expected));
+        }
+
+        [Test]
+        public async Task Payments_as_xml_is_not_acceptable()
+        {
+            // ProviderMetadata.ProviderType is a System.Type, which XmlSerializer cannot write. Web API 2 then fell back to JSON;
+            // ASP.NET Core answers 406 for an explicit $format=xml.
+            var response = await _client.SendAsync(CreateSignedRequest(HttpMethod.Get, "/api/v1/Payments?$format=xml", "*/*"));
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotAcceptable));
         }
 
         [Test]
@@ -274,24 +283,3 @@ namespace SmartStore.WebApi.Tests
     }
 }
 
-namespace SmartStore.WebApi.Controllers.Api
-{
-    using System.Linq;
-    using Microsoft.AspNetCore.Mvc;
-
-    public class PaymentMethodInfo
-    {
-        public string SystemName { get; set; }
-    }
-
-    /// <summary>
-    /// Stands in for the plugin's PaymentsController until #132 ports it.
-    /// </summary>
-    public class PaymentsController : ControllerBase
-    {
-        public IQueryable<PaymentMethodInfo> GetMethods()
-        {
-            return new[] { new PaymentMethodInfo { SystemName = "Payments.Manual" } }.AsQueryable();
-        }
-    }
-}
