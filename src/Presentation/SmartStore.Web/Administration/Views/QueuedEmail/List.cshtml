@@ -1,5 +1,4 @@
 ﻿@model QueuedEmailListModel
-@using Telerik.Web.Mvc.UI
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     ViewBag.Title = T("Admin.System.QueuedEmails").Text;
@@ -84,7 +83,7 @@
 	</div>
 
 	<div>
-		@(Html.Telerik().Grid<QueuedEmailModel>()
+		@(Html.SmartStore().Grid<QueuedEmailModel>()
 			.Name("queuedEmails-grid")
 			.Columns(columns =>
 			{
@@ -96,13 +95,13 @@
 				columns.Bound(x => x.Id)
 					.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Id #></a>");
 				columns.Bound(x => x.AttachmentsCount)
-					.HeaderTemplate(@<span class='t-link' title='@T("Admin.System.QueuedEmails.List.AttachmentsCount")'><i class='fa fa-paperclip'></i></span>)
+					.Title("<i class='fa fa-paperclip' title='" + T("Admin.System.QueuedEmails.List.AttachmentsCount").Text.HtmlEncode() + "'></i>")
 					.Width(20);
 				columns.Bound(x => x.Subject);
 				columns.Bound(x => x.Priority)
 					.Centered();
 				columns.Bound(x => x.From)
-					.ClientTemplate("<#= From #>");
+					.ClientTemplate("<#: From #>");
 				columns.Bound(x => x.SendManually)
 					.ClientTemplate(@Html.SymbolForBool("SendManually"))
 					.Centered();
@@ -130,7 +129,7 @@
         $(function() {
             $('#btnSearch').click(function () {
                 //search
-                var grid = $('#queuedEmails-grid').data('tGrid');
+                var grid = $('#queuedEmails-grid').data('smartGrid');
                 grid.currentPage = 1; //new search. Set page size to 1
                 grid.ajaxRequest();
                 //clear selected checkboxes
@@ -155,7 +154,7 @@
 					},
                     complete: function (data) {
                         //reload grid
-                        var grid = $('#queuedEmails-grid').data('tGrid');
+                        var grid = $('#queuedEmails-grid').data('smartGrid');
                         grid.currentPage = 1; //new search. Set page size to 1
                         grid.ajaxRequest();
                         //clear selected checkboxes
