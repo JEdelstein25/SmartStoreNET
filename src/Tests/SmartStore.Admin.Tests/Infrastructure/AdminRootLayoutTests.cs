@@ -1,5 +1,6 @@
 using System.Net;
 using System.Threading.Tasks;
+using Autofac;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -11,11 +12,14 @@ using Moq;
 using NUnit.Framework;
 using SmartStore.Admin.Infrastructure;
 using SmartStore.Core;
+using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Localization;
 using SmartStore.Services;
+using SmartStore.Services.Media;
 using SmartStore.Web.Framework.Bundling;
 using SmartStore.Web.Framework.Theming;
 using SmartStore.Web.Framework.UI;
@@ -25,11 +29,19 @@ namespace SmartStore.Admin.Tests.Infrastructure
     public class AdminRootTestController : Controller
     {
         public IActionResult PluginConfigure() => View();
+
+        public IActionResult DownloadEditor() => View(new DownloadEditorTestModel());
+    }
+
+    public class DownloadEditorTestModel
+    {
+        public int? DownloadId { get; set; }
     }
 
     /// <summary>
     /// Renders Views/AdminRootTest/PluginConfigure.cshtml, a page like a plugin's configuration view, on the admin root layout
-    /// (Administration/Views/Shared/Layouts/_AdminRoot.cshtml), with the real page assets builder and bundling off.
+    /// (Administration/Views/Shared/Layouts/_AdminRoot.cshtml), with the real page assets builder and bundling off,
+    /// and Views/AdminRootTest/DownloadEditor.cshtml, which renders the admin's Download editor template.
     /// </summary>
     [TestFixture]
     public class AdminRootLayoutTests
@@ -54,8 +66,15 @@ namespace SmartStore.Admin.Tests.Infrastructure
             workContext.SetupGet(x => x.IsAdmin).Returns(true);
             var storeContext = new Mock<IStoreContext>();
             storeContext.SetupGet(x => x.CurrentStore).Returns(new Store { Id = 1 });
+            // The Download editor template resolves these through ICommonServices.
+            var containerBuilder = new ContainerBuilder();
+            containerBuilder.RegisterInstance(new MediaSettings());
+            containerBuilder.RegisterInstance(new CatalogSettings());
+            containerBuilder.RegisterInstance(Mock.Of<IDownloadService>()).As<IDownloadService>();
             var commonServices = new Mock<ICommonServices>();
             commonServices.SetupGet(x => x.WorkContext).Returns(workContext.Object);
+            commonServices.SetupGet(x => x.Container).Returns(containerBuilder.Build());
+            commonServices.SetupGet(x => x.MediaService).Returns(Mock.Of<IMediaService>());
             Localizer localizer = (key, args) => new LocalizedString(key);
 
             var services = builder.Services;
@@ -77,6 +96,7 @@ namespace SmartStore.Admin.Tests.Infrastructure
             services.AddScoped(sp => new WebViewPageHelper { T = localizer, Services = commonServices.Object });
             services.AddTransient<ComponentRenderer<Window>, WindowRenderer>();
             services.AddScoped(sp => Mock.Of<SmartStore.Core.Themes.IThemeContext>());
+            services.AddSingleton(Mock.Of<IMediaTypeResolver>());
 
             services.AddControllersWithViews()
                 .AddApplicationPart(typeof(AdminMenu).Assembly)
@@ -134,6 +154,22 @@ namespace SmartStore.Admin.Tests.Infrastructure
                 Assert.That(html.LastIndexOf("id=\"rate-window\""), Is.EqualTo(window), "rendered once, not also inline");
 
                 Assert.That(html, Does.Not.Contain("telerik").IgnoreCase);
+            });
+        }
+
+        [Test]
+        public async Task Download_editor_template_renders()
+        {
+            // A property named Path in the template hid RazorPageBase.Path, and the page factory threw on creating the view.
+            var response = await _client.GetAsync("/AdminRootTest/DownloadEditor");
+            var html = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), html);
+            Assert.Multiple(() =>
+            {
+                Assert.That(html, Does.Contain("class=\"form-row flex-nowrap download-editor\""));
+                // The uploader gets the template's default path ("download"), not the view's file path.
+                Assert.That(html, Does.Contain("<div class=\"file-uploader-stub\" data-path=\"download\"></div>"));
             });
         }
     }

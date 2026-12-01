@@ -4,6 +4,7 @@ using DartSassHost;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Themes;
 using SmartStore.Web.Framework.Bundling;
 
@@ -15,7 +16,7 @@ namespace SmartStore.Web.Framework.Theming.Assets
     /// <remarks>
     /// For stylesheets in a theme, "?theme=" and "?storeId=" pick the theme and store (the admin uses them to
     /// validate theme variables), and "?validate" compiles without the cache and answers a Sass error with
-    /// status 500 and the error message.
+    /// status 500 and the error message. Before install, stylesheets compile without a theme (see <see cref="StylesheetCompiler"/>).
     /// </remarks>
     public class StylesheetMiddleware
     {
@@ -45,7 +46,8 @@ namespace SmartStore.Web.Framework.Theming.Assets
                 return;
             }
 
-            if (ThemeHelper.PathIsInheritableThemeFile(path))
+            // The theme and store overrides need the database; before install, a theme stylesheet compiles without them.
+            if (ThemeHelper.PathIsInheritableThemeFile(path) && DataSettings.DatabaseIsInstalled())
             {
                 var query = context.Request.Query;
                 if (query.TryGetValue("theme", out var theme) && theme.ToString().HasValue())

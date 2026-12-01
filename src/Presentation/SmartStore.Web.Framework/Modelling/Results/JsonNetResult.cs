@@ -81,8 +81,7 @@ namespace SmartStore.Web.Framework.Modelling
 
             if (_settings == null)
             {
-                var utcDateTimeConverter = new UTCDateTimeConverter(_dateTimeHelper, new JavaScriptDateTimeConverter());
-                serializerSettings.Converters.Add(utcDateTimeConverter);
+                serializerSettings.Converters.Add(new UTCDateTimeConverter(_dateTimeHelper));
             }
 
             // Serialize to a buffer: ASP.NET Core does not allow synchronous writes to the response body.
@@ -100,27 +99,24 @@ namespace SmartStore.Web.Framework.Modelling
             }
         }
 
+        /// <summary>
+        /// Converts unspecified dates to UTC, then writes them in the serializer's date format
+        /// (<see cref="DateFormatHandling.MicrosoftDateFormat"/>: "/Date(ms)/", which smartstore.grid.js formats).
+        /// </summary>
         class UTCDateTimeConverter : DateTimeConverterBase
         {
             private readonly IDateTimeHelper _dateTimeHelper;
-            private readonly DateTimeConverterBase _innerConverter;
 
-            public UTCDateTimeConverter(IDateTimeHelper dateTimeHelper, DateTimeConverterBase innerConverter)
+            public UTCDateTimeConverter(IDateTimeHelper dateTimeHelper)
             {
-                Guard.NotNull(innerConverter, nameof(innerConverter));
-
                 _dateTimeHelper = dateTimeHelper;
-                _innerConverter = innerConverter;
             }
 
-            public override bool CanConvert(Type objectType)
-            {
-                return _innerConverter.CanConvert(objectType);
-            }
+            public override bool CanRead => false;
 
             public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
             {
-                return _innerConverter.ReadJson(reader, objectType, existingValue, serializer);
+                throw new NotSupportedException();
             }
 
             public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
@@ -144,7 +140,8 @@ namespace SmartStore.Web.Framework.Modelling
                     }
                 }
 
-                _innerConverter.WriteJson(writer, value, serializer);
+                // Newtonsoft's JavaScriptDateTimeConverter wrote "new Date(ms)", which is not JSON.
+                writer.WriteValue(value);
             }
         }
     }

@@ -52,8 +52,34 @@ namespace SmartStore.Web.Framework.Tests.Modelling
         }
     }
 
+    public class PriceModel : ModelBase
+    {
+        public decimal Price { get; set; }
+        public decimal OldPrice { get; set; }
+        public float Rate { get; set; }
+        public System.Collections.Generic.List<PriceLocalModel> Locales { get; set; }
+    }
+
+    public class PriceLocalModel
+    {
+        public double Weight { get; set; }
+    }
+
     public class BindingTestController : Controller
     {
+        [HttpPost, SetWorkingCulture]
+        public IActionResult Prices(PriceModel model)
+        {
+            return Json(new
+            {
+                price = model.Price,
+                oldPrice = model.OldPrice,
+                rate = model.Rate,
+                weight = model.Locales?.FirstOrDefault()?.Weight,
+                errors = string.Join("|", ModelState.Values.SelectManyErrors())
+            });
+        }
+
         [HttpPost]
         public IActionResult Products(ProductListModel model)
         {
@@ -88,6 +114,7 @@ namespace SmartStore.Web.Framework.Tests.Modelling
     {
         private IHost _host;
         private HttpClient _client;
+        private Language _language;
 
         [OneTimeSetUp]
         public async Task StartHost()
@@ -109,8 +136,11 @@ namespace SmartStore.Web.Framework.Tests.Modelling
                     _ => returnEmpty ? defaultValue : key
                 });
 
+            _language = new Language { Id = 2, LanguageCulture = "de-DE" };
+
             var workContext = new Mock<IWorkContext>();
-            workContext.SetupGet(x => x.WorkingLanguage).Returns(new Language { Id = 2, LanguageCulture = "de-DE" });
+            workContext.SetupGet(x => x.WorkingLanguage).Returns(() => _language);
+            workContext.SetupGet(x => x.CurrentCustomer).Returns(new SmartStore.Core.Domain.Customers.Customer());
             workContext.SetupGet(x => x.WorkingCurrency).Returns(new Currency { Id = 1, CurrencyCode = "EUR" });
 
             var storeContext = new Mock<IStoreContext>();
@@ -189,6 +219,42 @@ namespace SmartStore.Web.Framework.Tests.Modelling
 
             Assert.That(result.GetProperty("name").GetString(), Is.EqualTo("Shirt"));
             Assert.That(result.GetProperty("errors").GetString(), Is.EqualTo("Der Wert 'abc' für 'Menge' ist ungültig."));
+        }
+
+        // A NumericTextBox (<input type="number">) posts an invariant value and names its field in "__Invariant";
+        // a text input posts the value as the user typed it in the working culture.
+        [TestCase("de-DE", "1234.5", "1234,5")]
+        [TestCase("de-DE", "1234.5000", "1.234,5")]
+        [TestCase("en-US", "1234.5", "1,234.5")]
+        [TestCase("en-US", "1234.5000", "1234.5")]
+        public async Task Binds_number_inputs_invariantly_and_text_inputs_with_the_working_culture(string culture, string numberValue, string textValue)
+        {
+            _language.LanguageCulture = culture;
+
+            var result = await PostAsync("/BindingTest/Prices",
+                ("Price", numberValue), ("__Invariant", "Price"),
+                ("Rate", "0.25"), ("__Invariant", "Rate"),
+                ("Locales[0].Weight", "2.75"), ("__Invariant", "Locales[0].Weight"),
+                ("OldPrice", textValue));
+
+            Assert.That(result.GetProperty("errors").GetString(), Is.Empty);
+            Assert.That(result.GetProperty("price").GetDecimal(), Is.EqualTo(1234.5m));
+            Assert.That(result.GetProperty("rate").GetSingle(), Is.EqualTo(0.25f));
+            Assert.That(result.GetProperty("weight").GetDouble(), Is.EqualTo(2.75d));
+            Assert.That(result.GetProperty("oldPrice").GetDecimal(), Is.EqualTo(1234.5m));
+        }
+
+        [Test]
+        public async Task Reads_1_234_by_the_kind_of_input_under_de_DE()
+        {
+            _language.LanguageCulture = "de-DE";
+
+            var result = await PostAsync("/BindingTest/Prices",
+                ("Price", "1.234"), ("__Invariant", "Price"),
+                ("OldPrice", "1.234"));
+
+            Assert.That(result.GetProperty("price").GetDecimal(), Is.EqualTo(1.234m));
+            Assert.That(result.GetProperty("oldPrice").GetDecimal(), Is.EqualTo(1234m));
         }
 
         [Test]

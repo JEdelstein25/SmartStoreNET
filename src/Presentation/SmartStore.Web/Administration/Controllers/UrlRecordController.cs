@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.UrlRecord;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Seo;
@@ -11,7 +12,7 @@ using SmartStore.Services.Seo;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -98,7 +99,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.UrlRecord.Read)]
         public ActionResult List(GridCommand command, UrlRecordListModel model)
         {
@@ -136,10 +137,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = urlRecords.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.System.UrlRecord.Read)]
@@ -240,7 +238,6 @@ namespace SmartStore.Admin.Controllers
             return Json(new { success = true });
         }
 
-        [ChildActionOnly]
         public ActionResult NamesPerEntity(string entityName, int entityId)
         {
             // Permission check not necessary.

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Store;
 using SmartStore.Admin.Models.Stores;
 using SmartStore.Core.Domain.Stores;
@@ -16,7 +17,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -93,7 +94,7 @@ namespace SmartStore.Admin.Controllers
                     Selected = ids.Contains(m.Id)
                 };
 
-            return new JsonResult { Data = list.ToList(), JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(list.ToList());
         }
 
         #region List / Create / Edit / Update
@@ -104,7 +105,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Store.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -121,15 +122,13 @@ namespace SmartStore.Admin.Controllers
 
                     return model;
                 })
+                .ForCommand(command)
                 .ToList();
 
-            gridModel.Data = storeModels;
-            gridModel.Total = storeModels.Count();
+            gridModel.Data = storeModels.PagedForCommand(command).ToList();
+            gridModel.Total = storeModels.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Configuration.Store.Create)]
@@ -281,11 +280,7 @@ namespace SmartStore.Admin.Controllers
                 WishlistsValue = _priceFormatter.FormatPrice(_shoppingCartService.GetAllOpenWishlistSubTotal(), true, false)
             };
 
-            return new JsonResult
-            {
-                Data = new { model },
-                JsonRequestBehavior = JsonRequestBehavior.AllowGet
-            };
+            return Json(new { model });
         }
     }
 }

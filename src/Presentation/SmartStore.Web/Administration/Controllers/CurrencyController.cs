@@ -2,7 +2,9 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Directory;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Stores;
@@ -17,7 +19,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -265,7 +267,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Currency.Update)]
-        public ActionResult Save(FormCollection formValues)
+        public ActionResult Save(IFormCollection formValues)
         {
             _currencySettings.ActiveExchangeRateProviderSystemName = formValues["exchangeRateProvider"];
             _currencySettings.AutoUpdateEnabled = formValues["autoUpdateEnabled"].Equals("false") ? false : true;
@@ -273,21 +275,22 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("List", "Currency");
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Currency.Read)]
         public ActionResult List(GridCommand command)
         {
-            var model = new GridModel<CurrencyModel>();
+            var rows = _currencyService.GetAllCurrencies(true)
+                .Select(x => CreateCurrencyListModel(x))
+                .ForCommand(command)
+                .ToList();
 
-            var currencies = _currencyService.GetAllCurrencies(true);
-
-            model.Data = currencies.Select(x => CreateCurrencyListModel(x));
-            model.Total = currencies.Count();
-
-            return new JsonResult
+            var model = new GridModel<CurrencyModel>
             {
-                Data = model
+                Data = rows.PagedForCommand(command).ToList(),
+                Total = rows.Count
             };
+
+            return Json(model);
         }
 
         #endregion
@@ -452,7 +455,7 @@ namespace SmartStore.Admin.Controllers
                 }
             }
 
-            return Json(new { example, error }, JsonRequestBehavior.AllowGet);
+            return Json(new { example, error });
         }
 
         #endregion
