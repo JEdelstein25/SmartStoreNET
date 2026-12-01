@@ -23,6 +23,8 @@
         @(Html.SmartStore().Grid<ActivityLogTypeModel>()
                 .Name("activityLogType-grid")
                 .BindTo(Model.Data.Cast<ActivityLogTypeModel>())
+                // All types on one page, as legacy's Footer(false): the save posts only the checkboxes on the page.
+                .Pageable(false)
                 .Columns(columns =>
                 {
                     columns.Bound(x => x.Enabled)

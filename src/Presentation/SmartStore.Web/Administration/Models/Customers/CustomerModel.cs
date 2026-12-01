@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
 using SmartStore.Web.Framework.Validators;
@@ -159,7 +160,11 @@ namespace SmartStore.Admin.Models.Customers
         [SmartResourceDisplayName("Admin.Customers.Customers.RewardPoints.Fields.AddRewardPointsMessage")]
         public string AddRewardPointsMessage { get; set; }
 
+        // The send windows post their own forms. ASP.NET Core validates every nested model, MVC 5 only posted ones,
+        // so without this the main form's save fails on the windows' required fields.
+        [ValidateNever]
         public SendEmailModel SendEmail { get; set; }
+        [ValidateNever]
         public SendPmModel SendPm { get; set; }
 
         [SmartResourceDisplayName("Admin.Customers.Customers.AssociatedExternalAuth")]

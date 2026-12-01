@@ -320,6 +320,11 @@ namespace SmartStore.Admin.Controllers
             var isGuestRole = role.SystemName.IsCaseInsensitiveEqual(SystemCustomerRoleNames.Guests);
             var emailFallbackStr = isGuestRole ? T("Admin.Customers.Guest").Text : string.Empty;
 
+            // The mappings' customers are untracked, and EF Core cannot lazy-load their addresses for GetFullName,
+            // so the names come from tracked customers.
+            var fullNames = _customerService.GetCustomersByIds(mappings.Select(x => x.CustomerId).Distinct().ToArray())
+                .ToDictionarySafe(x => x.Id, x => x.GetFullName());
+
             model.Data = mappings.Select(x =>
             {
                 var mappingModel = new CustomerRoleMappingModel
@@ -329,7 +334,7 @@ namespace SmartStore.Admin.Controllers
                     CustomerId = x.CustomerId,
                     Email = x.Customer.Email.NullEmpty() ?? emailFallbackStr,
                     Username = x.Customer.Username,
-                    FullName = x.Customer.GetFullName(),
+                    FullName = fullNames.Get(x.CustomerId),
                     CreatedOn = Services.DateTimeHelper.ConvertToUserTime(x.Customer.CreatedOnUtc, DateTimeKind.Utc),
                     LastActivityDate = Services.DateTimeHelper.ConvertToUserTime(x.Customer.LastActivityDateUtc, DateTimeKind.Utc),
                     IsSystemMapping = x.IsSystemMapping

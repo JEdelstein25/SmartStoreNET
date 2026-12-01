@@ -16,6 +16,8 @@ using SmartStore.Admin.Infrastructure;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Security;
+using SmartStore.Core.Domain.Seo;
+using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Security;
 
 namespace SmartStore.Admin.Tests.Controllers
@@ -41,6 +43,10 @@ namespace SmartStore.Admin.Tests.Controllers
             builder.Services.AddSingleton(workContext.Object);
             builder.Services.AddSingleton(permissions.Object);
             builder.Services.AddSingleton(new SecuritySettings());
+            // RewriteUrlAttribute runs before the permission filter once a database is configured (as on a dev machine).
+            builder.Services.AddSingleton(Mock.Of<IStoreContext>(x => x.CurrentStore == new Store { Url = "http://localhost/" }));
+            builder.Services.AddSingleton(Mock.Of<IWebHelper>());
+            builder.Services.AddSingleton(new SeoSettings());
             builder.Services
                 .AddControllersWithViews(o => o.Conventions.Add(new AdminAreaConvention()))
                 .AddApplicationPart(typeof(CustomerController).Assembly);
