@@ -1,4 +1,5 @@
-﻿using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Services;
 using SmartStore.Services.Directory;
@@ -8,10 +9,11 @@ using SmartStore.Shipping.Models;
 using SmartStore.Shipping.Services;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Shipping.Controllers
 {
+    [Area("SmartStore.Shipping")]
     [AdminAuthorize]
     public class ByTotalController : PluginControllerBase
     {
@@ -38,7 +40,7 @@ namespace SmartStore.Shipping.Controllers
             _services = services;
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var shippingMethods = _shippingService.GetAllShippingMethods();
             if (shippingMethods.Count == 0)
@@ -78,30 +80,20 @@ namespace SmartStore.Shipping.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult RatesList(GridCommand command)
+        [HttpPost]
+        public IActionResult RatesList(GridCommand command)
         {
-            int totalCount;
-            var data = _shippingByTotalService.GetShippingByTotalModels(command.Page - 1, command.PageSize, out totalCount);
+            var data = _shippingByTotalService.GetShippingByTotalModels(command.Page - 1, command.PageSize, out var totalCount);
 
-            var model = new GridModel<ByTotalModel>
-            {
-                Data = data,
-                Total = totalCount
-            };
-
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(new GridModel<ByTotalModel>(data, totalCount));
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateUpdate(ByTotalModel model, GridCommand command)
+        [HttpPost]
+        public IActionResult RateUpdate(ByTotalModel model, GridCommand command)
         {
             if (!ModelState.IsValid)
             {
-                return new JsonResult { Data = T("Admin.Common.UnknownError").Text };
+                return Json(T("Admin.Common.UnknownError").Text);
             }
 
             var shippingByTotalRecord = _shippingByTotalService.GetShippingByTotalRecordById(model.Id);
@@ -120,8 +112,8 @@ namespace SmartStore.Shipping.Controllers
             return RatesList(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateDelete(int id, GridCommand command)
+        [HttpPost]
+        public IActionResult RateDelete(int id, GridCommand command)
         {
             var shippingByTotalRecord = _shippingByTotalService.GetShippingByTotalRecordById(id);
             if (shippingByTotalRecord != null)
@@ -133,7 +125,7 @@ namespace SmartStore.Shipping.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult AddShippingRate(ByTotalListModel model)
+        public IActionResult AddShippingRate(ByTotalListModel model)
         {
             var shippingByTotalRecord = new ShippingByTotalRecord
             {
@@ -160,7 +152,7 @@ namespace SmartStore.Shipping.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Configure(ByTotalListModel model)
+        public IActionResult Configure(ByTotalListModel model)
         {
             _shippingByTotalSettings.LimitMethodsToCreated = model.LimitMethodsToCreated;
             _shippingByTotalSettings.SmallQuantityThreshold = model.SmallQuantityThreshold;

@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Plugins\SmartStore.Shipping\SmartStore.Shipping.csproj" />
     <ProjectReference Include="..\..\Plugins\SmartStore.ShippingByWeight\SmartStore.ShippingByWeight.csproj" />
     <ProjectReference Include="..\SmartStore.Data.Tests\SmartStore.Data.Tests.csproj" />
   </ItemGroup>

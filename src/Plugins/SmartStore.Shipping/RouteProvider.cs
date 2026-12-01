@@ -1,26 +1,22 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.Shipping
 {
     public partial class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            routes.MapRoute("SmartStore.Shipping.ByTotal",
-                 "Plugins/ShippingByTotal/{action}",
-                 new { controller = "ByTotal", action = "Configure" },
-                 new[] { "SmartStore.Shipping.Controllers" }
-            )
-            .DataTokens["area"] = "SmartStore.Shipping";
+            routes.MapAreaControllerRoute("SmartStore.Shipping.ByTotal",
+                "SmartStore.Shipping",
+                "Plugins/ShippingByTotal/{action=Configure}",
+                new { controller = "ByTotal" });
 
-            routes.MapRoute("SmartStore.Shipping.FixedRate",
-                 "Plugins/FixedRate/{action}",
-                 new { controller = "FixedRate", action = "Configure" },
-                 new[] { "SmartStore.Shipping.Controllers" }
-            )
-            .DataTokens["area"] = "SmartStore.Shipping";
+            routes.MapAreaControllerRoute("SmartStore.Shipping.FixedRate",
+                "SmartStore.Shipping",
+                "Plugins/FixedRate/{action=Configure}",
+                new { controller = "FixedRate" });
         }
 
         public int Priority => 0;

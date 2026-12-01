@@ -159,8 +159,17 @@ namespace SmartStore.Shipping.Services
             }
 
             //filter by shipping method and subtotal
-            var existingRates = GetShippingByTotalRecords()
+            //the last match wins, so order in memory with nulls first as on SQL Server: PostgreSQL sorts nulls last,
+            //which would make a catch-all record (no country, state or zip) win over a specific one
+            var existingRates = _sbtRepository.Table
                 .Where(sbt => sbt.ShippingMethodId == shippingMethodId && subtotal >= sbt.From && (sbt.To == null || subtotal <= sbt.To.Value))
+                .ToList()
+                .OrderBy(x => x.StoreId)
+                .ThenBy(x => x.CountryId)
+                .ThenBy(x => x.StateProvinceId)
+                .ThenBy(x => x.Zip, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(x => x.ShippingMethodId)
+                .ThenBy(x => x.From)
                 .ToList();
 
             //filter by store
