@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Tests</RootNamespace>
+    <AssemblyName>SmartStore.Services.Testing</AssemblyName>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Moq" Version="4.20.72" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
+    <ProjectReference Include="..\SmartStore.Tests\SmartStore.Tests.csproj" />
+  </ItemGroup>
+
+</Project>
