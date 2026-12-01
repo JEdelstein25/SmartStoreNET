@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
@@ -42,6 +43,74 @@ namespace SmartStore.Core.Tests.Domain.Customers
             customer.RemoveAddress(address);
             customer.Addresses.Count.ShouldEqual(0);
             customer.BillingAddress.ShouldBeNull();
+        }
+
+        /// <summary>
+        /// A customer whose address collection compares references, like the one EF Core fills when it loads a customer.
+        /// </summary>
+        private class LoadedCustomer : Customer
+        {
+            public LoadedCustomer(params Address[] addresses)
+            {
+                Addresses = new HashSet<Address>(addresses, System.Collections.Generic.ReferenceEqualityComparer.Instance);
+            }
+        }
+
+        [Test]
+        public void Can_remove_billing_address_passed_as_separate_instance()
+        {
+            var billing = new Address { Id = 1 };
+            var shipping = new Address { Id = 2 };
+            var customer = new LoadedCustomer(billing, shipping) { BillingAddress = billing, ShippingAddress = shipping };
+
+            customer.RemoveAddress(new Address { Id = 1 });
+
+            customer.Addresses.ShouldSequenceEqual(new[] { shipping });
+            customer.BillingAddress.ShouldBeNull();
+            customer.ShippingAddress.ShouldBeTheSameAs(shipping);
+        }
+
+        [Test]
+        public void Can_remove_shipping_address_passed_as_separate_instance()
+        {
+            var billing = new Address { Id = 1 };
+            var shipping = new Address { Id = 2 };
+            var customer = new LoadedCustomer(billing, shipping) { BillingAddress = billing, ShippingAddress = shipping };
+
+            customer.RemoveAddress(new Address { Id = 2 });
+
+            customer.Addresses.ShouldSequenceEqual(new[] { billing });
+            customer.BillingAddress.ShouldBeTheSameAs(billing);
+            customer.ShippingAddress.ShouldBeNull();
+        }
+
+        [Test]
+        public void Remove_transient_address_matches_by_reference_only()
+        {
+            var first = new Address();
+            var second = new Address();
+            var customer = new LoadedCustomer(first, second) { BillingAddress = first };
+
+            customer.RemoveAddress(new Address());
+            customer.Addresses.Count.ShouldEqual(2);
+            customer.BillingAddress.ShouldBeTheSameAs(first);
+
+            customer.RemoveAddress(first);
+            customer.Addresses.ShouldSequenceEqual(new[] { second });
+            customer.BillingAddress.ShouldBeNull();
+        }
+
+        [Test]
+        public void Remove_address_not_in_collection_removes_nothing()
+        {
+            var billing = new Address { Id = 1 };
+            var customer = new LoadedCustomer(billing) { BillingAddress = billing, ShippingAddress = billing };
+
+            customer.RemoveAddress(new Address { Id = 99 });
+
+            customer.Addresses.Count.ShouldEqual(1);
+            customer.BillingAddress.ShouldBeTheSameAs(billing);
+            customer.ShippingAddress.ShouldBeTheSameAs(billing);
         }
 
         [Test]
