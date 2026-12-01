@@ -1,15 +1,18 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Tax.Domain;
 
 namespace SmartStore.Tax.Data
 {
-    public partial class TaxRateMap : EntityTypeConfiguration<TaxRate>
+    public partial class TaxRateMap : IEntityTypeConfiguration<TaxRate>
     {
-        public TaxRateMap()
+        public void Configure(EntityTypeBuilder<TaxRate> builder)
         {
-            this.ToTable("TaxRate");
-            this.HasKey(tr => tr.Id);
-            this.Property(tr => tr.Percentage).HasPrecision(18, 4);
+            builder.ToTable("TaxRate");
+            builder.HasKey(tr => tr.Id);
+            // nvarchar(4000), as the 4.2 migration created it (201403112350417_Initial).
+            builder.Property(tr => tr.Zip).HasMaxLength(4000);
+            builder.Property(tr => tr.Percentage).HasPrecision(18, 4);
         }
     }
 }

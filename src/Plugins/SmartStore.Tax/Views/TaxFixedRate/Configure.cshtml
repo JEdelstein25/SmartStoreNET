@@ -1,12 +1,10 @@
-﻿@model Telerik.Web.Mvc.GridModel<FixedTaxRateModel>
-@using Telerik.Web.Mvc.UI;
-@using SmartStore.Tax.Models;
+@model GridModel<FixedTaxRateModel>
 @{
-	Layout = "";
+	Layout = null;
 }
 
 <div>
-	@(Html.Telerik().Grid<FixedTaxRateModel>(Model.Data)
+	@(Html.SmartStore().Grid<FixedTaxRateModel>(Model.Data.Cast<FixedTaxRateModel>())
 		.Name("Grid")
 		.DataKeys(keys => keys.Add(x => x.TaxCategoryId).RouteKey("TaxCategoryId"))
 		.Columns(columns =>
@@ -19,14 +17,14 @@
 				.Format("{0:0.00}");
 			columns.Command(commands =>
 			{
-				commands.Edit();
+				commands.Edit().Localize(T);
 			}).Width("12%").HtmlAttributes(new { align = "right", @class = "omega" });
 		})
 		.DataBinding(dataBinding =>
 		{
 			dataBinding.Ajax()
-				.Select("Configure", "TaxFixedRate", new RouteValueDictionary() { { "area", "SmartStore.Tax" } })
-				.Update("TaxRateUpdate", "TaxFixedRate", new RouteValueDictionary() { { "area", "SmartStore.Tax" } });
+				.Select("Configure", "TaxFixedRate", new { area = "SmartStore.Tax" })
+				.Update("TaxRateUpdate", "TaxFixedRate", new { area = "SmartStore.Tax" });
 		})
 		.Editable(x => { x.Mode(GridEditMode.InLine); })
 		.EnableCustomBinding(true))
