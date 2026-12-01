@@ -1,5 +1,5 @@
 ﻿using System.Runtime.Serialization;
-using System.Web.OData.Builder;
+using Microsoft.OData.ModelBuilder;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.WebApi.Models.OData.Media

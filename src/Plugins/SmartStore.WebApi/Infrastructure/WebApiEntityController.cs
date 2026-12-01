@@ -1,23 +1,25 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity.Infrastructure;
+using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Net;
-using System.Net.Http;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
-using System.Web.OData.Formatter;
 using Autofac;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
+using Microsoft.AspNetCore.OData.Routing.Controllers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Services;
 using SmartStore.Services.Directory;
 using SmartStore.Services.Localization;
+using SmartStore.Web.Framework.WebApi;
 
-namespace SmartStore.Web.Framework.WebApi.OData
+namespace SmartStore.WebApi.Infrastructure
 {
     /// <summary>
     /// Base class for API OData controller.
@@ -27,20 +29,36 @@ namespace SmartStore.Web.Framework.WebApi.OData
     public abstract class WebApiEntityController<TEntity, TService> : ODataController
         where TEntity : BaseEntity, new()
     {
-        /// <summary>
-        /// Auto injected by Autofac.
-        /// </summary>
-        public virtual IRepository<TEntity> Repository { get; set; }
+        private IRepository<TEntity> _repository;
+        private TService _service;
+        private ICommonServices _services;
 
         /// <summary>
-        /// Auto injected by Autofac.
+        /// Resolved from the request's services on first use.
         /// </summary>
-        public virtual TService Service { get; set; }
+        public virtual IRepository<TEntity> Repository
+        {
+            get => _repository ??= HttpContext.RequestServices.GetRequiredService<IRepository<TEntity>>();
+            set => _repository = value;
+        }
 
         /// <summary>
-        /// Auto injected by Autofac.
+        /// Resolved from the request's services on first use.
         /// </summary>
-        public virtual ICommonServices Services { get; set; }
+        public virtual TService Service
+        {
+            get => _service ??= HttpContext.RequestServices.GetRequiredService<TService>();
+            set => _service = value;
+        }
+
+        /// <summary>
+        /// Resolved from the request's services on first use.
+        /// </summary>
+        public virtual ICommonServices Services
+        {
+            get => _services ??= HttpContext.RequestServices.GetRequiredService<ICommonServices>();
+            set => _services = value;
+        }
 
         protected internal virtual IQueryable<TEntity> GetEntitySet()
         {
@@ -149,7 +167,7 @@ namespace SmartStore.Web.Framework.WebApi.OData
             return query.FirstOrDefault();
         }
 
-        protected internal virtual IHttpActionResult GetPropertyValue(int key, string propertyName)
+        protected internal virtual IActionResult GetPropertyValue(int key, string propertyName)
         {
             var entity = GetByKey(key);
             if (entity == null)
@@ -165,11 +183,13 @@ namespace SmartStore.Web.Framework.WebApi.OData
 
             var propertyValue = prop.GetValue(entity);
 
-            var response = Request.CreateResponse(HttpStatusCode.OK, prop.Property.PropertyType, propertyValue);
-            return ResponseMessage(response);
+            return Request.CreateResponse(System.Net.HttpStatusCode.OK, prop.Property.PropertyType, propertyValue);
         }
 
-        protected internal virtual new IHttpActionResult Ok<T>(T content)
+        /// <summary>
+        /// 404 Not Found instead of 200 OK with an empty body when <paramref name="content"/> is null and <typeparamref name="T"/> is not nullable.
+        /// </summary>
+        protected internal virtual IActionResult Ok<T>(T content)
         {
             if (content == null && !typeof(T).IsNullable(out _))
             {
@@ -179,7 +199,7 @@ namespace SmartStore.Web.Framework.WebApi.OData
             return base.Ok(content);
         }
 
-        protected internal virtual IHttpActionResult Insert(TEntity entity, Action insert)
+        protected internal virtual IActionResult Insert(TEntity entity, Action insert)
         {
             if (!ModelState.IsValid)
             {
@@ -200,9 +220,9 @@ namespace SmartStore.Web.Framework.WebApi.OData
         /// <param name="update">Update action.</param>
         /// <returns>
         /// Depends on consumers request "Prefer" header. HTTP 200 OK including updated entity by default.
-        /// <see cref="https://docs.microsoft.com/en-us/rest/api/storageservices/setting-the-prefer-header-to-manage-response-echo-on-insert-operations"/>
+        /// <see href="https://docs.microsoft.com/en-us/rest/api/storageservices/setting-the-prefer-header-to-manage-response-echo-on-insert-operations"/>
         /// </returns>
-        protected internal virtual async Task<IHttpActionResult> UpdateAsync(TEntity entity, int key, Action update)
+        protected internal virtual async Task<IActionResult> UpdateAsync(TEntity entity, int key, Action update)
         {
             if (!ModelState.IsValid)
             {
@@ -231,7 +251,7 @@ namespace SmartStore.Web.Framework.WebApi.OData
                 }
             }
 
-            if (Request?.Headers?.Contains("Prefer") ?? false)
+            if (Request.Headers.ContainsKey("Prefer"))
             {
                 return Updated(entity);
             }
@@ -244,14 +264,14 @@ namespace SmartStore.Web.Framework.WebApi.OData
         /// <summary>
         /// Partially updates an entity.
         /// </summary>
-        /// <param name="entity">Entity.</param>
         /// <param name="key">Key (ID) of the entity.</param>
+        /// <param name="model">The changed properties.</param>
         /// <param name="update">Update action.</param>
         /// <returns>
         /// Depends on consumers request "Prefer" header. HTTP 200 OK including updated entity by default.
-        /// <see cref="https://docs.microsoft.com/en-us/rest/api/storageservices/setting-the-prefer-header-to-manage-response-echo-on-insert-operations"/>
+        /// <see href="https://docs.microsoft.com/en-us/rest/api/storageservices/setting-the-prefer-header-to-manage-response-echo-on-insert-operations"/>
         /// </returns>
-        protected internal virtual async Task<IHttpActionResult> PartiallyUpdateAsync(int key, Delta<TEntity> model, Action<TEntity> update)
+        protected internal virtual async Task<IActionResult> PartiallyUpdateAsync(int key, Delta<TEntity> model, Action<TEntity> update)
         {
             if (!ModelState.IsValid)
             {
@@ -283,7 +303,7 @@ namespace SmartStore.Web.Framework.WebApi.OData
                 }
             }
 
-            if (Request?.Headers?.Contains("Prefer") ?? false)
+            if (Request.Headers.ContainsKey("Prefer"))
             {
                 return Updated(entity);
             }
@@ -296,10 +316,10 @@ namespace SmartStore.Web.Framework.WebApi.OData
         /// <summary>
         /// Deletes an entity.
         /// </summary>
-        /// <param name="entity">Entity.</param>
+        /// <param name="key">Key (ID) of the entity.</param>
         /// <param name="delete">Delete action.</param>
         /// <returns>HTTP 204 No Content.</returns>
-        protected internal virtual async Task<IHttpActionResult> DeleteAsync(int key, Action<TEntity> delete)
+        protected internal virtual async Task<IActionResult> DeleteAsync(int key, Action<TEntity> delete)
         {
             var entity = await Repository.GetByIdAsync(key);
             if (entity == null)
@@ -309,7 +329,7 @@ namespace SmartStore.Web.Framework.WebApi.OData
 
             delete(entity);
 
-            return StatusCode(HttpStatusCode.NoContent);
+            return NoContent();
         }
 
         protected internal virtual object FulfillPropertyOn(TEntity entity, string propertyName, string queryValue)
@@ -343,15 +363,15 @@ namespace SmartStore.Web.Framework.WebApi.OData
                 if (entity == null)
                     return entity;
 
-                var queries = Request.RequestUri.ParseQueryString();
+                var queries = Request.Query;
 
                 if (queries == null || queries.Count <= 0)
                     return entity;
 
-                foreach (string key in queries.AllKeys.Where(x => x.StartsWith(WebApiGlobal.QueryOption.Fulfill)))
+                foreach (var key in queries.Keys.Where(x => x.StartsWith(WebApiGlobal.QueryOption.Fulfill)))
                 {
                     string propertyName = key.Substring(WebApiGlobal.QueryOption.Fulfill.Length);
-                    string queryValue = queries.Get(key);
+                    string queryValue = queries[key].ToString();
 
                     if (propertyName.HasValue() && queryValue.HasValue())
                     {
@@ -381,13 +401,16 @@ namespace SmartStore.Web.Framework.WebApi.OData
             return entity;
         }
 
-        protected internal virtual T ReadContent<T>()
+        /// <summary>
+        /// Reads the request body as <typeparamref name="T"/>, for actions whose body is optional, such as POST ~/entityset/key/navigation/key.
+        /// Returns <c>default</c> when the body is empty. OData annotations (@odata.*) are ignored.
+        /// </summary>
+        protected internal virtual async Task<T> ReadContentAsync<T>()
         {
-            var formatters = ODataMediaTypeFormatters
-                .Create()
-                .Select(formatter => formatter.GetPerRequestFormatterInstance(typeof(T), Request, Request.Content.Headers.ContentType));
+            using var reader = new StreamReader(Request.Body);
+            var json = await reader.ReadToEndAsync();
 
-            return Request.Content.ReadAsAsync<T>(formatters).Result;
+            return json.HasValue() ? JsonConvert.DeserializeObject<T>(json) : default;
         }
     }
 }

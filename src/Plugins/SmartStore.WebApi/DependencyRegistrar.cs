@@ -1,6 +1,10 @@
-﻿using Autofac;
+using System.Linq;
+using Autofac;
+using Autofac.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.WebApi.Services;
 
 namespace SmartStore.WebApi
@@ -9,8 +13,16 @@ namespace SmartStore.WebApi
     {
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
-            builder.RegisterType<WebApiPluginService>().As<IWebApiPluginService>().InstancePerRequest();
-            builder.RegisterType<WebApiPdfHelper>().InstancePerRequest();
+            builder.RegisterType<WebApiPluginService>().As<IWebApiPluginService>().InstancePerLifetimeScope();
+            builder.RegisterType<WebApiConfigurationPublisher>().As<IWebApiConfigurationPublisher>().SingleInstance();
+
+            // The host already added the MVC core services. Add only what OData, CORS and the Web API conventions register on top of them.
+            var services = new ServiceCollection();
+            services.AddMvcCore();
+            var coreCount = services.Count;
+
+            WebApiStartup.AddWebApi(services);
+            builder.Populate(services.Skip(coreCount));
         }
 
         public int Order => 1;

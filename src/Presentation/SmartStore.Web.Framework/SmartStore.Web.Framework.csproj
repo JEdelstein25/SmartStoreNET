@@ -5,16 +5,6 @@
     <AssemblyName>SmartStore.Web.Framework</AssemblyName>
   </PropertyGroup>
 
-  <!--
-    Web API hosting that section #22 moves into the WebApi plugin (decision #139); excluded until then.
-  -->
-  <ItemGroup>
-    <Compile Remove="WebApi/OData/**" />
-    <Compile Remove="WebApi/Configuration/**" />
-    <Compile Remove="WebApi/WebApiStartupTask.cs" />
-    <Compile Remove="WebApi/AutofacWebApi*.cs" />
-  </ItemGroup>
-
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

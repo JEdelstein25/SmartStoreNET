@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
@@ -15,13 +15,16 @@ namespace SmartStore.WebApi.Services
         private readonly IRepository<Customer> _customers;
         private readonly ICustomerService _customerService;
         private readonly IGenericAttributeService _genericAttributeService;
+        private readonly WebApiCachingUserData _userData;
 
         public WebApiPluginService(
             IRepository<GenericAttribute> genericAttributes,
             IRepository<Customer> customers,
             ICustomerService customerService,
-            IGenericAttributeService genericAttributeService)
+            IGenericAttributeService genericAttributeService,
+            WebApiCachingUserData userData)
         {
+            _userData = userData;
             _genericAttributes = genericAttributes;
             _customers = customers;
             _customerService = customerService;
@@ -54,7 +57,7 @@ namespace SmartStore.WebApi.Services
             if (customerId != 0)
             {
                 var hmac = new HmacAuthentication();
-                var userData = WebApiCachingUserData.Data();
+                var userData = _userData.Data();
                 string key1, key2;
 
                 for (int i = 0; i < 9999; ++i)
@@ -81,7 +84,7 @@ namespace SmartStore.WebApi.Services
 
                         _genericAttributeService.InsertAttribute(attribute);
 
-                        WebApiCachingUserData.Remove();
+                        _userData.Remove();
                         return true;
                     }
                 }
@@ -103,7 +106,7 @@ namespace SmartStore.WebApi.Services
                     foreach (var itm in data)
                         _genericAttributeService.DeleteAttribute(itm);
 
-                    WebApiCachingUserData.Remove();
+                    _userData.Remove();
                 }
             }
         }
@@ -112,7 +115,7 @@ namespace SmartStore.WebApi.Services
         {
             if (customerId != 0)
             {
-                var cacheData = WebApiCachingUserData.Data();
+                var cacheData = _userData.Data();
                 var apiUser = cacheData.FirstOrDefault(x => x.CustomerId == customerId);
 
                 if (apiUser != null)
