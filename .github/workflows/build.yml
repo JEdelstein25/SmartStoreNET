@@ -75,6 +75,14 @@ jobs:
       - name: Show the SDK
         run: dotnet --version
 
+      # The wkhtmltopdf library that Haukcode.WkHtmlToPdfDotNet ships for Linux (PDF tests) links
+      # against libjpeg.so.62, which Ubuntu runners lack.
+      - name: Install wkhtmltopdf dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libjpeg62 libxrender1 libfontconfig1
+
       - name: Restore, build and test the SDK-style projects
         run: |
           set -euo pipefail

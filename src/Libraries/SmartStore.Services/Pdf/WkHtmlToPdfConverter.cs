@@ -1,14 +1,23 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
-using NReco.PdfGenerator;
 using SmartStore.Core.Logging;
-using SmartStore.Utilities;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
     public class WkHtmlToPdfConverter : IPdfConverter
     {
+        // libwkhtmltox can be initialized only once per process and must always be called from the same thread.
+        // SynchronizedConverter runs every conversion on its own dedicated thread.
+        private static readonly Lazy<SynchronizedConverter> _converter = new Lazy<SynchronizedConverter>(() =>
+        {
+            var converter = new SynchronizedConverter(new PdfTools());
+            converter.Error += (sender, e) => (e.Document as ConversionDocument)?.Errors.Add(e.Message);
+            converter.Warning += (sender, e) => (e.Document as ConversionDocument)?.Warnings.Add(e.Message);
+            return converter;
+        });
+
         public WkHtmlToPdfConverter()
         {
             Logger = NullLogger.Instance;
@@ -27,20 +36,23 @@ namespace SmartStore.Services.Pdf
 
             try
             {
-                var converter = CreateWkConverter(settings);
+                var document = CreateDocument(settings);
 
-                var input = settings.Page.Process("page");
+                Logger.DebugFormat("Generating PDF from {0}.", settings.Page.Kind == PdfContentKind.Url ? "URL '" + document.Objects[document.Objects.Count - 1].Page + "'" : "HTML");
 
-                if (settings.Page.Kind == PdfContentKind.Url)
+                var pdf = _converter.Value.Convert(document);
+
+                foreach (var warning in document.Warnings)
                 {
-                    Logger.DebugFormat("Generating PDF from URL '{0}'. CustomWkHtmlPageArgs: {1}", input, converter.CustomWkHtmlPageArgs);
-                    return converter.GeneratePdfFromFile(input, null);
+                    Logger.Warn("wkhtmltopdf: " + warning);
                 }
-                else
+
+                if (pdf.Length == 0)
                 {
-                    Logger.DebugFormat("Generating PDF from HTML. CustomWkHtmlPageArgs: {0}", converter.CustomWkHtmlPageArgs);
-                    return converter.GeneratePdf(input, null);
+                    throw Error.InvalidOperation("wkhtmltopdf failed to generate the PDF. " + string.Join(" ", document.Errors));
                 }
+
+                return pdf;
             }
             catch (Exception ex)
             {
@@ -62,67 +74,65 @@ namespace SmartStore.Services.Pdf
                 content.Teardown();
         }
 
-        internal HtmlToPdfConverter CreateWkConverter(PdfConvertSettings settings)
+        internal ConversionDocument CreateDocument(PdfConvertSettings settings)
         {
             // Global options
-            var converter = new HtmlToPdfConverter
+            var document = new ConversionDocument();
+            var global = document.GlobalSettings;
+
+            global.ColorMode = settings.Grayscale ? ColorMode.Grayscale : ColorMode.Color;
+            document.Resolution = settings.LowQuality ? "screen" : null;
+            global.DocumentTitle = settings.Title.NullEmpty();
+            global.PaperSize = CreatePaperSize(settings);
+
+            if (settings.Orientation != PdfPagePrientation.Default)
             {
-                Grayscale = settings.Grayscale,
-                LowQuality = settings.LowQuality,
-                Orientation = (PageOrientation)(int)settings.Orientation,
-                PageHeight = settings.PageHeight,
-                PageWidth = settings.PageWidth,
-                Size = (PageSize)(int)settings.Size,
-                PdfToolPath = FileSystemHelper.TempDir("wkhtmltopdf"),
-                TempFilesPath = FileSystemHelper.TempDirTenant()
-            };
+                global.Orientation = settings.Orientation == PdfPagePrientation.Landscape ? Orientation.Landscape : Orientation.Portrait;
+            }
 
             if (settings.Margins != null)
             {
-                converter.Margins.Bottom = settings.Margins.Bottom;
-                converter.Margins.Left = settings.Margins.Left;
-                converter.Margins.Right = settings.Margins.Right;
-                converter.Margins.Top = settings.Margins.Top;
+                global.Margins.Bottom = settings.Margins.Bottom;
+                global.Margins.Left = settings.Margins.Left;
+                global.Margins.Right = settings.Margins.Right;
+                global.Margins.Top = settings.Margins.Top;
             }
 
-            var sb = new StringBuilder(settings.CustomFlags);
-
-            // doc title
-            if (settings.Title.HasValue())
-            {
-                sb.AppendFormat(CultureInfo.CurrentCulture, " --title \"{0}\"", settings.Title);
-            }
-
-            // Cover content & options
+            // Cover content & options. Like the wkhtmltopdf "cover" command, the cover has no header and footer and is not in the outline.
             if (settings.Cover != null)
             {
                 var path = settings.Cover.Process("cover");
                 if (path.HasValue())
                 {
-                    sb.AppendFormat(" cover \"{0}\" ", path);
-                    settings.Cover.WriteArguments("cover", sb);
-                    if (settings.CoverOptions != null)
-                    {
-                        settings.CoverOptions.Process("cover", sb);
-                    }
+                    var cover = new ObjectSettings { Page = path, IncludeInOutline = false };
+                    settings.Cover.Apply("cover", cover);
+                    settings.CoverOptions?.Apply("cover", cover);
+                    document.Objects.Add(cover);
                 }
             }
 
             // Toc options
             if (settings.TocOptions != null && settings.TocOptions.Enabled)
             {
-                settings.TocOptions.Process("toc", sb);
+                var toc = new PdfTocSettings();
+                settings.TocOptions.Apply("toc", toc);
+                document.Objects.Add(toc);
             }
 
-            // apply cover & toc
-            converter.CustomWkHtmlArgs = sb.ToString().Trim().NullEmpty();
-            sb.Clear();
-
-            // Page options
-            if (settings.PageOptions != null)
+            // Page content & options
+            var page = new ObjectSettings();
+            var input = settings.Page.Process("page");
+            if (settings.Page.Kind == PdfContentKind.Url)
             {
-                settings.PageOptions.Process("page", sb);
+                page.Page = input;
             }
+            else
+            {
+                page.HtmlContent = input;
+            }
+
+            settings.Page.Apply("page", page);
+            settings.PageOptions?.Apply("page", page);
 
             // Header content & options
             if (settings.Header != null)
@@ -130,13 +140,13 @@ namespace SmartStore.Services.Pdf
                 var path = settings.Header.Process("header");
                 if (path.HasValue())
                 {
-                    sb.AppendFormat(" --header-html \"{0}\"", path);
-                    settings.Header.WriteArguments("header", sb);
+                    page.HeaderSettings.HtmlUrl = path;
+                    settings.Header.Apply("header", page);
                 }
             }
             if (settings.HeaderOptions != null && (settings.Header != null || settings.HeaderOptions.HasText))
             {
-                settings.HeaderOptions.Process("header", sb);
+                settings.HeaderOptions.Apply("header", page);
             }
 
             // Footer content & options
@@ -145,20 +155,58 @@ namespace SmartStore.Services.Pdf
                 var path = settings.Footer.Process("footer");
                 if (path.HasValue())
                 {
-                    sb.AppendFormat(" --footer-html \"{0}\"", path);
-                    settings.Footer.WriteArguments("footer", sb);
+                    page.FooterSettings.HtmlUrl = path;
+                    settings.Footer.Apply("footer", page);
                 }
             }
             if (settings.FooterOptions != null && (settings.Footer != null || settings.FooterOptions.HasText))
             {
-                settings.FooterOptions.Process("footer", sb);
+                settings.FooterOptions.Apply("footer", page);
             }
 
-            // apply settings
-            converter.CustomWkHtmlPageArgs = sb.ToString().Trim().NullEmpty();
+            document.Objects.Add(page);
 
-            return converter;
+            return document;
         }
 
+        private static PechkinPaperSize CreatePaperSize(PdfConvertSettings settings)
+        {
+            PechkinPaperSize size = settings.Size switch
+            {
+                PdfPageSize.A3 => PaperKind.A3,
+                PdfPageSize.Letter => PaperKind.Letter,
+                // A4 is also the wkhtmltopdf default.
+                _ => PaperKind.A4
+            };
+
+            if (settings.PageWidth.HasValue || settings.PageHeight.HasValue)
+            {
+                size = new PechkinPaperSize(
+                    settings.PageWidth.HasValue ? Millimeters(settings.PageWidth.Value) : size.Width,
+                    settings.PageHeight.HasValue ? Millimeters(settings.PageHeight.Value) : size.Height);
+            }
+
+            return size;
+        }
+
+        private static string Millimeters(float value)
+        {
+            return value.ToString("0.##", CultureInfo.InvariantCulture) + "mm";
+        }
+
+        internal class ConversionDocument : HtmlToPdfDocument
+        {
+            // A global setting that GlobalSettings lacks. It is declared here because subclassing GlobalSettings
+            // would hide its private properties (such as the paper size) from the converter.
+
+            /// <summary>
+            /// "screen" for the low quality output of wkhtmltopdf's --lowquality option.
+            /// </summary>
+            [WkHtml("resolution")]
+            public string Resolution { get; set; }
+
+            public List<string> Errors { get; } = new List<string>();
+            public List<string> Warnings { get; } = new List<string>();
+        }
     }
 }

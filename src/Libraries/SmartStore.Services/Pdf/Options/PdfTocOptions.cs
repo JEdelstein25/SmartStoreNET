@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Globalization;
-using System.Text;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
@@ -42,37 +41,49 @@ namespace SmartStore.Services.Pdf
         public float? TocTextSizeShrink { get; set; }
 
 
-        public override void Process(string flag, StringBuilder builder)
+        public override void Apply(string flag, ObjectSettings settings)
         {
-            builder.Append(" toc");
-
-            if (TocHeaderText.HasValue())
+            if (settings is PdfTocSettings toc)
             {
-                builder.AppendFormat(" --toc-header-text \"{0}\"", TocHeaderText.Replace("\"", "\\\""));
+                if (TocHeaderText.HasValue())
+                {
+                    toc.CaptionText = TocHeaderText;
+                }
+
+                toc.UseDottedLines = !DisableDottedLines;
+
+                if (DisableTocLinks)
+                {
+                    toc.ForwardLinks = false;
+                }
+
+                if (TocLevelIndendation.HasValue())
+                {
+                    toc.Indentation = TocLevelIndendation;
+                }
+
+                if (TocTextSizeShrink.HasValue)
+                {
+                    toc.FontScale = TocTextSizeShrink.Value;
+                }
             }
 
-            if (DisableDottedLines)
-            {
-                builder.Append(" --disable-dotted-lines");
-            }
-
-            if (DisableTocLinks)
-            {
-                builder.Append(" --disable-toc-links");
-            }
-
-            if (TocLevelIndendation.HasValue())
-            {
-                builder.AppendFormat(" --toc-level-indentation {0}", TocLevelIndendation);
-            }
-
-            if (TocTextSizeShrink.HasValue)
-            {
-                builder.AppendFormat(" --toc-text-size-shrink {0}", TocTextSizeShrink.Value);
-            }
-
-            base.Process(flag, builder);
+            base.Apply(flag, settings);
         }
+    }
 
+    /// <summary>
+    /// Table of contents object, with the wkhtmltopdf TOC settings that <see cref="TableOfContentsSettings"/> lacks.
+    /// </summary>
+    public class PdfTocSettings : TableOfContentsSettings
+    {
+        [WkHtml("toc.forwardLinks")]
+        public bool? ForwardLinks { get; set; }
+
+        [WkHtml("toc.indentation")]
+        public string Indentation { get; set; }
+
+        [WkHtml("toc.fontScale")]
+        public double? FontScale { get; set; }
     }
 }
