@@ -1,5 +1,4 @@
 ﻿@model MessageTemplateListModel
-@using Telerik.Web.Mvc.UI
 @using SmartStore.Web.Framework;
 @{
     ViewBag.Title = T("Admin.ContentManagement.MessageTemplates").Text;
@@ -34,25 +33,21 @@
 }
 
 <div>
-	@(Html.Telerik().Grid<MessageTemplateModel>()
+	@(Html.SmartStore().Grid<MessageTemplateModel>()
 			.Name("templates-grid")
 			.Columns(columns =>
 			{
 				columns.Bound(x => x.Name)
-					.Template(x => Html.ActionLink(x.Name, "Edit", new { id = x.Id }))
-					.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Name #></a>");
+					.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Name #></a>");
 				columns.Bound(x => x.Subject);
 				columns.Bound(x => x.IsActive)
-					.Template(item => @Html.SymbolForBool(item.IsActive))
 					.ClientTemplate(@Html.SymbolForBool("IsActive"))
 					.Centered();
 				columns.Bound(x => x.SendManually)
-					.Template(item => @Html.SymbolForBool(item.SendManually))
 					.ClientTemplate(@Html.SymbolForBool("SendManually"))
 					.Centered();
 			    columns.Bound(x => x.LimitedToStores)
 				    .Width(160)
-				    .Template(item => @Html.SymbolForBool(item.LimitedToStores))
 				    .ClientTemplate(@Html.SymbolForBool("LimitedToStores"))
 				    .Hidden(Model.AvailableStores.Count <= 1)
 				    .Centered();
@@ -66,7 +61,7 @@
     $(function() {
 		$('#btnSearch').click(function () {
             //search
-            var grid = $('#templates-grid').data('tGrid');
+            var grid = $('#templates-grid').data('smartGrid');
             //no paging support in this grid
             //grid.currentPage = 1; //new search. Set page size to 1
             grid.ajaxRequest();

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Blogs;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Blogs;
@@ -19,7 +19,9 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -139,7 +141,7 @@ namespace SmartStore.Admin.Controllers
                 })
                 .ToList();
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -172,7 +174,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Blog.Read)]
         public ActionResult List(GridCommand command, BlogListModel model)
         {
@@ -219,10 +221,7 @@ namespace SmartStore.Admin.Controllers
                 return m;
             }).Where(x => x.IsPublished == model.SearchIsPublished || model.SearchIsPublished == null);
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cms.Blog.Create)]
@@ -240,10 +239,10 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Blog.Create)]
-        public ActionResult Create(BlogPostModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(BlogPostModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -304,10 +303,10 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Blog.Update)]
-        public ActionResult Edit(BlogPostModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(BlogPostModel model, bool continueEditing, IFormCollection form)
         {
             var blogPost = _blogService.GetBlogPostById(model.Id);
             if (blogPost == null)
@@ -372,7 +371,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Blog.Read)]
         public ActionResult Comments(int? filterByBlogPostId, GridCommand command)
         {
@@ -419,13 +418,10 @@ namespace SmartStore.Admin.Controllers
                 return commentModel;
             });
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Blog.EditComment)]
         public ActionResult CommentDelete(int? filterByBlogPostId, int id, GridCommand command)
         {

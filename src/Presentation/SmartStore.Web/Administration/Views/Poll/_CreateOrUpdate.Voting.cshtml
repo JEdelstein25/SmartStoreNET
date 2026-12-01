@@ -1,0 +1,29 @@
+﻿@model PollModel
+    @if (Model.Id > 0)
+    {
+        <div>
+            @(Html.SmartStore().Grid<PollVotingRecordModel>()
+                .Name("voting-records-grid")
+                .DataKeys(x =>
+                {
+                    x.Add(y => y.Id).RouteKey("Id");
+                })
+                .Columns(columns =>
+                {
+                    columns.Bound(x => x.Email)
+                        .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: Email #></a>");
+                    columns.Bound(x => x.Username)
+                        .Visible(Model.UsernamesEnabled);
+                    columns.Bound(x => x.FullName);
+                    columns.Bound(x => x.AnswerName);
+                    columns.Bound(x => x.CreatedOn);
+                })
+                .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
+                .DataBinding(dataBinding => dataBinding.Ajax().Select("VotingRecords", "Poll", new { pollId = Model.Id }))
+                .EnableCustomBinding(true))
+        </div>
+    }
+    else
+    {
+        @T("Admin.ContentManagement.Polls.Answers.SaveBeforeEdit")
+    }

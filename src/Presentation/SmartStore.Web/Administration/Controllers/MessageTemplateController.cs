@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Web.Caching;
-using System.Web.Mvc;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Messages;
 using SmartStore.Core.Domain.Messages;
 using SmartStore.Core.Email;
@@ -18,7 +18,9 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -37,6 +39,7 @@ namespace SmartStore.Admin.Controllers
         private readonly IStoreMappingService _storeMappingService;
         private readonly EmailAccountSettings _emailAccountSettings;
         private readonly IMediaTracker _mediaTracker;
+        private readonly IMemoryCache _memoryCache;
 
         public MessageTemplateController(
             IMessageTemplateService messageTemplateService,
@@ -50,7 +53,8 @@ namespace SmartStore.Admin.Controllers
             IStoreService storeService,
             IStoreMappingService storeMappingService,
             EmailAccountSettings emailAccountSettings,
-            IMediaTracker mediaTracker)
+            IMediaTracker mediaTracker,
+            IMemoryCache memoryCache)
         {
             _messageTemplateService = messageTemplateService;
             _campaignService = campaignService;
@@ -64,6 +68,7 @@ namespace SmartStore.Admin.Controllers
             _storeMappingService = storeMappingService;
             _emailAccountSettings = emailAccountSettings;
             _mediaTracker = mediaTracker;
+            _memoryCache = memoryCache;
         }
 
         #region Utilities
@@ -149,7 +154,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.MessageTemplate.Read)]
         public ActionResult List(GridCommand command, MessageTemplateListModel model)
         {
@@ -160,10 +165,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = messageTemplates.Select(x => x.ToModel());
             gridModel.Total = messageTemplates.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cms.MessageTemplate.Read)]
@@ -206,10 +208,9 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [FormValueRequired("save", "save-continue")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.MessageTemplate.Update)]
-        public ActionResult Edit(MessageTemplateModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(MessageTemplateModel model, bool continueEditing, IFormCollection form)
         {
             var messageTemplate = _messageTemplateService.GetMessageTemplateById(model.Id);
             if (messageTemplate == null)
@@ -229,7 +230,7 @@ namespace SmartStore.Admin.Controllers
                 Services.EventPublisher.Publish(new ModelBoundEvent(model, messageTemplate, form));
 
                 NotifySuccess(T("Admin.ContentManagement.MessageTemplates.Updated"));
-                return continueEditing ? RedirectToAction("Edit", messageTemplate.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = messageTemplate.Id }) : RedirectToAction("List");
             }
 
             model.AvailableEmailAccounts = _emailAccountService.GetAllEmailAccounts()
@@ -313,7 +314,7 @@ namespace SmartStore.Admin.Controllers
                 model.Token = Guid.NewGuid().ToString();
                 model.BodyUrl = Url.Action("PreviewBody", new { token = model.Token });
 
-                HttpContext.Cache.Insert("mtpreview:" + model.Token, model, null, Cache.NoAbsoluteExpiration, TimeSpan.FromMinutes(1));
+                _memoryCache.Set("mtpreview:" + model.Token, model, new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromMinutes(1) });
             }
             catch (Exception ex)
             {
@@ -346,7 +347,7 @@ namespace SmartStore.Admin.Controllers
 
         private MessageTemplatePreviewModel GetPreviewMailModel(string token)
         {
-            return (MessageTemplatePreviewModel)HttpContext.Cache.Get("mtpreview:" + token);
+            return _memoryCache.Get<MessageTemplatePreviewModel>("mtpreview:" + token);
         }
 
         [HttpPost]
@@ -398,7 +399,7 @@ namespace SmartStore.Admin.Controllers
                 NotifyError(ex);
             }
 
-            return RedirectToAction("Edit", template.Id);
+            return RedirectToAction("Edit", new { id = template.Id });
         }
 
         [HttpPost, ActionName("Edit")]

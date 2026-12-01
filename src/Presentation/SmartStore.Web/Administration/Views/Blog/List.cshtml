@@ -1,5 +1,4 @@
 ﻿@model SmartStore.Admin.Models.Blogs.BlogListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.ContentManagement.Blog.BlogPosts").Text;
 }
@@ -79,12 +78,12 @@
 </div>
 
 <div>
-    @(Html.Telerik().Grid<BlogPostModel>()
+    @(Html.SmartStore().Grid<BlogPostModel>()
         .Name("blogpost-grid")
         .Columns(columns =>
         {
             columns.Bound(x => x.Title)
-                .ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Title #></a>");
+                .ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Title #></a>");
             columns.Bound(x => x.IsPublished)
                 .ClientTemplate(Html.SymbolForBool("IsPublished"))
                 .Centered();
@@ -118,7 +117,7 @@
 		// Search button.
 		$('#search-blog-items').click(function () {
 			//search
-			var grid = $('#blogpost-grid').data('tGrid');
+			var grid = $('#blogpost-grid').data('smartGrid');
 			grid.currentPage = 1;
             grid.ajaxRequest();
 

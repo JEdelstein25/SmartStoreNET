@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Polls;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
@@ -14,7 +14,8 @@ using SmartStore.Services.Stores;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -92,7 +93,7 @@ namespace SmartStore.Admin.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -116,10 +117,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = polls.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cms.Poll.Create)]
@@ -228,7 +226,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Poll answer
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.Read)]
         public ActionResult PollAnswers(int pollId, GridCommand command)
         {
@@ -250,13 +248,10 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = answers.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.EditAnswer)]
         public ActionResult PollAnswerUpdate(PollAnswerModel model, GridCommand command)
         {
@@ -276,7 +271,7 @@ namespace SmartStore.Admin.Controllers
             return PollAnswers(pollAnswer.PollId, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.EditAnswer)]
         public ActionResult PollAnswerAdd(int pollId, PollAnswerModel model, GridCommand command)
         {
@@ -299,7 +294,7 @@ namespace SmartStore.Admin.Controllers
             return PollAnswers(pollId, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.EditAnswer)]
         public ActionResult PollAnswerDelete(int id, GridCommand command)
         {
@@ -315,7 +310,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Voting records
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Poll.Read)]
         public ActionResult VotingRecords(int pollId, GridCommand command)
         {
@@ -343,7 +338,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = votings.TotalCount;
 
-            return new JsonResult { Data = model };
+            return Json(model);
         }
 
         #endregion

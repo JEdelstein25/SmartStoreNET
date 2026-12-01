@@ -1,5 +1,4 @@
 ﻿@model NewsItemListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.ContentManagement.News.NewsItems").Text;
 }
@@ -80,7 +79,7 @@
 </div>
 
 <div>
-    @(Html.Telerik().Grid<NewsItemModel>()
+    @(Html.SmartStore().Grid<NewsItemModel>()
             .Name("newsitem-grid")
             .Columns(columns =>
             {
@@ -90,7 +89,7 @@
                     .HtmlAttributes(new { style = "text-align:center" })
                     .HeaderHtmlAttributes(new { style = "text-align:center" });
                 columns.Bound(x => x.Title)
-                    .ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Title #></a>");
+                    .ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Title #></a>");
                 columns.Bound(x => x.Published)
                     .ClientTemplate(Html.SymbolForBool("Published"))
                     .Centered();
@@ -125,7 +124,7 @@
         // Search button.
         $('#search-newsitem').click(function () {
             //search
-            var grid = $('#newsitem-grid').data('tGrid');
+            var grid = $('#newsitem-grid').data('smartGrid');
             //no paging support in this grid
             grid.currentPage = 1; //new search. Set page size to 1
             grid.ajaxRequest();
@@ -151,7 +150,7 @@
         	    },
         		complete: function (data) {
         			// Reload grid.
-        			var grid = $('#newsitem-grid').data('tGrid');
+        			var grid = $('#newsitem-grid').data('smartGrid');
         			grid.currentPage = 1;
         			grid.ajaxRequest();
         			// Clear selected checkboxes.

@@ -1,12 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
-using System.Web;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Configuration;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Payments;
@@ -39,17 +41,20 @@ namespace SmartStore.PayPal.Controllers
         public PayPalControllerBase(
             IPaymentService paymentService,
             IOrderService orderService,
-            IOrderProcessingService orderProcessingService)
+            IOrderProcessingService orderProcessingService,
+            IHttpClientFactory httpClientFactory)
         {
             PaymentService = paymentService;
             OrderService = orderService;
             OrderProcessingService = orderProcessingService;
+            HttpClientFactory = httpClientFactory;
         }
 
         protected string SystemName { get; private set; }
         protected IPaymentService PaymentService { get; private set; }
         protected IOrderService OrderService { get; private set; }
         protected IOrderProcessingService OrderProcessingService { get; private set; }
+        protected IHttpClientFactory HttpClientFactory { get; private set; }
 
         protected PaymentStatus GetPaymentStatus(string paymentStatus, string pendingReason, decimal payPalTotal, decimal orderTotal)
         {
@@ -100,49 +105,48 @@ namespace SmartStore.PayPal.Controllers
             return result;
         }
 
-        protected bool VerifyIPN(PayPalSettingsBase settings, string formString, out Dictionary<string, string> values)
+        protected async Task<(bool Success, Dictionary<string, string> Values)> VerifyIPNAsync(PayPalSettingsBase settings, string formString)
         {
             // Settings: multistore context not possible here. we need the custom value to determine what store it is.
-            var request = (HttpWebRequest)WebRequest.Create(settings.GetPayPalUrl());
-            request.Method = "POST";
-            request.ContentType = "application/x-www-form-urlencoded";
-            request.UserAgent = Request.UserAgent;
-
             var formContent = string.Format("{0}&cmd=_notify-validate", formString);
-            request.ContentLength = formContent.Length;
-
-            using (var sw = new StreamWriter(request.GetRequestStream(), Encoding.ASCII))
-            {
-                sw.Write(formContent);
-            }
 
             string response = null;
-            using (var sr = new StreamReader(request.GetResponse().GetResponseStream()))
+            using (var request = new HttpRequestMessage(HttpMethod.Post, settings.GetPayPalUrl()))
             {
-                response = HttpUtility.UrlDecode(sr.ReadToEnd());
+                request.Content = new ByteArrayContent(Encoding.ASCII.GetBytes(formContent));
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+                request.Headers.TryAddWithoutValidation("User-Agent", Request.Headers.UserAgent.ToString());
+
+                using (var httpResponse = await HttpClientFactory.CreateClient().SendAsync(request))
+                {
+                    httpResponse.EnsureSuccessStatusCode();
+                    response = WebUtility.UrlDecode(await httpResponse.Content.ReadAsStringAsync());
+                }
             }
 
             var success = response.Trim().Equals("VERIFIED", StringComparison.OrdinalIgnoreCase);
 
-            values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var item in formString.SplitSafe("&"))
             {
-                var line = HttpUtility.UrlDecode(item).TrimSafe();
+                var line = WebUtility.UrlDecode(item).TrimSafe();
                 var equalIndex = line.IndexOf('=');
 
                 if (equalIndex >= 0)
                     values.Add(line.Substring(0, equalIndex), line.Substring(equalIndex + 1));
             }
 
-            return success;
+            return (success, values);
         }
 
-        [ValidateInput(false)]
-        public ActionResult IPNHandler()
+        public async Task<IActionResult> IPNHandler()
         {
-            byte[] param = Request.BinaryRead(Request.ContentLength);
-            var strRequest = Encoding.UTF8.GetString(param);
+            string strRequest;
+            using (var reader = new StreamReader(Request.Body, Encoding.UTF8))
+            {
+                strRequest = await reader.ReadToEndAsync();
+            }
 
             if (!PaymentService.IsPaymentMethodActive(ProviderSystemName, Services.StoreContext.CurrentStore.Id))
             {
@@ -151,17 +155,17 @@ namespace SmartStore.PayPal.Controllers
             }
 
             var sb = new StringBuilder();
-            Dictionary<string, string> values;
             var settings = Services.Settings.LoadSetting<TSetting>();
+            var (verified, values) = await VerifyIPNAsync(settings, strRequest);
 
-            if (VerifyIPN(settings, strRequest, out values))
+            if (verified)
             {
                 #region values
 
                 decimal total = decimal.Zero;
                 try
                 {
-                    total = decimal.Parse(values["mc_gross"], new CultureInfo("en-US"));
+                    total = decimal.Parse(values["mc_gross"], CultureInfo.InvariantCulture);
                 }
                 catch { }
 

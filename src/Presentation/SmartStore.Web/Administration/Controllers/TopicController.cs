@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Topics;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Cms;
@@ -18,7 +18,9 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -139,7 +141,7 @@ namespace SmartStore.Admin.Controllers
 
                 if (url.IsEmpty())
                 {
-                    url = Url.RouteUrl("Topic", new { SeName = topic.GetSeName() }, Request.Url.Scheme);
+                    url = Url.RouteUrl("Topic", new { SeName = topic.GetSeName() }, Request.Scheme);
                 }
             }
             catch (Exception ex)
@@ -168,7 +170,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cms.Topic.Read)]
         public ActionResult List(GridCommand command, TopicListModel model)
         {
@@ -203,11 +205,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = topics.TotalCount;
 
-            return new JsonResult
-            {
-                MaxJsonLength = int.MaxValue,
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cms.Topic.Create)]
@@ -226,10 +224,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Topic.Create)]
-        public ActionResult Create(TopicModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(TopicModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -333,10 +330,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Cms.Topic.Update)]
-        public ActionResult Edit(TopicModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(TopicModel model, bool continueEditing, IFormCollection form)
         {
             var topic = _topicService.GetTopicById(model.Id);
             if (topic == null)
@@ -373,12 +369,12 @@ namespace SmartStore.Admin.Controllers
                 Services.EventPublisher.Publish(new ModelBoundEvent(model, topic, form));
 
                 NotifySuccess(T("Admin.ContentManagement.Topics.Updated"));
-                return continueEditing ? RedirectToAction("Edit", topic.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = topic.Id }) : RedirectToAction("List");
             }
             else
             {
                 // Chrome spat out an error message after validation with this rule .Must(u => u.IsEmpty() || !u.Any(x => char.IsWhiteSpace(x)))
-                HttpContext.Response.AddHeader("X-XSS-Protection", "0");
+                HttpContext.Response.Headers["X-XSS-Protection"] = "0";
             }
 
             // If we got this far, something failed, redisplay form.
@@ -397,7 +393,7 @@ namespace SmartStore.Admin.Controllers
             var topic = _topicService.GetTopicById(id);
             if (topic == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (topic.IsSystemTopic)
@@ -449,7 +445,7 @@ namespace SmartStore.Admin.Controllers
                 list.Insert(0, new ChoiceListItem { Id = "-10", Text = T("Admin.ContentManagement.Homepage").Text, Selected = false });
             }
 
-            return new JsonResult { Data = list, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(list);
         }
     }
 }

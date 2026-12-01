@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
 
@@ -11,26 +11,21 @@ namespace SmartStore.Admin.Models.Messages
     public class EmailAccountModel : EntityModelBase
     {
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.Email")]
-        [AllowHtml]
         public string Email { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.DisplayName")]
-        [AllowHtml]
         public string DisplayName { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.Host")]
-        [AllowHtml]
         public string Host { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.Port")]
         public int Port { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.Username")]
-        [AllowHtml]
         public string Username { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.Password")]
-        [AllowHtml]
         [DataType(DataType.Password)]
         public string Password { get; set; }
 
@@ -45,7 +40,6 @@ namespace SmartStore.Admin.Models.Messages
 
 
         [SmartResourceDisplayName("Admin.Configuration.EmailAccounts.Fields.SendTestEmailTo")]
-        [AllowHtml]
         public string SendTestEmailTo { get; set; }
 
         public string TestEmailShortErrorMessage { get; set; }
