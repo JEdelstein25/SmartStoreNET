@@ -1,4 +1,4 @@
-﻿@model ShipmentDetailsModel
+@model ShipmentDetailsModel
 
 @using SmartStore.Web.Models.Common;
 @using SmartStore.Web.Models.Order;
@@ -70,7 +70,7 @@
 				</div>
 				<div class="col-12 col-md-4">
 					<h5>@T("Order.Shipments.ShippingAddress")</h5>
-					@RenderAddress(Model.Order.ShippingAddress)
+					@{ RenderAddress(Model.Order.ShippingAddress); }
 				</div>
 			</div>
 		</div>
@@ -167,30 +167,32 @@
 </div>
 
 
-@helper RenderAddress(AddressModel address)
-{
-	var cityStateZip = address.GetFormattedCityStateZip();
-
-	<div class="mb-2">
-		@Html.Raw(address.FormattedAddress)
-	</div>
-
-	<div class="email">
-		<span class="pr-1">@T("Order.Email"):</span>
-		<span>@address.Email</span>
-	</div>
-	if (address.PhoneEnabled && address.PhoneNumber.HasValue())
+@{
+	void RenderAddress(AddressModel address)
 	{
-		<div class="phone">
-			<span class="pr-1">@T("Order.Phone"):</span>
-			<span>@address.PhoneNumber</span>
+		var cityStateZip = address.GetFormattedCityStateZip();
+
+		<div class="mb-2">
+			@Html.Raw(address.FormattedAddress)
 		</div>
-	}
-	if (address.FaxEnabled && address.FaxNumber.HasValue())
-	{
-		<div class="fax">
-			<span class="pr-1">@T("Order.Fax"):</span>
-			<span>@address.FaxNumber</span>
+
+		<div class="email">
+			<span class="pr-1">@T("Order.Email"):</span>
+			<span>@address.Email</span>
 		</div>
+		if (address.PhoneEnabled && address.PhoneNumber.HasValue())
+		{
+			<div class="phone">
+				<span class="pr-1">@T("Order.Phone"):</span>
+				<span>@address.PhoneNumber</span>
+			</div>
+		}
+		if (address.FaxEnabled && address.FaxNumber.HasValue())
+		{
+			<div class="fax">
+				<span class="pr-1">@T("Order.Fax"):</span>
+				<span>@address.FaxNumber</span>
+			</div>
+		}
 	}
 }

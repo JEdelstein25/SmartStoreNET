@@ -36,7 +36,7 @@ namespace SmartStore.Web.Framework.Tests.Session
                     })
                     .Configure(app =>
                     {
-                        app.UseSession();
+                        app.UseSmartSession();
                         app.Run(HandleAsync);
                     }))
                 .StartAsync();
@@ -72,6 +72,11 @@ namespace SmartStore.Web.Framework.Tests.Session
                 case "/payment/set":
                     context.SetOrderPaymentInfo(new ProcessPaymentRequest { OrderTotal = 10m });
                     return context.Response.WriteAsync("ok");
+                case "/payment/set-and-redirect":
+                    // CheckoutController.PaymentMethod saves the payment info, then redirects to Confirm: a response without a body.
+                    context.SetOrderPaymentInfo(new ProcessPaymentRequest { OrderTotal = 7m });
+                    context.Response.Redirect("/checkout/confirm");
+                    return Task.CompletedTask;
                 case "/payment/change":
                     context.GetOrderPaymentInfo().OrderTotal = 25.5m;
                     return context.Response.WriteAsync("ok");
@@ -132,6 +137,19 @@ namespace SmartStore.Web.Framework.Tests.Session
 
             await GetAsync("/payment/remove", cookie);
             Assert.That(await GetAsync("/payment/read", cookie), Is.EqualTo("none"));
+        }
+
+        [Test]
+        public async Task Payment_info_set_before_a_redirect_is_seen_by_the_next_request()
+        {
+            var cookie = await StartSessionAsync("/checkout/read");
+
+            var request = new HttpRequestMessage(HttpMethod.Get, "/payment/set-and-redirect");
+            request.Headers.Add("Cookie", cookie);
+            var response = await _client.SendAsync(request);
+            Assert.That((int)response.StatusCode, Is.EqualTo(302));
+
+            Assert.That(decimal.Parse(await GetAsync("/payment/read", cookie), CultureInfo.InvariantCulture), Is.EqualTo(7m));
         }
 
         [Test]

@@ -82,10 +82,8 @@
                 {
                     <div class="enter-address-body">
                         @{
-                            var dataDictAddress = new ViewDataDictionary();
+                            var dataDictAddress = new ViewDataDictionary(ViewData);
                             dataDictAddress["breakpoint"] = "sm";
-                            //Merge ModelState (required for validation)
-                            dataDictAddress.ModelState.Merge(ViewData.ModelState);
                             dataDictAddress.TemplateInfo.HtmlFieldPrefix = "NewAddress";
                             Html.RenderPartial("_CreateOrUpdateAddress", Model.NewAddress, dataDictAddress);
                         }

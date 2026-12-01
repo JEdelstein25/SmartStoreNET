@@ -39,7 +39,7 @@
 				{
 					<div class="shipping-option-item mb-2">
 						<div class="option-name font-weight-medium">
-							@Html.Raw(HttpUtility.HtmlDecode(shippingOption.Name))
+							@Html.Raw(System.Net.WebUtility.HtmlDecode(shippingOption.Name))
 							(@shippingOption.Price)
 						</div>
 						<div class="option-description">

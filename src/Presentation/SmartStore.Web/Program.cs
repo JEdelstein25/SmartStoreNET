@@ -168,7 +168,7 @@ namespace SmartStore.Web
             app.UseCookiePolicy();
             app.UseAuthentication();
             app.UseAuthorization();
-            app.UseSession();
+            app.UseSmartSession();
             app.UseOutputCache();
 
             // Routes of the storefront, the Admin area and plugins (every IRouteProvider).
