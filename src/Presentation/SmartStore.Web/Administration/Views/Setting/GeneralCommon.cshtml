@@ -60,19 +60,21 @@
 
     @(Html.SmartStore().TabStrip().Name("generalsettings-edit").Style(TabsStyle.Material).Items(x =>
      {
-         x.Add().Text(T("Common.General").Text).Content(@TabStoreInformationSettings()).Selected(true);
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SEOSettings").Text).Content(@TabSEOSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SecuritySettings").Text).Content(@TabSecuritySettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.LocalizationSettings").Text).Content(TabLocalizationSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.PdfSettings").Text).Content(@TabPdfSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.CompanyInformationSettings").Text).Content(@TabCompanyInformationSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.ContactDataSettings").Text).Content(@TabContactDataSettings());
-         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SocialSettings").Text).Content(@TabSocialSettings());
+         x.Add().Text(T("Common.General").Text).Content(@Helper(TabStoreInformationSettings)).Selected(true);
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SEOSettings").Text).Content(@Helper(TabSEOSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SecuritySettings").Text).Content(@Helper(TabSecuritySettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.LocalizationSettings").Text).Content(Helper(TabLocalizationSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.PdfSettings").Text).Content(@Helper(TabPdfSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.CompanyInformationSettings").Text).Content(@Helper(TabCompanyInformationSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.ContactDataSettings").Text).Content(@Helper(TabContactDataSettings));
+         x.Add().Text(T("Admin.Configuration.Settings.GeneralCommon.SocialSettings").Text).Content(@Helper(TabSocialSettings));
      }))
 }
 
-@helper TabStoreInformationSettings()
+@functions {
+void TabStoreInformationSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -120,10 +122,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabSEOSettings()
+@functions {
+void TabSEOSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -364,10 +370,14 @@
             </tr>
         </tbody>
     </table>
+</text>
+}
 }
 
-@helper TabSecuritySettings()
+@functions {
+void TabSecuritySettings()
 {
+<text>
     <table id="SecuritySettingTable" class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -554,10 +564,14 @@
             </tr>
         </tbody>
     </table>
+</text>
+}
 }
 
-@helper TabPdfSettings()
+@functions {
+void TabPdfSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -610,10 +624,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabLocalizationSettings()
+@functions {
+void TabLocalizationSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -675,9 +693,13 @@
             </td>
         </tr>
     </table>
+</text>
 }
-@helper TabCompanyInformationSettings()
+}
+@functions {
+void TabCompanyInformationSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -839,10 +861,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabContactDataSettings()
+@functions {
+void TabContactDataSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -982,10 +1008,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabSocialSettings()
+@functions {
+void TabSocialSettings()
 {
+<text>
     <table id="SocialLinkTable" class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -1063,4 +1093,6 @@
             </tr>
         </tbody>
     </table>
+</text>
+}
 }

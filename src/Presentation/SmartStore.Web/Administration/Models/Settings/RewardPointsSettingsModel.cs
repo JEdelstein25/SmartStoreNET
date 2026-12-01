@@ -1,8 +1,8 @@
 ﻿using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Localization;
 using SmartStore.Web.Framework;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Settings
 {
