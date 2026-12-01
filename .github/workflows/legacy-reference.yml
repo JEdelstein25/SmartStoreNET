@@ -111,6 +111,21 @@ jobs:
           $missing = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query "SELECT t.Name FROM (VALUES ('TaxRate'), ('ShippingByTotal'), ('ShippingByWeight'), ('GoogleProduct')) t(Name) WHERE OBJECT_ID(t.Name) IS NULL"
           if ($missing) { throw "Plugin tables missing: $($missing.Name -join ', ')" }
 
+      - name: Show the admin's roles and permissions
+        if: failure()
+        continue-on-error: true
+        run: |
+          $queries = @(
+            "SELECT c.Id, c.Email, c.Active, c.Deleted, r.SystemName AS Role, r.Active AS RoleActive FROM Customer c JOIN CustomerRoleMapping m ON m.CustomerId = c.Id JOIN CustomerRole r ON r.Id = m.CustomerRoleId WHERE c.Email = 'admin@example.com'",
+            "SELECT COUNT(*) AS PermissionRecords FROM PermissionRecord",
+            "SELECT r.SystemName AS Role, pr.SystemName AS Permission, prm.Allow FROM PermissionRoleMapping prm JOIN PermissionRecord pr ON pr.Id = prm.PermissionRecordId JOIN CustomerRole r ON r.Id = prm.CustomerRoleId WHERE pr.SystemName IN ('system.accessbackend', 'configuration.plugin.read')",
+            "SELECT Name, Value FROM Setting WHERE Name LIKE 'CustomerSettings.CustomerLoginType'"
+          )
+          foreach ($q in $queries) {
+            Write-Host "> $q"
+            Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query $q | Format-Table -AutoSize | Out-String -Width 300
+          }
+
       - name: Add synthetic customers, orders and plugin rates
         run: |
           Get-Content tools-src\tools\legacy\reference-shop.env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { Set-Item "env:$($Matches[1])" $Matches[2] }

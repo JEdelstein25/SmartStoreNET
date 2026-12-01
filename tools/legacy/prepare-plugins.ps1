@@ -38,9 +38,22 @@ function Get-Page([string] $path, $session) {
     throw "Too many redirects from $path"
 }
 
+# Signs in as the admin and opens an admin page. Right after a start, the app grants role
+# permissions in a startup task, so the admin may still be refused for a while; retry then.
+function Open-AdminPage([string] $path) {
+    for ($try = 1; $try -le 4; $try++) {
+        $session = Connect-Admin
+        $page = Get-Page $path $session
+        # The admin page carries an antiforgery token; the login page it redirects to does not.
+        if (Get-Token $page) { return @($session, $page) }
+        Write-Host "  refused (attempt $try), retrying in 15 seconds"
+        Start-Sleep -Seconds 15
+    }
+    throw "The admin was not let into $path"
+}
+
 # Install the Web API plugin; the app restarts afterwards.
-$admin = Connect-Admin
-$list = Get-Page '/admin/plugin/list' $admin
+$admin, $list = Open-AdminPage '/admin/plugin/list'
 $token = Get-Token $list
 if (-not $token) { throw "No antiforgery token on /admin/plugin/list (status $($list.StatusCode))" }
 $r = Invoke-Shop POST '/admin/plugin/executetasks' $admin @{ pluginsToInstall = 'SmartStore.WebApi'; __RequestVerificationToken = $token }
