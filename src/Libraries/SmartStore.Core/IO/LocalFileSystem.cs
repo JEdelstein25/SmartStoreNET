@@ -136,7 +136,7 @@ namespace SmartStore.Core.IO
                        ? ""
                        : Path.DirectorySeparatorChar != '/'
                              ? path.Replace('/', Path.DirectorySeparatorChar).TrimStart('/', '\\')
-                             : path.TrimStart('/', '\\');
+                             : path.Replace('\\', '/').TrimStart('/');
         }
 
         public string GetPublicUrl(IFile file, bool forCloud = false)
