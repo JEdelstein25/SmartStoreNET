@@ -11,6 +11,7 @@ using SmartStore.Admin.Models.Common;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Services;
+using SmartStore.Services.Common;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
