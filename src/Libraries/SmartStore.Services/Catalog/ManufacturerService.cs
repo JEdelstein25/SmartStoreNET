@@ -339,6 +339,7 @@ namespace SmartStore.Services.Catalog
 
         protected virtual IQueryable<ProductManufacturer> ApplyHiddenProductManufacturerFilter(IQueryable<ProductManufacturer> query, int storeId = 0, bool showHidden = false)
         {
+            var source = query;
             var entityName = nameof(Manufacturer);
             var grouping = false;
 
@@ -376,11 +377,10 @@ namespace SmartStore.Services.Catalog
 
             if (grouping)
             {
-                query =
-                    from pm in query
-                    group pm by pm.Id into pmGroup
-                    orderby pmGroup.Key
-                    select pmGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = source.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             return query;

@@ -172,11 +172,10 @@ namespace SmartStore.Services.Shipping
                     where !x.LimitedToStores || storeId == sm.StoreId
                     select x;
 
-                query =
-                    from x in query
-                    group x by x.Id into grp
-                    orderby grp.Key
-                    select grp.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _shippingMethodRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             var allMethods = query.OrderBy(x => x.DisplayOrder).ToList();

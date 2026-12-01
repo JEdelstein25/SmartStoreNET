@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Async;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Common;
@@ -217,7 +218,7 @@ namespace SmartStore.Services.Customers.Importer
             var currentCustomer = _services.WorkContext.CurrentCustomer;
             var customerQuery = _customerRepository.Table
                 .Expand(x => x.Addresses)
-                .Expand(x => x.CustomerRoleMappings.Select(rm => rm.CustomerRole));
+                .Include(x => x.CustomerRoleMappings).ThenInclude(rm => rm.CustomerRole);
 
             foreach (var row in batch)
             {

@@ -331,9 +331,8 @@ namespace SmartStore.Services.Cms
         {
             var applied = false;
             var entityName = nameof(MenuRecord);
-            var query = untracked ? _menuRepository.TableUntracked : _menuRepository.Table;
-
-            query = query.Where(x => includeHidden || x.Published);
+            var table = untracked ? _menuRepository.TableUntracked : _menuRepository.Table;
+            var query = table.Where(x => includeHidden || x.Published);
 
             if (id != 0)
             {
@@ -380,11 +379,10 @@ namespace SmartStore.Services.Cms
 
             if (applied && groupBy)
             {
-                query =
-                    from x in query
-                    group x by x.Id into grp
-                    orderby grp.Key
-                    select grp.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             if (sort)
@@ -451,11 +449,10 @@ namespace SmartStore.Services.Cms
 
             if (applied)
             {
-                query =
-                    from x in query
-                    group x by x.Id into grp
-                    orderby grp.Key
-                    select grp.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _menuItemRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             return query;

@@ -118,11 +118,10 @@ namespace SmartStore.Services.Topics
 
             if (joinApplied)
             {
-                // Only distinct topics (group by ID)
-                query = from t in query
-                        group t by t.Id into tGroup
-                        orderby tGroup.Key
-                        select tGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _topicRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             query = query.OrderBy(t => t.Priority).ThenBy(t => t.SystemName);

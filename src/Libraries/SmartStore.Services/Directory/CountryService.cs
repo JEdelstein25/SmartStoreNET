@@ -61,10 +61,10 @@ namespace SmartStore.Services.Directory
                             where !c.LimitedToStores || currentStoreId == sc.StoreId
                             select c;
 
-                    query = from c in query
-                            group c by c.Id into cGroup
-                            orderby cGroup.Key
-                            select cGroup.FirstOrDefault();
+                    // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                    // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                    var matchingIds = query.Select(x => x.Id);
+                    query = _countryRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
 
                     query = query.OrderBy(c => c.DisplayOrder).ThenBy(c => c.Name);
                 }

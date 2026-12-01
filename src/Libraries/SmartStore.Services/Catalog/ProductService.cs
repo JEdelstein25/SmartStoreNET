@@ -246,12 +246,12 @@ namespace SmartStore.Services.Catalog
 
             if (flags.HasFlag(ProductLoadFlags.WithBundleItems))
             {
-                query = query.Include(x => x.ProductBundleItems.Select(y => y.Product));
+                query = query.Include(x => x.ProductBundleItems).ThenInclude(y => y.Product);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithCategories))
             {
-                query = query.Include(x => x.ProductCategories.Select(y => y.Category));
+                query = query.Include(x => x.ProductCategories).ThenInclude(y => y.Category);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithDiscounts))
@@ -261,7 +261,7 @@ namespace SmartStore.Services.Catalog
 
             if (flags.HasFlag(ProductLoadFlags.WithManufacturers))
             {
-                query = query.Include(x => x.ProductManufacturers.Select(y => y.Manufacturer));
+                query = query.Include(x => x.ProductManufacturers).ThenInclude(y => y.Manufacturer);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithPictures))
@@ -276,7 +276,7 @@ namespace SmartStore.Services.Catalog
 
             if (flags.HasFlag(ProductLoadFlags.WithSpecificationAttributes))
             {
-                query = query.Include(x => x.ProductSpecificationAttributes.Select(y => y.SpecificationAttributeOption));
+                query = query.Include(x => x.ProductSpecificationAttributes).ThenInclude(y => y.SpecificationAttributeOption);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithTags))
@@ -291,12 +291,12 @@ namespace SmartStore.Services.Catalog
 
             if (flags.HasFlag(ProductLoadFlags.WithAttributes))
             {
-                query = query.Include(x => x.ProductVariantAttributes.Select(y => y.ProductAttribute));
+                query = query.Include(x => x.ProductVariantAttributes).ThenInclude(y => y.ProductAttribute);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithAttributeValues))
             {
-                query = query.Include(x => x.ProductVariantAttributes.Select(y => y.ProductVariantAttributeValues));
+                query = query.Include(x => x.ProductVariantAttributes).ThenInclude(y => y.ProductVariantAttributeValues);
             }
 
             if (flags.HasFlag(ProductLoadFlags.WithDeliveryTime))
@@ -370,12 +370,10 @@ namespace SmartStore.Services.Catalog
                             pvac.StockQuantity <= 0
                          select p;
 
-            // only distinct products (group by ID)
-            // if we use standard Distinct() method, then all fields will be compared (low performance)
-            query2 = from p in query2
-                     group p by p.Id into pGroup
-                     orderby pGroup.Key
-                     select pGroup.FirstOrDefault();
+            // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+            // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+            var matchingIds = query2.Select(x => x.Id);
+            query2 = _productRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             var products2 = query2.ToList();
 
             var result = new List<Product>();
@@ -729,8 +727,10 @@ namespace SmartStore.Services.Catalog
                 return map;
             }
 
-            var query = _productRepository.Table // .TableUntracked does not seem to eager load
-                .Expand(x => x.AppliedDiscounts.Select(y => y.RuleSets))
+            // This query used to eager load the discounts' rule sets with the EF6 nested include form, which EF Core rejects.
+            // EF6 and EF Core both ignore includes under a projection, so it never loaded them; the rule sets load lazily,
+            // which needs the tracking Table.
+            var query = _productRepository.Table
                 .Where(x => productIds.Contains(x.Id))
                 .Select(x => new
                 {
