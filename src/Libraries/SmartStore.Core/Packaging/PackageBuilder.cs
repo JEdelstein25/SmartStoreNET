@@ -29,7 +29,7 @@ namespace SmartStore.Core.Packaging
         {
             return String.IsNullOrEmpty(filePath) ||
                 _ignoredThemePaths.Any(filePath.Contains) ||
-                _ignoredThemeExtensions.Contains(Path.GetExtension(filePath).NullEmpty() ?? "");
+                _ignoredThemeExtensions.Contains(Path.GetExtension(filePath).TrimStart('.'), StringComparer.OrdinalIgnoreCase);
         }
 
 
