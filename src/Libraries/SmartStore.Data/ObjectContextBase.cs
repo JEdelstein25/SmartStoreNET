@@ -1,6 +1,7 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using SmartStore.Data.Mapping.Conventions;
 
 namespace SmartStore.Data
@@ -30,7 +31,12 @@ namespace SmartStore.Data
             // PostgreSQL gets timestamp without time zone, which, like datetime, keeps the value's Kind out of the database.
             if (Database.IsNpgsql())
             {
-                configurationBuilder.Properties<DateTime>().HaveColumnType("timestamp without time zone");
+                // Npgsql refuses Kind=Utc for timestamp without time zone, and the app passes DateTime.UtcNow everywhere.
+                // The converter stores the value as is with Kind=Unspecified and reads it back as Unspecified, like datetime.
+                // It also covers LINQ parameters compared with these columns; raw SQL parameters must use SpecifyKind themselves.
+                configurationBuilder.Properties<DateTime>()
+                    .HaveColumnType("timestamp without time zone")
+                    .HaveConversion<UnspecifiedKindConverter>();
             }
             else
             {
@@ -48,6 +54,16 @@ namespace SmartStore.Data
             if (Database.IsNpgsql())
             {
                 configurationBuilder.Conventions.Add(_ => new PostgreSqlNamingConvention());
+            }
+        }
+
+        private sealed class UnspecifiedKindConverter : ValueConverter<DateTime, DateTime>
+        {
+            public UnspecifiedKindConverter()
+                : base(
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified),
+                    v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified))
+            {
             }
         }
     }
