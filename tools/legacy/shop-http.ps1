@@ -19,6 +19,7 @@ function New-ShopSession {
     $handler.CookieContainer = [System.Net.CookieContainer]::new()
     $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(300)
+    $client | Add-Member -NotePropertyName Cookies -NotePropertyValue $handler.CookieContainer
     $client
 }
 

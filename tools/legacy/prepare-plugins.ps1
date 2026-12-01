@@ -19,13 +19,28 @@ $cfg = Read-ReferenceEnv $EnvFile
 function Connect-Admin {
     $session = New-ShopSession
     $r = Send-Login $session $cfg.REFERENCE_ADMIN_EMAIL $cfg.REFERENCE_ADMIN_PASSWORD
+    $cookies = ($session.Cookies.GetCookies([Uri]$BaseUrl) | ForEach-Object Name) -join ', '
+    Write-Host "POST /login -> $($r.StatusCode), Location: $($r.Headers['Location']), cookies: $cookies"
     if ($r.StatusCode -ne 302) { throw "Admin sign-in failed with status $($r.StatusCode)" }
     $session
 }
 
+# GET that follows redirects and logs each one.
+function Get-Page([string] $path, $session) {
+    for ($hop = 0; $hop -lt 5; $hop++) {
+        $r = Invoke-Shop GET $path $session
+        Write-Host "GET $path -> $($r.StatusCode)"
+        if ($r.StatusCode -notin 301, 302, 303, 307) { return $r }
+        $location = $r.Headers['Location']
+        Write-Host "  redirected to $location"
+        $path = if ($location -match '^https?://[^/]+(/.*)$') { $Matches[1] } else { $location }
+    }
+    throw "Too many redirects from $path"
+}
+
 # Install the Web API plugin; the app restarts afterwards.
 $admin = Connect-Admin
-$list = Invoke-Shop GET '/admin/plugin/list' $admin
+$list = Get-Page '/admin/plugin/list' $admin
 $token = Get-Token $list
 if (-not $token) { throw "No antiforgery token on /admin/plugin/list (status $($list.StatusCode))" }
 $r = Invoke-Shop POST '/admin/plugin/executetasks' $admin @{ pluginsToInstall = 'SmartStore.WebApi'; __RequestVerificationToken = $token }
