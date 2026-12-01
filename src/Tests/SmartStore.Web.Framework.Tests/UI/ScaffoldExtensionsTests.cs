@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -45,6 +47,7 @@ namespace SmartStore.Web.Framework.Tests.UI
 
             var html = new Mock<IHtmlHelper<object>>();
             html.SetupGet(x => x.ViewContext).Returns(viewContext);
+            html.Setup(x => x.Encode(It.IsAny<string>())).Returns((string value) => HtmlEncoder.Default.Encode(value));
             _html = html.Object;
         }
 
@@ -72,6 +75,19 @@ namespace SmartStore.Web.Framework.Tests.UI
             Assert.That(template, Does.Contain("<span><#: ProductName #></span>"));
             Assert.That(template, Does.Contain("badge-<#: TypeHint #> mr-1'><#: TypeName #></span>"));
             Assert.That(template, Does.Not.Contain("<#="));
+        }
+
+        [Test]
+        public void Server_side_LabeledProductName_encodes_name_in_link_text_and_title_and_the_type_label()
+        {
+            var result = _html.LabeledProductName(7, "<b>Bob's</b>", "<i>Simple</i>", "x' onmouseover='alert(1)");
+
+            using var writer = new StringWriter();
+            result.WriteTo(writer, HtmlEncoder.Default);
+
+            Assert.That(writer.ToString(), Is.EqualTo(
+                "<span class='badge badge-x&#x27; onmouseover=&#x27;alert(1) mr-1'>&lt;i&gt;Simple&lt;/i&gt;</span>" +
+                "<a href=\"/Admin/Product/Edit/7\" title='&lt;b&gt;Bob&#x27;s&lt;/b&gt;'>&lt;b&gt;Bob&#x27;s&lt;/b&gt;</a>"));
         }
 
         [Test]
