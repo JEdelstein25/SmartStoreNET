@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Logging;
@@ -32,48 +33,56 @@ namespace SmartStore.Services.Logging
 
         public virtual void ClearLog()
         {
-            try
-            {
-                _dbContext.ExecuteSqlCommand("TRUNCATE TABLE [Log]");
-            }
-            catch
+            if (DataSettings.Current.IsSqlServer)
             {
                 try
                 {
-                    for (int i = 0; i < 100000; ++i)
-                    {
-                        if (_dbContext.ExecuteSqlCommand("Delete Top ({0}) From [Log]", false, null, _deleteNumberOfEntries) < _deleteNumberOfEntries)
-                            break;
-                    }
-                }
-                catch { }
-
-                try
-                {
-                    _dbContext.ExecuteSqlCommand("DBCC CHECKIDENT('Log', RESEED, 0)");
+                    _dbContext.ExecuteSqlCommand("TRUNCATE TABLE [Log]");
                 }
                 catch
                 {
                     try
                     {
-                        _dbContext.ExecuteSqlCommand("Alter Table [Log] Alter Column [Id] Identity(1,1)");
+                        for (int i = 0; i < 100000; ++i)
+                        {
+                            if (_dbContext.ExecuteSqlCommand("Delete Top ({0}) From [Log]", false, null, _deleteNumberOfEntries) < _deleteNumberOfEntries)
+                                break;
+                        }
                     }
                     catch { }
-                }
-            }
 
-            _dbContext.ShrinkDatabase();
+                    try
+                    {
+                        _dbContext.ExecuteSqlCommand("DBCC CHECKIDENT('Log', RESEED, 0)");
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            _dbContext.ExecuteSqlCommand("Alter Table [Log] Alter Column [Id] Identity(1,1)");
+                        }
+                        catch { }
+                    }
+                }
+
+                _dbContext.ShrinkDatabase();
+            }
+            else
+            {
+                _logRepository.Table.ExecuteDelete();
+            }
         }
 
         public virtual void ClearLog(DateTime toUtc, LogLevel logLevel)
         {
             try
             {
-                string sqlDelete = "Delete Top ({0}) From [Log] Where LogLevelId < {1} And CreatedOnUtc <= {2}";
+                var logLevelId = (int)logLevel;
+                var query = _logRepository.Table.Where(x => x.LogLevelId < logLevelId && x.CreatedOnUtc <= toUtc);
 
                 for (int i = 0; i < 100000; ++i)
                 {
-                    if (_dbContext.ExecuteSqlCommand(sqlDelete, false, null, _deleteNumberOfEntries, (int)logLevel, toUtc) < _deleteNumberOfEntries)
+                    if (query.Take(_deleteNumberOfEntries).ExecuteDelete() < _deleteNumberOfEntries)
                         break;
                 }
 

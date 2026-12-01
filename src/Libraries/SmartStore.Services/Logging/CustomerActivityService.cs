@@ -2,6 +2,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
@@ -297,34 +298,41 @@ namespace SmartStore.Services.Logging
         /// </summary>
         public virtual void ClearAllActivities()
         {
-            try
-            {
-                _dbContext.ExecuteSqlCommand("TRUNCATE TABLE [ActivityLog]");
-            }
-            catch
+            if (DataSettings.Current.IsSqlServer)
             {
                 try
                 {
-                    for (int i = 0; i < 100000; ++i)
-                    {
-                        if (_dbContext.ExecuteSqlCommand("Delete Top ({0}) From [ActivityLog]", false, null, _deleteNumberOfEntries) < _deleteNumberOfEntries)
-                            break;
-                    }
-                }
-                catch { }
-
-                try
-                {
-                    _dbContext.ExecuteSqlCommand("DBCC CHECKIDENT('ActivityLog', RESEED, 0)");
+                    _dbContext.ExecuteSqlCommand("TRUNCATE TABLE [ActivityLog]");
                 }
                 catch
                 {
                     try
                     {
-                        _dbContext.ExecuteSqlCommand("Alter Table [ActivityLog] Alter Column [Id] Identity(1,1)");
+                        for (int i = 0; i < 100000; ++i)
+                        {
+                            if (_dbContext.ExecuteSqlCommand("Delete Top ({0}) From [ActivityLog]", false, null, _deleteNumberOfEntries) < _deleteNumberOfEntries)
+                                break;
+                        }
                     }
                     catch { }
+
+                    try
+                    {
+                        _dbContext.ExecuteSqlCommand("DBCC CHECKIDENT('ActivityLog', RESEED, 0)");
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            _dbContext.ExecuteSqlCommand("Alter Table [ActivityLog] Alter Column [Id] Identity(1,1)");
+                        }
+                        catch { }
+                    }
                 }
+            }
+            else
+            {
+                _activityLogRepository.Table.ExecuteDelete();
             }
         }
 

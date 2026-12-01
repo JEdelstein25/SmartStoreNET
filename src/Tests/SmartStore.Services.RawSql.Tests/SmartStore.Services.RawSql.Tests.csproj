@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests the services whose SQL Server only raw SQL task #91 made provider-neutral, on SQL Server and PostgreSQL.
+    SmartStore.Services does not build yet, so this project compiles the service sources directly and uses
+    SmartStore.Data.Tests' TestDatabase, like SmartStore.Services.MediaStorage.Tests (#198). Once SmartStore.Services
+    builds (#94) and SmartStore.Services.Tests is ported (#96), move these tests there and delete this project.
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Services.Tests.RawSql</RootNamespace>
+    <AssemblyName>SmartStore.Services.RawSql.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Libraries\SmartStore.Services\IScopedService.cs" Link="Linked\IScopedService.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\ScopedServiceBase.cs" Link="Linked\ScopedServiceBase.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Catalog\IProductTagService.cs" Link="Linked\IProductTagService.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Catalog\ProductTagService.cs" Link="Linked\ProductTagService.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Logging\ILogService.cs" Link="Linked\ILogService.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Logging\DbLogService.cs" Link="Linked\DbLogService.cs" />
+    <!-- CustomerService as a whole needs most of SmartStore.Services; CustomerServiceFields.cs stands in for the rest of the partial class. -->
+    <Compile Include="..\..\Libraries\SmartStore.Services\Customers\CustomerService.Guests.cs" Link="Linked\CustomerService.Guests.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
+    <ProjectReference Include="..\SmartStore.Data.Tests\SmartStore.Data.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

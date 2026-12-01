@@ -472,11 +472,12 @@ namespace SmartStore.Services.Security
             }
 
             // SQL required because the old mapping was only accessible via navigation property but it no longer exists.
+            // Only databases upgraded from SmartStore 3 have the table, and those are SQL Server databases.
             var context = (DbContext)_permissionRepository.Context;
-            if (context.TableExists("PermissionRecord_Role_Mapping"))
+            if (DataSettings.Current.IsSqlServer && context.TableExists("PermissionRecord_Role_Mapping"))
             {
                 var aliasCutomerRoleIds = _permissionRepository.Context
-                    .SqlQuery<int>("select [CustomerRole_Id] from [dbo].[PermissionRecord_Role_Mapping] where [PermissionRecord_Id] = {0}", aliasPermission.Id)
+                    .SqlQuery<int>("select [CustomerRole_Id] as [Value] from [dbo].[PermissionRecord_Role_Mapping] where [PermissionRecord_Id] = {0}", aliasPermission.Id)
                     .ToList();
 
                 if (aliasCutomerRoleIds.Any())

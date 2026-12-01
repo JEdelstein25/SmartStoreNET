@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -496,8 +497,8 @@ namespace SmartStore.Services.Configuration
 
             try
             {
-                string sqlDelete = "DELETE FROM [Setting] WHERE [Name] LIKE '{0}%'".FormatWith(rootKey.EndsWith(".") ? rootKey : rootKey + ".");
-                result = _settingRepository.Context.ExecuteSqlCommand(sqlDelete);
+                var prefix = rootKey.EndsWith(".") ? rootKey : rootKey + ".";
+                result = _settingRepository.Table.Where(x => x.Name.StartsWith(prefix)).ExecuteDelete();
 
                 if (result > 0)
                     HasChanges = true;

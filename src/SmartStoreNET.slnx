@@ -33,6 +33,7 @@
     <Project Path="Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Imaging.Tests/SmartStore.Services.Imaging.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.MediaStorage.Tests/SmartStore.Services.MediaStorage.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Services.RawSql.Tests/SmartStore.Services.RawSql.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Urls.Tests/SmartStore.Services.Urls.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Pdf.Tests/SmartStore.Services.Pdf.Tests.csproj" />
     <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />

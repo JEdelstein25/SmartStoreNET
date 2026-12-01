@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
-using System.Diagnostics;
 using System.Linq;
-using System.Text;
 using Microsoft.AspNetCore.Http;
 using SmartStore.Collections;
 using SmartStore.Core;
@@ -547,99 +545,6 @@ namespace SmartStore.Services.Customers
             }
 
             UpdateCustomer(customer);
-        }
-
-        public virtual int DeleteGuestCustomers(
-            DateTime? registrationFrom,
-            DateTime? registrationTo,
-            bool onlyWithoutShoppingCart)
-        {
-            var genericAttributesSql = @"
-DELETE TOP(50000) [g]
-  FROM [dbo].[GenericAttribute] AS [g]
-  LEFT OUTER JOIN [dbo].[Customer] AS [c] ON c.Id = g.EntityId
-  LEFT OUTER JOIN [dbo].[Order] AS [o] ON c.Id = o.CustomerId
-  LEFT OUTER JOIN [dbo].[CustomerContent] AS [cc] ON c.Id = cc.CustomerId
-  LEFT OUTER JOIN [dbo].[Forums_PrivateMessage] AS [pm] ON c.Id = pm.ToCustomerId
-  LEFT OUTER JOIN [dbo].[Forums_Post] AS [fp] ON c.Id = fp.CustomerId
-  LEFT OUTER JOIN [dbo].[Forums_Topic] AS [ft] ON c.Id = ft.CustomerId
-  WHERE g.KeyGroup = 'Customer' AND c.Username IS Null AND c.Email IS NULL AND c.IsSystemAccount = 0{0}
-	AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[Order] AS [o1] WHERE c.Id = o1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[CustomerContent] AS [cc1] WHERE c.Id = cc1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[Forums_PrivateMessage] AS [pm1] WHERE c.Id = pm1.ToCustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[Forums_Post] AS [fp1] WHERE c.Id = fp1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[Forums_Topic] AS [ft1] WHERE c.Id = ft1.CustomerId ))
-";
-
-            var guestCustomersSql = @"
-DELETE TOP(20000) [c]
-  FROM [dbo].[Customer] AS [c]
-  LEFT OUTER JOIN [dbo].[Order] AS [o] ON c.Id = o.CustomerId
-  LEFT OUTER JOIN [dbo].[CustomerContent] AS [cc] ON c.Id = cc.CustomerId
-  LEFT OUTER JOIN [dbo].[Forums_PrivateMessage] AS [pm] ON c.Id = pm.ToCustomerId
-  LEFT OUTER JOIN [dbo].[Forums_Post] AS [fp] ON c.Id = fp.CustomerId
-  LEFT OUTER JOIN [dbo].[Forums_Topic] AS [ft] ON c.Id = ft.CustomerId
-  WHERE c.Username IS Null AND c.Email IS NULL AND c.IsSystemAccount = 0{0}
-	AND (NOT EXISTS (SELECT 1 AS x FROM [dbo].[Order] AS [o1] WHERE c.Id = o1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS x FROM [dbo].[CustomerContent] AS [cc1] WHERE c.Id = cc1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS x FROM [dbo].[Forums_PrivateMessage] AS [pm1] WHERE c.Id = pm1.ToCustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS x FROM [dbo].[Forums_Post] AS [fp1] WHERE c.Id = fp1.CustomerId ))
-	AND (NOT EXISTS (SELECT 1 AS x FROM [dbo].[Forums_Topic] AS [ft1] WHERE c.Id = ft1.CustomerId ))
-";
-
-            var ctx = _customerRepository.Context;
-            var paramClauses = new StringBuilder();
-            var parameters = new List<object>();
-            var numberOfDeletedCustomers = 0;
-            var numberOfDeletedAttributes = 0;
-            var pIndex = 0;
-
-            if (registrationFrom.HasValue)
-            {
-                paramClauses.AppendFormat(" AND @p{0} <= c.CreatedOnUtc", pIndex++);
-                parameters.Add(registrationFrom.Value);
-            }
-            if (registrationTo.HasValue)
-            {
-                paramClauses.AppendFormat(" AND @p{0} >= c.CreatedOnUtc", pIndex++);
-                parameters.Add(registrationTo.Value);
-            }
-            if (onlyWithoutShoppingCart)
-            {
-                paramClauses.Append(" AND (NOT EXISTS (SELECT 1 AS [C1] FROM [dbo].[ShoppingCartItem] AS [sci] WHERE c.Id = sci.CustomerId ))");
-            }
-
-            genericAttributesSql = genericAttributesSql.FormatInvariant(paramClauses.ToString());
-            guestCustomersSql = guestCustomersSql.FormatInvariant(paramClauses.ToString());
-
-
-            // Delete generic attributes.
-            while (true)
-            {
-                var numDeleted = ctx.ExecuteSqlCommand(genericAttributesSql, false, null, parameters.ToArray());
-                if (numDeleted <= 0)
-                {
-                    break;
-                }
-
-                numberOfDeletedAttributes += numDeleted;
-            }
-
-            // Delete guest customers.
-            while (true)
-            {
-                var numDeleted = ctx.ExecuteSqlCommand(guestCustomersSql, false, null, parameters.ToArray());
-                if (numDeleted <= 0)
-                {
-                    break;
-                }
-
-                numberOfDeletedCustomers += numDeleted;
-            }
-
-            Debug.WriteLine("Deleted {0} guest customers including {1} generic attributes.", numberOfDeletedCustomers, numberOfDeletedAttributes);
-
-            return numberOfDeletedCustomers;
         }
 
         #endregion

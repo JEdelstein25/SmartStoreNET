@@ -299,8 +299,7 @@ namespace SmartStore.Services.Media
         {
             Guard.NotEmpty(albumName, nameof(albumName));
 
-            string sql = "DELETE FROM [MediaTrack] WHERE [Album] = '{0}'".FormatCurrent(albumName);
-            return _dbContext.ExecuteSqlCommand(sql);
+            return _dbContext.Set<MediaTrack>().Where(x => x.Album == albumName).ExecuteDelete();
         }
 
         public void DetectAllTracks(string albumName, bool isMigration = false)
