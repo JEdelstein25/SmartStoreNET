@@ -10,7 +10,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<MeasureWeightModel>()
+	@(Html.SmartStore().Grid<MeasureWeightModel>()
 		.Name("measure-weight-grid")
 		.DataKeys(x =>
 		{
@@ -39,7 +39,7 @@
 			}).Width(180)
 			.HtmlAttributes(new { align = "right", @class = "omega" });
 		})
-		.ToolBar(commands => commands.Template(WeightGridCommands))
+		.ToolBar(commands => commands.Template(Helper(WeightGridCommands)))
 		.DataBinding(dataBinding =>
 		{
 			dataBinding.Ajax()
@@ -49,26 +49,29 @@
 		.EnableCustomBinding(true))
 </div>
 
-@helper WeightGridCommands(Grid<MeasureWeightModel> grid)
+@functions {
+void WeightGridCommands()
 {
+<text>
 	<button type="submit" id="btnAddNew" name="btnAddNew" class="btn" onclick="javascript:openPopup('@(Url.Action("CreateWeightPopup", "Measure", new { btnId = "btnRefresh" }))'); return false;">
 		<i class="fa fa-plus"></i>
 		<span>@T("Admin.Configuration.Measures.Weights.AddWeight")</span>
 	</button>
 	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+</text>
+}
 }
 
 <script>
 	$(function() {
 		$('#btnRefresh').click(function () {
-			$('#measure-weight-grid').data('tGrid').ajaxRequest();
+			$('#measure-weight-grid').data('smartGrid').ajaxRequest();
 			return false;
 		});
 
-		$('#measure-weight-grid').on('click', '.t-grid-edit-measure-weight', function (e) {
+		$('#measure-weight-grid').on('click', '.grid-cmd-edit-measure-weight', function (e) {
 			e.preventDefault();
-			var tr = $(this).closest('tr');
-			var id = $('#measure-weight-grid').data('tGrid').dataItem(tr).Id;
+			var id = $('#measure-weight-grid').data('smartGrid').dataItem(this).Id;
 			var href = "@Url.Content("~/Admin/Measure/EditWeightPopup/")" + id + "?btnId=btnRefresh";
 			
 			openPopup(href);

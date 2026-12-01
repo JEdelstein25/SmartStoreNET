@@ -73,7 +73,7 @@
 		}
 	}
 
-	private string Path
+	private string DownloadPath
 	{
 		get
 		{
@@ -167,7 +167,7 @@
 					.UploadUrl(Url.Action("AsyncUpload", "Download", new { minimalMode = MinimalMode, fieldName = FieldName, entityId = EntityId, entityName = EntityName, area = "Admin" }))
 					.DeleteUrl(Url.Action("DeleteDownload", "Download", new { minimalMode = MinimalMode, fieldName = FieldName, downloadId = Model, area = "Admin" }))
 					.Multifile(false)
-					.Path(Path)
+					.Path(DownloadPath)
 					.TypeFilter(string.Join("|", catalogSettings.FileUploadAllowedExtensions.Select(x => x.Trim()).ToList()))
 					.UploadText(hasFile ? fileName : T("Common.Fileuploader.Upload").Text)
 					.HasTemplatePreview(true)

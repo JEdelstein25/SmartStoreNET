@@ -6,13 +6,15 @@
 @Html.HiddenFor(model => model.Id)
 @Html.SmartStore().TabStrip().Name("language-edit").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
 {
-	x.Add().Text(T("Admin.Common.Info").Text).Content(TabInfo()).Selected(true);
+	x.Add().Text(T("Admin.Common.Info").Text).Content(Helper(TabInfo)).Selected(true);
 
 	EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "language-edit", this.Html, this.Model));
 })
 
-@helper TabInfo()
+@functions {
+void TabInfo()
 {
+<text>
 	<table id="LanguageEditTable" class="adminContent">
 		<tr>
 			<td class="adminTitle">
@@ -105,4 +107,6 @@
 			</tr>
 		}
 	</table>
+</text>
+}
 }

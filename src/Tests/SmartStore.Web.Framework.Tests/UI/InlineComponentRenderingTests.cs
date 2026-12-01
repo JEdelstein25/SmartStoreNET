@@ -125,10 +125,31 @@ namespace SmartStore.Web.Framework.Tests.UI
                 Assert.That(html, Does.Contain("<viewbased><div class=\"view-based\">vb-win</div>"));
             });
         }
+
+        [Test]
+        public async Task Helper_renders_a_view_method_with_markup_where_its_content_is_written()
+        {
+            // The methods' indentation is written too.
+            var html = Regex.Replace(await Get("/InlineComponents/Helpers"), ">\\s+<", "><");
+
+            var info = html.IndexOf("<div class=\"tab-pane fade show active\" role=\"tabpanel\" id=\"helper-tabs-1\"><table><tr><td>a &amp; b</td></tr></table>");
+            var big = html.IndexOf("<div class=\"tab-pane fade\" role=\"tabpanel\" id=\"helper-tabs-2\"><p class=\"big\">" + new string('x', 40000) + "</p>");
+            var after = html.IndexOf("<after></after>");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(info, Is.GreaterThan(0), html.Length > 3000 ? html.Substring(0, 3000) : html);
+                Assert.That(big, Is.GreaterThan(info));
+                Assert.That(after, Is.GreaterThan(big));
+                Assert.That(Regex.Matches(html, "<td>a &amp; b</td>").Count, Is.EqualTo(1), "rendered once, in the tab");
+            });
+        }
     }
 
     public class InlineComponentsController : Controller
     {
+        public IActionResult Helpers() => View();
+
         public IActionResult Window() => View();
 
         public IActionResult PageEnd() => View();

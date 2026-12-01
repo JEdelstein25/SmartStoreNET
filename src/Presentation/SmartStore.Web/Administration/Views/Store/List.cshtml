@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
-@{
+﻿@{
 	ViewBag.Title = T("Admin.Common.Stores").Text;
 }
 <div class="section-header">
@@ -16,12 +15,11 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<StoreModel>()
+	@(Html.SmartStore().Grid<StoreModel>()
 		.Name("stores-grid")
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
-				.Template(x => Html.ActionLink(x.Name, "Edit", new { id = x.Id }))
 				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Name #></a>");
 			columns.Bound(x => x.Url)
 				.ClientTemplate("<a href=\"<#= Url #>\" target=\"_blank\"><#= Url #></a>");
@@ -32,7 +30,6 @@
 			columns.Bound(x => x.ContentDeliveryNetwork)
 				.ClientTemplate("<a href=\"<#= ContentDeliveryNetwork #>\" target=\"_blank\"><#= ContentDeliveryNetwork #></a>");
 			columns.Bound(x => x.SslEnabled)
-				.Template(item => @Html.SymbolForBool(item.SslEnabled))
 				.ClientTemplate(@Html.SymbolForBool("SslEnabled"))
 				.Centered()
 				.Width(80);

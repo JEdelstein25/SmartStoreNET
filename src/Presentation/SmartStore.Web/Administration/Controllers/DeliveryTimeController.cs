@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Directory;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Security;
@@ -9,7 +9,7 @@ using SmartStore.Services.Localization;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -56,7 +56,7 @@ namespace SmartStore.Admin.Controllers
                 })
                 .ToList();
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -70,9 +70,9 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.DeliveryTime.Read)]
-        public ActionResult List(GridCommand _)
+        public ActionResult List(GridCommand command)
         {
             var gridModel = new GridModel<DeliveryTimeModel>();
 
@@ -84,15 +84,13 @@ namespace SmartStore.Admin.Controllers
 
                     return model;
                 })
+                .ForCommand(command)
                 .ToList();
 
-            gridModel.Data = deliveryTimeModels;
-            gridModel.Total = deliveryTimeModels.Count();
+            gridModel.Data = deliveryTimeModels.PagedForCommand(command).ToList();
+            gridModel.Total = deliveryTimeModels.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Configuration.DeliveryTime.Create)]
@@ -140,7 +138,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _deliveryTimeService.GetDeliveryTimeById(id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = entity.ToModel();
@@ -161,7 +159,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _deliveryTimeService.GetDeliveryTimeById(model.Id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -194,7 +192,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.DeliveryTime.Delete)]
         public ActionResult DeleteDeliveryTime(int id, GridCommand command)
         {
