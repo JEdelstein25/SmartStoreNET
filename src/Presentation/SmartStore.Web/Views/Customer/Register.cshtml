@@ -1,11 +1,11 @@
-﻿@model RegisterModel
+@model RegisterModel
 @using SmartStore.Web.Models.Customer;
 @{
     Layout = "_Layout";
     Html.AddTitleParts(T("PageTitle.Register").Text);
 }
 
-@using (Html.BeginForm("Register", "Customer", new { returnUrl = this.Context.Request.QueryString["returnUrl"] }, FormMethod.Post, new { @class = "form-horizontal", id = "register-form" }))
+@using (Html.BeginForm("Register", "Customer", new { returnUrl = Context.Request.Query["returnUrl"].ToString() }, FormMethod.Post, null, new { @class = "form-horizontal", id = "register-form" }))
 {
     @Html.AntiForgeryToken()
 

@@ -10,6 +10,7 @@ using SmartStore.Core.Domain;
 using SmartStore.Core.Logging;
 using SmartStore.Services.Customers;
 using SmartStore.Services.Localization;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -30,6 +31,10 @@ namespace SmartStore.Web.Framework.Filters
 
             var request = filterContext.HttpContext.Request;
             if (request == null)
+                return;
+
+            // Don't apply filter to child methods.
+            if (filterContext.IsChildAction())
                 return;
 
             var actionDescriptor = filterContext.ActionDescriptor as ControllerActionDescriptor;

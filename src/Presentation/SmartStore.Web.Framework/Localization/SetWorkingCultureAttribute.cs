@@ -9,6 +9,7 @@ using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Utilities.ObjectPools;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Localization
@@ -27,6 +28,9 @@ namespace SmartStore.Web.Framework.Localization
         {
             var httpContext = filterContext?.HttpContext;
             if (httpContext?.Request == null)
+                return;
+
+            if (filterContext.IsChildAction())
                 return;
 
             if (!DataSettings.DatabaseIsInstalled())
@@ -54,6 +58,9 @@ namespace SmartStore.Web.Framework.Localization
 
         public void OnActionExecuted(ActionExecutedContext filterContext)
         {
+            if (filterContext.IsChildAction())
+                return;
+
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 

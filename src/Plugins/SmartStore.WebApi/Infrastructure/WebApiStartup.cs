@@ -27,6 +27,11 @@ namespace SmartStore.WebApi.Infrastructure
         public const string CorsPolicyName = "SmartStore.WebApi";
 
         /// <summary>
+        /// 2 GB, the request limit of the former web.config (httpRuntime maxRequestLength, IIS maxAllowedContentLength), for the upload actions.
+        /// </summary>
+        public const long MaxUploadSize = 2147483648;
+
+        /// <summary>
         /// Adds the Web API services to <paramref name="services"/>, which already contains the MVC core services.
         /// </summary>
         public static void AddWebApi(IServiceCollection services)
@@ -68,6 +73,9 @@ namespace SmartStore.WebApi.Infrastructure
 
             // Allow OData actions and functions without namespaces (OData V3 backward compatibility), e.g. /Products(123)/FinalPrice.
             options.RouteOptions.EnableUnqualifiedOperationCall = true;
+
+            // Functions without parameters were callable without parentheses, e.g. /MediaFolders/GetRootNode.
+            options.RouteOptions.EnableNonParenthesisForEmptyParameterFunction = true;
 
             options.AddRouteComponents(
                 WebApiGlobal.MostRecentOdataPath,

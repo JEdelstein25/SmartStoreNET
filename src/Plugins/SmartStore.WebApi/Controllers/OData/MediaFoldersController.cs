@@ -1,16 +1,15 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Formatter;
 using SmartStore.Collections;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Security;
 using SmartStore.Services.Media;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.WebApi.Models.OData.Media;
 
 namespace SmartStore.WebApi.Controllers.OData
@@ -28,7 +27,7 @@ namespace SmartStore.WebApi.Controllers.OData
         // GET /MediaFolders
         [WebApiQueryable]
         [WebApiAuthenticate]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
@@ -36,7 +35,7 @@ namespace SmartStore.WebApi.Controllers.OData
         // GET /MediaFolders(123)
         [WebApiQueryable]
         [WebApiAuthenticate]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             FolderNodeInfo result = null;
 
@@ -50,93 +49,44 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate]
-        public IHttpActionResult GetProperty()
+        public IActionResult GetProperty(int key, string propertyName)
         {
             // Because of the return object, the method makes little sense here.
-            return StatusCode(HttpStatusCode.NotImplemented);
+            return StatusCode(StatusCodes.Status501NotImplemented);
         }
 
-        public IHttpActionResult Post()
+        public IActionResult Post()
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        public IHttpActionResult Put()
+        public IActionResult Put(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        public IHttpActionResult Patch()
+        public IActionResult Patch(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        public IHttpActionResult Delete()
+        public IActionResult Delete(int key)
         {
             // Insufficient endpoint. Parameters required but ODataActionParameters not possible here.
             // Query string parameters less good because not part of the EDM.
             // So use action method "DeleteFile" instead to trigger the corresponding service method.
 
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         #region Actions and functions
 
-        public static void Init(WebApiConfigurationBroadcaster configData)
-        {
-            const string infoSetName = "FolderNodeInfos";
-            configData.ModelBuilder.EntitySet<FolderNodeInfo>(infoSetName);
-
-            var entityConfig = configData.ModelBuilder.EntityType<MediaFolder>();
-
-            entityConfig.Collection
-                .Action("FolderExists")
-                .Returns<bool>()
-                .Parameter<string>("Path");
-
-            entityConfig.Collection
-                .Action("CreateFolder")
-                .ReturnsFromEntitySet<FolderNodeInfo>(infoSetName)
-                .Parameter<string>("Path");
-
-            entityConfig.Collection
-                .Action("MoveFolder")
-                .ReturnsFromEntitySet<FolderNodeInfo>(infoSetName)
-                .AddParameter<string>("Path")
-                .AddParameter<string>("DestinationPath");
-
-            entityConfig.Collection
-                .Action("CopyFolder")
-                .Returns<MediaFolderOperationResult>()
-                .AddParameter<string>("Path")
-                .AddParameter<string>("DestinationPath")
-                .AddParameter<DuplicateEntryHandling>("DuplicateEntryHandling", true);
-
-            entityConfig.Collection
-                .Action("DeleteFolder")
-                .Returns<MediaFolderDeleteResult>()
-                .AddParameter<string>("Path")
-                .AddParameter<FileHandling>("FileHandling", true);
-
-            entityConfig.Collection
-                .Action("CheckUniqueFolderName")
-                .Returns<CheckUniquenessResult>()
-                .Parameter<string>("Path");
-
-            entityConfig.Collection
-                .Function("GetRootNode")
-                .ReturnsCollectionFromEntitySet<FolderNodeInfo>(infoSetName);
-
-            entityConfig.Collection
-                .Action("GetNodeByPath")
-                .ReturnsCollectionFromEntitySet<FolderNodeInfo>(infoSetName)
-                .Parameter<string>("Path");
-        }
+        // Registered in WebApiConfigurationProvider.
 
         /// POST /MediaFolders/FolderExists {"Path":"my-folder"}
         [HttpPost]
         [WebApiAuthenticate]
-        public IHttpActionResult FolderExists(ODataActionParameters parameters)
+        public IActionResult FolderExists([FromBody] ODataActionParameters parameters)
         {
             var folderExists = false;
 
@@ -152,7 +102,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/CheckUniqueFolderName {"Path":"content/my-folder"}
         [HttpPost]
         [WebApiAuthenticate]
-        public IHttpActionResult CheckUniqueFolderName(ODataActionParameters parameters)
+        public IActionResult CheckUniqueFolderName([FromBody] ODataActionParameters parameters)
         {
             var result = new CheckUniquenessResult();
 
@@ -170,7 +120,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// GET /MediaFolders/GetRootNode
         [HttpGet]
         [WebApiAuthenticate]
-        public IHttpActionResult GetRootNode()
+        public IActionResult GetRootNode()
         {
             List<FolderNodeInfo> result = null;
 
@@ -186,7 +136,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/GetNodeByPath {"Path":"content/my-folder"}
         [HttpPost]
         [WebApiAuthenticate]
-        public IHttpActionResult GetNodeByPath(ODataActionParameters parameters)
+        public IActionResult GetNodeByPath([FromBody] ODataActionParameters parameters)
         {
             List<FolderNodeInfo> result = null;
 
@@ -204,7 +154,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/CreateFolder {"Path":"content/my-folder"}
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Media.Update)]
-        public IHttpActionResult CreateFolder(ODataActionParameters parameters)
+        public IActionResult CreateFolder([FromBody] ODataActionParameters parameters)
         {
             FolderNodeInfo newFolder = null;
 
@@ -222,7 +172,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/MoveFolder {"Path":"content/my-folder", "DestinationPath":"content/my-renamed-folder"}
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Media.Update)]
-        public IHttpActionResult MoveFolder(ODataActionParameters parameters)
+        public IActionResult MoveFolder([FromBody] ODataActionParameters parameters)
         {
             FolderNodeInfo movedFolder = null;
 
@@ -241,7 +191,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/CopyFolder {"Path":"content/my-folder", "DestinationPath":"content/my-new-folder"}
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Media.Update)]
-        public IHttpActionResult CopyFolder(ODataActionParameters parameters)
+        public IActionResult CopyFolder([FromBody] ODataActionParameters parameters)
         {
             MediaFolderOperationResult opResult = null;
 
@@ -277,7 +227,7 @@ namespace SmartStore.WebApi.Controllers.OData
         /// POST /MediaFolders/DeleteFolder {"Path":"content/my-folder"}
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Media.Delete)]
-        public IHttpActionResult DeleteFolder(ODataActionParameters parameters)
+        public IActionResult DeleteFolder([FromBody] ODataActionParameters parameters)
         {
             MediaFolderDeleteResult opResult = null;
 

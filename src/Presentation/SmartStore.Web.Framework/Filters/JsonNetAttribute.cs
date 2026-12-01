@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Services.Helpers;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Filters
@@ -18,6 +19,10 @@ namespace SmartStore.Web.Framework.Filters
                 return;
 
             if (filterContext?.HttpContext?.Request == null)
+                return;
+
+            // Don't apply filter to child methods.
+            if (filterContext.IsChildAction())
                 return;
 
             // Handle JsonResult only.

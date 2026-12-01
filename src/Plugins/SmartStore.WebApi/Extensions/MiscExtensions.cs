@@ -1,6 +1,9 @@
+using System;
 using System.Text;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.OData.Formatter;
+using Microsoft.Net.Http.Headers;
 using Microsoft.OData.ModelBuilder;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Localization;
@@ -51,6 +54,15 @@ namespace SmartStore.WebApi
             }
 
             return value;
+        }
+
+        /// <summary>
+        /// Whether the request has a multipart body, as Web API 2's IsMimeMultipartContent.
+        /// </summary>
+        public static bool IsMultipartContent(this HttpRequest request)
+        {
+            return MediaTypeHeaderValue.TryParse(request.ContentType, out var contentType) &&
+                contentType.Type.Equals("multipart", StringComparison.OrdinalIgnoreCase);
         }
 
         public static T GetValueSafe<T>(this ODataActionParameters parameters, string key, T defaultValue = default)
