@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Orders;
@@ -41,19 +41,19 @@ namespace SmartStore.Services.Tests.Shipping
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames = new List<string>();
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames.Add("FixedRateTestShippingRateComputationMethod");
 
-            _shippingMethodRepository = MockRepository.GenerateMock<IRepository<ShippingMethod>>();
-            _storeMappingRepository = MockRepository.GenerateMock<IRepository<StoreMapping>>();
-            _productAttributeParser = MockRepository.GenerateMock<IProductAttributeParser>();
-            _productService = MockRepository.GenerateMock<IProductService>();
-            _checkoutAttributeParser = MockRepository.GenerateMock<ICheckoutAttributeParser>();
-            _services = MockRepository.GenerateMock<ICommonServices>();
+            _shippingMethodRepository = new Mock<IRepository<ShippingMethod>>().Object;
+            _storeMappingRepository = new Mock<IRepository<StoreMapping>>().Object;
+            _productAttributeParser = new Mock<IProductAttributeParser>().Object;
+            _productService = new Mock<IProductService>().Object;
+            _checkoutAttributeParser = new Mock<ICheckoutAttributeParser>().Object;
+            _services = new Mock<ICommonServices>().Object;
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _genericAttributeService = MockRepository.GenerateMock<IGenericAttributeService>();
-            _settingService = MockRepository.GenerateMock<ISettingService>();
-            _cartRuleProvider = MockRepository.GenerateMock<ICartRuleProvider>();
+            _genericAttributeService = new Mock<IGenericAttributeService>().Object;
+            _settingService = new Mock<ISettingService>().Object;
+            _cartRuleProvider = new Mock<ICartRuleProvider>().Object;
 
             _shippingService = new ShippingService(
                 _shippingMethodRepository,

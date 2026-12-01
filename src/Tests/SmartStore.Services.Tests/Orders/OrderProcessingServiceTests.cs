@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
@@ -88,7 +88,7 @@ namespace SmartStore.Services.Tests.Orders
         IDownloadService _downloadService;
         INewsLetterSubscriptionService _newsLetterSubscriptionService;
         ICommonServices _services;
-        HttpRequestBase _httpRequestBase;
+        IHttpContextAccessor _httpContextAccessor;
         IGeoCountryLookup _geoCountryLookup;
         Store _store;
         ICartRuleProvider _cartRuleProvider;
@@ -97,11 +97,11 @@ namespace SmartStore.Services.Tests.Orders
         public new void SetUp()
         {
             _workContext = null;
-            _services = MockRepository.GenerateMock<ICommonServices>();
+            _services = new Mock<ICommonServices>().Object;
 
             _store = new Store() { Id = 1 };
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
-            _storeContext.Expect(x => x.CurrentStore).Return(_store);
+            _storeContext = new Mock<IStoreContext>().Object;
+            Mock.Get(_storeContext).Setup(x => x.CurrentStore).Returns(_store);
 
             var pluginFinder = PluginFinder.Current;
 
@@ -109,25 +109,25 @@ namespace SmartStore.Services.Tests.Orders
             _catalogSettings = new CatalogSettings();
 
             //price calculation service
-            _discountService = MockRepository.GenerateMock<IDiscountService>();
-            _categoryService = MockRepository.GenerateMock<ICategoryService>();
-            _manufacturerService = MockRepository.GenerateMock<IManufacturerService>();
-            _productAttributeParser = MockRepository.GenerateMock<IProductAttributeParser>();
-            _productAttributeService = MockRepository.GenerateMock<IProductAttributeService>();
-            _genericAttributeService = MockRepository.GenerateMock<IGenericAttributeService>();
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _discountService = new Mock<IDiscountService>().Object;
+            _categoryService = new Mock<ICategoryService>().Object;
+            _manufacturerService = new Mock<IManufacturerService>().Object;
+            _productAttributeParser = new Mock<IProductAttributeParser>().Object;
+            _productAttributeService = new Mock<IProductAttributeService>().Object;
+            _genericAttributeService = new Mock<IGenericAttributeService>().Object;
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _localizationService = MockRepository.GenerateMock<ILocalizationService>();
-            _settingService = MockRepository.GenerateMock<ISettingService>();
-            _cartRuleProvider = MockRepository.GenerateMock<ICartRuleProvider>();
+            _localizationService = new Mock<ILocalizationService>().Object;
+            _settingService = new Mock<ISettingService>().Object;
+            _cartRuleProvider = new Mock<ICartRuleProvider>().Object;
 
             //shipping
             _shippingSettings = new ShippingSettings();
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames = new List<string>();
             _shippingSettings.ActiveShippingRateComputationMethodSystemNames.Add("FixedRateTestShippingRateComputationMethod");
-            _shippingMethodRepository = MockRepository.GenerateMock<IRepository<ShippingMethod>>();
-            _storeMappingRepository = MockRepository.GenerateMock<IRepository<StoreMapping>>();
+            _shippingMethodRepository = new Mock<IRepository<ShippingMethod>>().Object;
+            _storeMappingRepository = new Mock<IRepository<StoreMapping>>().Object;
 
             _shippingService = new ShippingService(
                 _shippingMethodRepository,
@@ -142,12 +142,12 @@ namespace SmartStore.Services.Tests.Orders
                 _services,
                 _cartRuleProvider);
 
-            _shipmentService = MockRepository.GenerateMock<IShipmentService>();
+            _shipmentService = new Mock<IShipmentService>().Object;
 
-            _paymentService = MockRepository.GenerateMock<IPaymentService>();
-            _providerManager = MockRepository.GenerateMock<IProviderManager>();
-            _checkoutAttributeParser = MockRepository.GenerateMock<ICheckoutAttributeParser>();
-            _giftCardService = MockRepository.GenerateMock<IGiftCardService>();
+            _paymentService = new Mock<IPaymentService>().Object;
+            _providerManager = new Mock<IProviderManager>().Object;
+            _checkoutAttributeParser = new Mock<ICheckoutAttributeParser>().Object;
+            _giftCardService = new Mock<IGiftCardService>().Object;
 
             //tax
             _taxSettings = new TaxSettings();
@@ -155,48 +155,48 @@ namespace SmartStore.Services.Tests.Orders
             _taxSettings.PaymentMethodAdditionalFeeIsTaxable = true;
             _taxSettings.DefaultTaxAddressId = 10;
 
-            _addressService = MockRepository.GenerateMock<IAddressService>();
-            _addressService.Expect(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Return(new Address() { Id = _taxSettings.DefaultTaxAddressId });
-            _downloadService = MockRepository.GenerateMock<IDownloadService>();
-            _httpRequestBase = MockRepository.GenerateMock<HttpRequestBase>();
-            _geoCountryLookup = MockRepository.GenerateMock<IGeoCountryLookup>();
+            _addressService = new Mock<IAddressService>().Object;
+            Mock.Get(_addressService).Setup(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Returns(new Address() { Id = _taxSettings.DefaultTaxAddressId });
+            _downloadService = new Mock<IDownloadService>().Object;
+            _httpContextAccessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+            _geoCountryLookup = new Mock<IGeoCountryLookup>().Object;
 
             _taxService = new TaxService(_addressService, _workContext, _taxSettings, _shoppingCartSettings, pluginFinder, _geoCountryLookup, this.ProviderManager);
 
             _rewardPointsSettings = new RewardPointsSettings();
 
             _priceCalcService = new PriceCalculationService(_discountService, _categoryService, _manufacturerService, _productAttributeParser, _productService,
-                _catalogSettings, _productAttributeService, _downloadService, _services, _httpRequestBase, _taxService, _taxSettings);
+                _catalogSettings, _productAttributeService, _downloadService, _services, _httpContextAccessor, _taxService, _taxSettings);
 
             _orderTotalCalcService = new OrderTotalCalculationService(_workContext, _storeContext,
                 _priceCalcService, _taxService, _shippingService, _providerManager,
                 _checkoutAttributeParser, _discountService, _giftCardService, _genericAttributeService, _paymentService, _currencyService, _productAttributeParser,
                 _taxSettings, _rewardPointsSettings, _shippingSettings, _shoppingCartSettings, _catalogSettings);
 
-            _orderService = MockRepository.GenerateMock<IOrderService>();
-            _webHelper = MockRepository.GenerateMock<IWebHelper>();
-            _languageService = MockRepository.GenerateMock<ILanguageService>();
-            _productService = MockRepository.GenerateMock<IProductService>();
-            _priceFormatter = MockRepository.GenerateMock<IPriceFormatter>();
-            _productAttributeFormatter = MockRepository.GenerateMock<IProductAttributeFormatter>();
-            _shoppingCartService = MockRepository.GenerateMock<IShoppingCartService>();
-            _checkoutAttributeFormatter = MockRepository.GenerateMock<ICheckoutAttributeFormatter>();
-            _customerService = MockRepository.GenerateMock<ICustomerService>();
-            _encryptionService = MockRepository.GenerateMock<IEncryptionService>();
-            _messageFactory = MockRepository.GenerateMock<IMessageFactory>();
-            _customerActivityService = MockRepository.GenerateMock<ICustomerActivityService>();
-            _currencyService = MockRepository.GenerateMock<ICurrencyService>();
-            _affiliateService = MockRepository.GenerateMock<IAffiliateService>();
-            _newsLetterSubscriptionService = MockRepository.GenerateMock<INewsLetterSubscriptionService>();
-            _affiliateService = MockRepository.GenerateMock<IAffiliateService>();
-            _checkoutAttributeParser = MockRepository.GenerateMock<ICheckoutAttributeParser>();
-            _downloadService = MockRepository.GenerateMock<IDownloadService>();
+            _orderService = new Mock<IOrderService>().Object;
+            _webHelper = new Mock<IWebHelper>().Object;
+            _languageService = new Mock<ILanguageService>().Object;
+            _productService = new Mock<IProductService>().Object;
+            _priceFormatter = new Mock<IPriceFormatter>().Object;
+            _productAttributeFormatter = new Mock<IProductAttributeFormatter>().Object;
+            _shoppingCartService = new Mock<IShoppingCartService>().Object;
+            _checkoutAttributeFormatter = new Mock<ICheckoutAttributeFormatter>().Object;
+            _customerService = new Mock<ICustomerService>().Object;
+            _encryptionService = new Mock<IEncryptionService>().Object;
+            _messageFactory = new Mock<IMessageFactory>().Object;
+            _customerActivityService = new Mock<ICustomerActivityService>().Object;
+            _currencyService = new Mock<ICurrencyService>().Object;
+            _affiliateService = new Mock<IAffiliateService>().Object;
+            _newsLetterSubscriptionService = new Mock<INewsLetterSubscriptionService>().Object;
+            _affiliateService = new Mock<IAffiliateService>().Object;
+            _checkoutAttributeParser = new Mock<ICheckoutAttributeParser>().Object;
+            _downloadService = new Mock<IDownloadService>().Object;
 
             _orderSettings = new OrderSettings();
             _localizationSettings = new LocalizationSettings();
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
             _orderProcessingService = new OrderProcessingService(_orderService, _webHelper,
                 _localizationService, _languageService,
@@ -255,8 +255,8 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_can_only_be_captured_when_orderStatus_is_not_cancelled_or_pending_and_paymentstatus_is_authorized_and_paymentModule_supports_capture()
         {
-            _paymentService.Expect(ps => ps.SupportCapture("paymentMethodSystemName_that_supports_capture")).Return(true);
-            _paymentService.Expect(ps => ps.SupportCapture("paymentMethodSystemName_that_doesn't_support_capture")).Return(false);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportCapture("paymentMethodSystemName_that_supports_capture")).Returns(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportCapture("paymentMethodSystemName_that_doesn't_support_capture")).Returns(false);
             var order = new Order();
 
 
@@ -312,8 +312,8 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_can_only_be_refunded_when_paymentstatus_is_paid_and_paymentModule_supports_refund()
         {
-            _paymentService.Expect(ps => ps.SupportRefund("paymentMethodSystemName_that_supports_refund")).Return(true);
-            _paymentService.Expect(ps => ps.SupportRefund("paymentMethodSystemName_that_doesn't_support_refund")).Return(false);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportRefund("paymentMethodSystemName_that_supports_refund")).Returns(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportRefund("paymentMethodSystemName_that_doesn't_support_refund")).Returns(false);
             var order = new Order();
             order.OrderTotal = 1;
             order.PaymentMethodSystemName = "paymentMethodSystemName_that_supports_refund";
@@ -350,7 +350,7 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_cannot_be_refunded_when_orderTotal_is_zero()
         {
-            _paymentService.Expect(ps => ps.SupportRefund("paymentMethodSystemName_that_supports_refund")).Return(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportRefund("paymentMethodSystemName_that_supports_refund")).Returns(true);
             var order = new Order();
             order.PaymentMethodSystemName = "paymentMethodSystemName_that_supports_refund";
 
@@ -408,8 +408,8 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_can_only_be_voided_when_paymentstatus_is_authorized_and_paymentModule_supports_void()
         {
-            _paymentService.Expect(ps => ps.SupportVoid("paymentMethodSystemName_that_supports_void")).Return(true);
-            _paymentService.Expect(ps => ps.SupportVoid("paymentMethodSystemName_that_doesn't_support_void")).Return(false);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportVoid("paymentMethodSystemName_that_supports_void")).Returns(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportVoid("paymentMethodSystemName_that_doesn't_support_void")).Returns(false);
             var order = new Order();
             order.OrderTotal = 1;
             order.PaymentMethodSystemName = "paymentMethodSystemName_that_supports_void";
@@ -446,7 +446,7 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_cannot_be_voided_when_orderTotal_is_zero()
         {
-            _paymentService.Expect(ps => ps.SupportVoid("paymentMethodSystemName_that_supports_void")).Return(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportVoid("paymentMethodSystemName_that_supports_void")).Returns(true);
             var order = new Order();
             order.PaymentMethodSystemName = "paymentMethodSystemName_that_supports_void";
 
@@ -504,8 +504,8 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_can_only_be_partially_refunded_when_paymentstatus_is_paid_or_partiallyRefunded_and_paymentModule_supports_partialRefund()
         {
-            _paymentService.Expect(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_supports_partialrefund")).Return(true);
-            _paymentService.Expect(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_doesn't_support_partialrefund")).Return(false);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_supports_partialrefund")).Returns(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_doesn't_support_partialrefund")).Returns(false);
             var order = new Order();
             order.OrderTotal = 100;
             order.PaymentMethodSystemName = "paymentMethodSystemName_that_supports_partialrefund";
@@ -542,7 +542,7 @@ namespace SmartStore.Services.Tests.Orders
         [Test]
         public void Ensure_order_cannot_be_partially_refunded_when_amountToRefund_is_greater_than_amount_that_can_be_refunded()
         {
-            _paymentService.Expect(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_supports_partialrefund")).Return(true);
+            Mock.Get(_paymentService).Setup(ps => ps.SupportPartiallyRefund("paymentMethodSystemName_that_supports_partialrefund")).Returns(true);
             var order = new Order()
             {
                 OrderTotal = 100,

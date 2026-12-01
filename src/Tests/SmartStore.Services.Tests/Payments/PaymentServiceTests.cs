@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Payments;
@@ -35,23 +36,23 @@ namespace SmartStore.Services.Tests.Payments
             _paymentSettings.ActivePaymentMethodSystemNames = new List<string>();
             _paymentSettings.ActivePaymentMethodSystemNames.Add("Payments.TestMethod");
 
-            _storeMappingRepository = MockRepository.GenerateMock<IRepository<StoreMapping>>();
-            _storeMappingService = MockRepository.GenerateMock<IStoreMappingService>();
-            _cartRuleProvider = MockRepository.GenerateMock<ICartRuleProvider>();
+            _storeMappingRepository = new Mock<IRepository<StoreMapping>>().Object;
+            _storeMappingService = new Mock<IStoreMappingService>().Object;
+            _cartRuleProvider = new Mock<ICartRuleProvider>().Object;
 
-            _services = MockRepository.GenerateMock<ICommonServices>();
-            _services.Expect(x => x.RequestCache).Return(NullRequestCache.Instance);
+            _services = new Mock<ICommonServices>().Object;
+            Mock.Get(_services).Setup(x => x.RequestCache).Returns(NullRequestCache.Instance);
 
             var paymentMethods = new List<PaymentMethod> { new PaymentMethod { PaymentMethodSystemName = "Payments.TestMethod" } };
 
-            _paymentMethodRepository = MockRepository.GenerateMock<IRepository<PaymentMethod>>();
-            _paymentMethodRepository.Expect(x => x.TableUntracked).Return(paymentMethods.AsQueryable());
+            _paymentMethodRepository = new Mock<IRepository<PaymentMethod>>().Object;
+            Mock.Get(_paymentMethodRepository).Setup(x => x.TableUntracked).Returns(paymentMethods.AsQueryable());
 
-            _typeFinder = MockRepository.GenerateMock<ITypeFinder>();
-            _typeFinder.Expect(x => x.FindClassesOfType((Type)null, null, true)).IgnoreArguments().Return(Enumerable.Empty<Type>()).Repeat.Any();
+            _typeFinder = new Mock<ITypeFinder>().Object;
+            Mock.Get(_typeFinder).Setup(x => x.FindClassesOfType(It.IsAny<Type>(), It.IsAny<IEnumerable<Assembly>>(), It.IsAny<bool>())).Returns(Enumerable.Empty<Type>());
 
-            var localizationService = MockRepository.GenerateMock<ILocalizationService>();
-            localizationService.Expect(ls => ls.GetResource(null)).IgnoreArguments().Return("NotSupported").Repeat.Any();
+            var localizationService = new Mock<ILocalizationService>().Object;
+            Mock.Get(localizationService).Setup(ls => ls.GetResource(It.IsAny<string>())).Returns("NotSupported");
 
             _paymentService = new PaymentService(_paymentMethodRepository, _storeMappingRepository, _storeMappingService, _paymentSettings, _cartRuleProvider,
                 this.ProviderManager, _services, _typeFinder);

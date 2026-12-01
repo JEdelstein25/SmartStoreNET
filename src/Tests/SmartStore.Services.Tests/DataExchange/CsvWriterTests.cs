@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Text;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Services.DataExchange.Csv;
 
 namespace SmartStore.Services.Tests.DataExchange
@@ -39,7 +40,7 @@ namespace SmartStore.Services.Tests.DataExchange
 
             string expected = "1234;abc;def;ghi;\"j;klmn\"\"o\";pqrs" + "\r\n";
 
-            Assert.AreEqual(expected, sb.ToString());
+            ClassicAssert.AreEqual(expected, sb.ToString());
         }
 
         [Test]
@@ -73,7 +74,7 @@ namespace SmartStore.Services.Tests.DataExchange
 
             string expected = "1234;abc;def;ghi;\"jk\rl\nmno\";pqrs" + "\r\n";
 
-            Assert.AreEqual(expected, sb.ToString());
+            ClassicAssert.AreEqual(expected, sb.ToString());
         }
 
         [Test]
@@ -107,7 +108,7 @@ namespace SmartStore.Services.Tests.DataExchange
 
             string expected = "'1234';'abc';'def';'ghi';'jk\rl\nmno';'pqrs'" + "\r\n";
 
-            Assert.AreEqual(expected, sb.ToString());
+            ClassicAssert.AreEqual(expected, sb.ToString());
         }
 
         [Test]
@@ -141,7 +142,7 @@ namespace SmartStore.Services.Tests.DataExchange
 
             string expected = "'1234';'abc';'def';'ghi';'jk\\'lmo';'pqrs'" + "\r\n";
 
-            Assert.AreEqual(expected, sb.ToString());
+            ClassicAssert.AreEqual(expected, sb.ToString());
         }
     }
 

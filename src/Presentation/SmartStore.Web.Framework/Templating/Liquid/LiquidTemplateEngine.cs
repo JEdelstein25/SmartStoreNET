@@ -1,9 +1,9 @@
 ﻿using System;
 using System.IO;
-using System.Web;
 using DotLiquid;
 using DotLiquid.FileSystems;
 using DotLiquid.NamingConventions;
+using Microsoft.Extensions.Caching.Memory;
 using SmartStore.Core;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.IO;
@@ -19,15 +19,18 @@ namespace SmartStore.Templating.Liquid
         private readonly Work<LocalizerEx> _localizer;
         private readonly Work<IThemeContext> _themeContext;
         private readonly IVirtualPathProvider _vpp;
+        private readonly IMemoryCache _memoryCache;
 
         public LiquidTemplateEngine(
             Work<ICommonServices> services,
             IVirtualPathProvider vpp,
+            IMemoryCache memoryCache,
             Work<IThemeContext> themeContext,
             Work<LocalizerEx> localizer)
         {
             _services = services;
             _vpp = vpp;
+            _memoryCache = memoryCache;
             _localizer = localizer;
             _themeContext = themeContext;
 
@@ -101,19 +104,18 @@ namespace SmartStore.Templating.Liquid
                 return null;
             }
 
-            var cacheKey = HttpRuntime.Cache.BuildScopedKey("LiquidPartial://" + virtualPath);
-            var cachedTemplate = HttpRuntime.Cache.Get(cacheKey);
+            var cacheKey = "LiquidPartial://" + virtualPath;
 
-            if (cachedTemplate == null)
+            if (!_memoryCache.TryGetValue(cacheKey, out Template cachedTemplate))
             {
-                // Read from file, compile and put to cache with file dependeny
+                // Read from file, compile and put to cache with file dependency
                 var source = ReadTemplateFileInternal(virtualPath);
                 cachedTemplate = Template.Parse(source);
-                var cacheDependency = _vpp.GetCacheDependency(virtualPath, DateTime.UtcNow);
-                HttpRuntime.Cache.Insert(cacheKey, cachedTemplate, cacheDependency);
+
+                _memoryCache.Set(cacheKey, cachedTemplate, _vpp.GetChangeToken(virtualPath));
             }
 
-            return (Template)cachedTemplate;
+            return cachedTemplate;
         }
 
         public string ReadTemplateFile(Context context, string templateName)
@@ -159,7 +161,7 @@ namespace SmartStore.Templating.Liquid
             }
             else
             {
-                virtualPath = VirtualPathUtility.ToAppRelative(path);
+                virtualPath = _vpp.ToAppRelative(path);
             }
             return virtualPath;
         }

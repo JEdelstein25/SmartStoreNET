@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -39,16 +39,16 @@ namespace SmartStore.Services.Tests.Tax
 
             _cartSettings = new ShoppingCartSettings();
 
-            _addressService = MockRepository.GenerateMock<IAddressService>();
+            _addressService = new Mock<IAddressService>().Object;
             //default tax address
-            _addressService.Expect(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Return(new Address() { Id = _taxSettings.DefaultTaxAddressId });
+            Mock.Get(_addressService).Setup(x => x.GetAddressById(_taxSettings.DefaultTaxAddressId)).Returns(new Address() { Id = _taxSettings.DefaultTaxAddressId });
 
             var pluginFinder = PluginFinder.Current;
 
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _geoCountryLookup = MockRepository.GenerateMock<IGeoCountryLookup>();
+            _geoCountryLookup = new Mock<IGeoCountryLookup>().Object;
 
             _taxService = new TaxService(_addressService, _workContext, _taxSettings, _cartSettings, pluginFinder, _geoCountryLookup, this.ProviderManager);
         }
@@ -143,7 +143,7 @@ namespace SmartStore.Services.Tests.Tax
             _taxService.GetProductPrice(product, 0, 1000M, false, customer, currency, false, out taxRate).ShouldEqual(1000);
         }
 
-        [Test]
+        [Test, Category("Network")]
         public void Can_do_VAT_check()
         {
             Exception ex;

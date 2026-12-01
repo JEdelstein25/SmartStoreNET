@@ -28,7 +28,6 @@
     <Compile Remove="Security/**" />
     <Compile Remove="Seo/**" />
     <Compile Remove="Settings/**" />
-    <Compile Remove="Templating/**" />
     <Compile Remove="Theming/**" />
     <Compile Remove="UI/**" />
     <Compile Remove="Validators/**" />

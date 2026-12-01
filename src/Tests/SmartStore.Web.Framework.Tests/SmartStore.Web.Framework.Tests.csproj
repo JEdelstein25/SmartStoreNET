@@ -21,7 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
-    <ProjectReference Include="..\SmartStore.Tests\SmartStore.Tests.csproj" />
+    <ProjectReference Include="..\SmartStore.Services.Testing\SmartStore.Services.Testing.csproj" />
     <ProjectReference Include="Session\TestPlugin\SessionTestPlugin.csproj" />
   </ItemGroup>
 

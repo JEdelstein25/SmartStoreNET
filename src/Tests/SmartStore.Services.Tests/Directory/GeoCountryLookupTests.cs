@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Services.Directory;
 
 namespace SmartStore.Services.Tests.Directory
@@ -56,9 +57,9 @@ namespace SmartStore.Services.Tests.Directory
 
                         var response = geoCountryLookup.LookupCountry(ip);
 
-                        Assert.AreEqual(expect.IsoCode, response.IsoCode, response.Name);
-                        Assert.AreEqual(expect.Name, response.Name, response.Name);
-                        Assert.AreEqual(expect.IsInEu, response.IsInEu, response.Name);
+                        ClassicAssert.AreEqual(expect.IsoCode, response.IsoCode, response.Name);
+                        ClassicAssert.AreEqual(expect.Name, response.Name, response.Name);
+                        ClassicAssert.AreEqual(expect.IsInEu, response.IsInEu, response.Name);
                     }
                 }
             }
