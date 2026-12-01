@@ -8,7 +8,7 @@ using System.Net.Http.Headers;
 using System.Net.Mime;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.IO;
 using SmartStore.Core.Logging;
@@ -19,9 +19,9 @@ namespace SmartStore.Utilities
     {
         private const int _bufferSize = 16384;
 
-        private readonly HttpRequestBase _httpRequest;
+        private readonly HttpRequest _httpRequest;
 
-        public FileDownloadManager(HttpRequestBase httpRequest)
+        public FileDownloadManager(HttpRequest httpRequest)
         {
             _httpRequest = httpRequest;
         }
@@ -30,7 +30,7 @@ namespace SmartStore.Utilities
         /// Downloads a single file synchronously
         /// </summary>
         /// <param name="url">The URL to download the file from (either a fully qualified URL or an app relative/absolute path)</param>
-        /// <param name="sendAuthCookie">Specifies whether the FormsAuthenticationCookie should be sent</param>
+        /// <param name="sendAuthCookie">Specifies whether the authentication cookie should be sent</param>
         /// <param name="timeout">Timeout in milliseconds</param>
         /// <param name="isLocal">Specifiers whether the file is located on the local server</param>
         public FileDownloadResponse DownloadFile(string url, bool sendAuthCookie = false, int? timeout = null, bool isLocal = false)

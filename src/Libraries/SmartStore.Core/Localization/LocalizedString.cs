@@ -1,10 +1,12 @@
 ﻿using System;
-using System.Web;
+using System.IO;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
 
 namespace SmartStore.Core.Localization
 {
     [Serializable]
-    public class LocalizedString : IHtmlString
+    public class LocalizedString : IHtmlContent
     {
         private readonly string _localized;
         private readonly string _textHint;
@@ -39,7 +41,7 @@ namespace SmartStore.Core.Localization
         /// <summary>
         /// Returns a js encoded string which already contains delimiters.
         /// </summary>
-        public IHtmlString JsText => System.Web.Mvc.MvcHtmlString.Create(_localized.EncodeJsString());
+        public IHtmlContent JsText => new HtmlString(_localized.EncodeJsString());
 
         public static implicit operator string(LocalizedString obj)
         {
@@ -59,6 +61,12 @@ namespace SmartStore.Core.Localization
         public string ToHtmlString()
         {
             return _localized;
+        }
+
+        public void WriteTo(TextWriter writer, HtmlEncoder encoder)
+        {
+            // Like the former IHtmlString: localized resources may contain markup and are written as is.
+            writer.Write(_localized);
         }
 
         public override int GetHashCode()

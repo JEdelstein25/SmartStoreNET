@@ -1,8 +1,12 @@
 ﻿using System;
 using System.Linq;
-using System.Net;
-using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartStore.Core.Security
 {
@@ -10,7 +14,7 @@ namespace SmartStore.Core.Security
     /// Checks request permission for the current customer.
     /// </summary>
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, Inherited = true, AllowMultiple = true)]
-    public partial class PermissionAttribute : FilterAttribute, IAuthorizationFilter
+    public partial class PermissionAttribute : Attribute, IAuthorizationFilter
     {
         /// <summary>
         /// e.g. [Permission(PermissionSystemNames.Customer.Read)]
@@ -37,29 +41,31 @@ namespace SmartStore.Core.Security
         /// </summary>
         public bool ShowUnauthorizedMessage { get; private set; }
 
-        public IWorkContext WorkContext { get; set; }
-        public IPermissionService PermissionService { get; set; }
-
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
             Guard.NotNull(filterContext, nameof(filterContext));
 
-            if (PermissionService.Authorize(SystemName, WorkContext.CurrentCustomer))
+            // Filter attributes are shared between requests, so the services come from the request scope.
+            var services = filterContext.HttpContext.RequestServices;
+            var workContext = services.GetRequiredService<IWorkContext>();
+            var permissionService = services.GetRequiredService<IPermissionService>();
+
+            if (permissionService.Authorize(SystemName, workContext.CurrentCustomer))
             {
                 return;
             }
 
             try
             {
-                HandleUnauthorizedRequest(filterContext);
+                HandleUnauthorizedRequest(filterContext, permissionService);
             }
             catch
             {
-                filterContext.Result = new HttpStatusCodeResult(HttpStatusCode.Unauthorized);
+                filterContext.Result = new StatusCodeResult(StatusCodes.Status401Unauthorized);
             }
         }
 
-        protected virtual void HandleUnauthorizedRequest(AuthorizationContext filterContext)
+        protected virtual void HandleUnauthorizedRequest(AuthorizationFilterContext filterContext, IPermissionService permissionService)
         {
             var httpContext = filterContext.HttpContext;
             var request = httpContext?.Request;
@@ -70,63 +76,55 @@ namespace SmartStore.Core.Security
             }
 
             var message = ShowUnauthorizedMessage
-                ? PermissionService.GetUnauthorizedMessage(SystemName)
+                ? permissionService.GetUnauthorizedMessage(SystemName)
                 : string.Empty;
 
-            if (request.IsAjaxRequest())
+            if (string.Equals(request.Headers.XRequestedWith, "XMLHttpRequest", StringComparison.Ordinal))
             {
                 if (message.HasValue())
                 {
-                    httpContext.Response.AddHeader("X-Message-Type", "error");
-                    httpContext.Response.AddHeader("X-Message", message);
+                    httpContext.Response.Headers["X-Message-Type"] = "error";
+                    httpContext.Response.Headers["X-Message"] = message;
                 }
 
-                if (request.AcceptTypes?.Any(x => x.IsCaseInsensitiveEqual("text/html")) ?? false)
+                if (request.GetTypedHeaders().Accept?.Any(x => x.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)) ?? false)
                 {
                     filterContext.Result = AccessDeniedResult(message);
                 }
                 else
                 {
-                    filterContext.Result = new JsonResult
+                    var routeValues = filterContext.ActionDescriptor.RouteValues;
+
+                    filterContext.Result = new JsonResult(new
                     {
-                        JsonRequestBehavior = JsonRequestBehavior.AllowGet,
-                        Data = new
-                        {
-                            error = true,
-                            success = false,
-                            controller = filterContext.ActionDescriptor.ControllerDescriptor.ControllerName,
-                            action = filterContext.ActionDescriptor.ActionName,
-                            //message
-                        }
-                    };
+                        error = true,
+                        success = false,
+                        controller = routeValues.TryGetValue("controller", out var controller) ? controller : null,
+                        action = routeValues.TryGetValue("action", out var action) ? action : null,
+                        //message
+                    });
                 }
             }
             else
             {
-                if (filterContext.IsChildAction)
-                {
-                    filterContext.Result = AccessDeniedResult(message);
-                }
-                else
-                {
-                    var urlHelper = new UrlHelper(request.RequestContext);
-                    var url = urlHelper.Action("AccessDenied", "Security", new { pageUrl = request.RawUrl, area = "Admin" });
+                var urlHelper = httpContext.RequestServices.GetRequiredService<IUrlHelperFactory>().GetUrlHelper(filterContext);
+                var url = urlHelper.Action("AccessDenied", "Security", new { pageUrl = request.GetEncodedPathAndQuery(), area = "Admin" });
 
-                    filterContext.Controller.TempData["UnauthorizedMessage"] = message;
-                    filterContext.Result = new RedirectResult(url);
-                }
+                var tempData = httpContext.RequestServices.GetRequiredService<ITempDataDictionaryFactory>().GetTempData(httpContext);
+                tempData["UnauthorizedMessage"] = message;
+
+                filterContext.Result = new RedirectResult(url);
             }
         }
 
-        protected virtual ActionResult AccessDeniedResult(string message)
+        protected virtual IActionResult AccessDeniedResult(string message)
         {
             var content = message.HasValue() ? $"<div class=\"alert alert-danger\">{message}</div>" : string.Empty;
 
             return new ContentResult
             {
                 Content = content,
-                ContentType = "text/html",
-                ContentEncoding = Encoding.UTF8
+                ContentType = "text/html; charset=utf-8"
             };
         }
     }

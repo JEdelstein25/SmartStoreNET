@@ -1,14 +1,11 @@
-﻿using System.Security;
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Security.Principal;
-using System.Web.Security;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Core
 {
     public class SmartStoreIdentity : ClaimsIdentity
     {
-        [SecuritySafeCritical]
         public SmartStoreIdentity(int customerId, string name, string type)
             : base(new GenericIdentity(name, type))
         {
@@ -21,18 +18,18 @@ namespace SmartStore.Core
     }
 
 
-    public class SmartStorePrincipal : IPrincipal
+    /// <summary>
+    /// A principal for the given customer, usable as <c>HttpContext.User</c>.
+    /// </summary>
+    /// <remarks>
+    /// The former implementation asked the ASP.NET role provider (<c>Roles.IsUserInRole</c>), which SmartStore never enabled.
+    /// <see cref="ClaimsPrincipal.IsInRole(string)"/> checks the identity's role claims instead, and this principal has none.
+    /// </remarks>
+    public class SmartStorePrincipal : ClaimsPrincipal
     {
         public SmartStorePrincipal(Customer customer, string type)
+            : base(new SmartStoreIdentity(customer.Id, customer.Username.NullEmpty() ?? customer.Email, type))
         {
-            Identity = new SmartStoreIdentity(customer.Id, customer.Username.NullEmpty() ?? customer.Email, type);
         }
-
-        public bool IsInRole(string role)
-        {
-            return Identity != null && Identity.IsAuthenticated && role.HasValue() && Roles.IsUserInRole(Identity.Name, role);
-        }
-
-        public IIdentity Identity { get; private set; }
     }
 }

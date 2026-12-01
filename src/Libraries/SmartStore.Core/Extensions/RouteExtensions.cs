@@ -1,5 +1,5 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+﻿using System;
+using Microsoft.AspNetCore.Routing;
 
 // use base SmartStore Namespace to ensure the extension methods are always available
 namespace SmartStore
@@ -8,26 +8,10 @@ namespace SmartStore
     {
         public static string GetAreaName(this RouteData routeData)
         {
-            if (routeData.DataTokens.TryGetValue("area", out object area))
+            // ASP.NET Core keeps the area in the route values, conventional routes may also put it in the data tokens.
+            if (routeData.Values.TryGetValue("area", out object area) || routeData.DataTokens.TryGetValue("area", out area))
             {
                 return (area as string);
-            }
-
-            return routeData.Route.GetAreaName();
-        }
-
-        public static string GetAreaName(this RouteBase route)
-        {
-            var area = route as IRouteWithArea;
-            if (area != null)
-            {
-                return area.Area;
-            }
-
-            var route2 = route as Route;
-            if ((route2 != null) && (route2.DataTokens != null))
-            {
-                return (route2.DataTokens["area"] as string);
             }
 
             return null;
@@ -53,5 +37,18 @@ namespace SmartStore
             return routeData.GetRequiredString("controller").IsCaseInsensitiveEqual(controller) && routeData.GetRequiredString("action").IsCaseInsensitiveEqual(action);
         }
 
+        /// <summary>
+        /// Gets the route value with the given key as a string.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The route value is missing or empty.</exception>
+        public static string GetRequiredString(this RouteData routeData, string valueName)
+        {
+            if (routeData.Values.TryGetValue(valueName, out var value) && value is string str && str.Length > 0)
+            {
+                return str;
+            }
+
+            throw new InvalidOperationException($"The RouteData must contain an item named '{valueName}' with a non-empty string value.");
+        }
     }
 }

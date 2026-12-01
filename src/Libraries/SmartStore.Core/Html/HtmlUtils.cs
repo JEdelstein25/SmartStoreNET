@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Web;
+using System.Net;
 using AngleSharp;
+using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
-using AngleSharp.Extensions;
-using AngleSharp.Parser.Html;
-using Ganss.XSS;
+using AngleSharp.Html.Parser;
+using Ganss.Xss;
 using SmartStore.Utilities.ObjectPools;
 
 namespace SmartStore.Core.Html
@@ -60,7 +60,7 @@ namespace SmartStore.Core.Html
                 }
                 else
                 {
-                    text = HttpUtility.HtmlEncode(text);
+                    text = WebUtility.HtmlEncode(text);
                 }
 
                 if (convertPlainTextToHtml)
@@ -121,7 +121,7 @@ namespace SmartStore.Core.Html
             var removeTags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "script", "style", "svg", "img" };
             var parser = new HtmlParser();
 
-            using (var doc = parser.Parse(html))
+            using (var doc = parser.ParseDocument(html))
             {
                 List<IElement> removeElements = new List<IElement>();
 
@@ -159,7 +159,7 @@ namespace SmartStore.Core.Html
             }
 
             var parser = new HtmlParser();
-            using (var doc = parser.Parse(html))
+            using (var doc = parser.ParseDocument(html))
             {
                 foreach (var el in doc.All)
                 {
@@ -245,7 +245,7 @@ namespace SmartStore.Core.Html
                 return string.Empty;
 
             if (decode)
-                text = HttpUtility.HtmlDecode(text);
+                text = WebUtility.HtmlDecode(text);
 
             text = text.Replace("<br>", "\n");
             text = text.Replace("<br >", "\n");
@@ -347,19 +347,21 @@ namespace SmartStore.Core.Html
             Guard.NotEmpty(html, nameof(html));
             Guard.IsPositive(baseFontSizePx, nameof(baseFontSizePx));
 
-            var parser = new HtmlParser(new AngleSharp.Configuration().WithCss());
-            var doc = parser.Parse(html);
+            var context = BrowsingContext.New(AngleSharp.Configuration.Default.WithCss());
+            var parser = context.GetService<IHtmlParser>();
+            var doc = parser.ParseDocument(html);
 
             var nodes = doc.QuerySelectorAll("*[style]");
             foreach (var node in nodes)
             {
-                if (node.Style.FontSize is string s && s.EndsWith("px"))
+                var style = node.GetStyle();
+                if (style.GetFontSize() is string s && s.EndsWith("px"))
                 {
                     var size = s.Substring(0, s.Length - 2).Convert<double>();
                     if (size > 0)
                     {
                         //node.Style.FontSize = Math.Round(((double)size / (double)baseFontSizePx), 4) + "em";
-                        node.Style.FontSize = "{0}em".FormatInvariant(Math.Round(((double)size / (double)baseFontSizePx), 4));
+                        style.SetFontSize("{0}em".FormatInvariant(Math.Round(((double)size / (double)baseFontSizePx), 4)));
                     }
                 }
             }

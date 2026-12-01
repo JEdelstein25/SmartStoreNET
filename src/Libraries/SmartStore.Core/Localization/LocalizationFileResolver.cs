@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Caching;
 using SmartStore.Utilities;
 
@@ -11,10 +11,12 @@ namespace SmartStore.Core.Localization
     public class LocalizationFileResolver : ILocalizationFileResolver
     {
         private readonly ICacheManager _cache;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public LocalizationFileResolver(ICacheManager cache)
+        public LocalizationFileResolver(ICacheManager cache, IHttpContextAccessor httpContextAccessor)
         {
             _cache = cache;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public LocalizationFileResolveResult Resolve(
@@ -132,7 +134,14 @@ namespace SmartStore.Core.Localization
 
         private string FixPath(string virtualPath)
         {
-            return VirtualPathUtility.ToAppRelative(virtualPath).EnsureEndsWith("/");
+            // "/Scripts/locale" or "~/Scripts/locale" > "~/Scripts/locale/"
+            virtualPath = virtualPath.Replace('\\', '/');
+            if (!virtualPath.StartsWith("~"))
+            {
+                virtualPath = "~" + virtualPath.EnsureStartsWith("/");
+            }
+
+            return virtualPath.EnsureEndsWith("/");
         }
 
         private LocalizationFileResolveResult CreateResult(string culture, string virtualPath, string pattern)
@@ -141,7 +150,8 @@ namespace SmartStore.Core.Localization
             return new LocalizationFileResolveResult
             {
                 Culture = culture,
-                VirtualPath = VirtualPathUtility.ToAbsolute(virtualPath + fileName)
+                // ~/path > {PathBase}/path
+                VirtualPath = _httpContextAccessor?.HttpContext?.Request.PathBase.Value + (virtualPath + fileName).Substring(1)
             };
         }
     }

@@ -1,4 +1,4 @@
-using System.Web;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.Core
 {
@@ -119,11 +119,11 @@ namespace SmartStore.Core
         T QueryString<T>(string name);
 
         /// <summary>
-        /// Restart application domain
+        /// Stops the application so that the host starts it again with the next request.
         /// </summary>
         /// <param name="makeRedirect">A value indicating whether </param>
         /// <param name="redirectUrl">Redirect URL; empty string if you want to redirect to the current page URL</param>
-		/// <param name="aggressive">Usually <c>true</c> after a new plugin was installed (nukes the MVC cache)</param>
+		/// <param name="aggressive">Kept for compatibility; ASP.NET Core has no compilation cache to invalidate.</param>
 		void RestartAppDomain(bool makeRedirect = false, string redirectUrl = "", bool aggressive = false);
     }
 }

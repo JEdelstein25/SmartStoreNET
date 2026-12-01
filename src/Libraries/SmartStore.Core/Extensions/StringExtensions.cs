@@ -5,11 +5,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Web;
 using SmartStore.Core.Html;
 using SmartStore.Utilities.ObjectPools;
 
@@ -545,35 +545,35 @@ namespace SmartStore
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string UrlEncode(this string value)
         {
-            return HttpUtility.UrlEncode(value);
+            return WebUtility.UrlEncode(value);
         }
 
         [DebuggerStepThrough]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string UrlDecode(this string value)
         {
-            return HttpUtility.UrlDecode(value);
+            return WebUtility.UrlDecode(value);
         }
 
         [DebuggerStepThrough]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string AttributeEncode(this string value)
         {
-            return HttpUtility.HtmlAttributeEncode(value);
+            return WebUtility.HtmlEncode(value);
         }
 
         [DebuggerStepThrough]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string HtmlEncode(this string value)
         {
-            return HttpUtility.HtmlEncode(value);
+            return WebUtility.HtmlEncode(value);
         }
 
         [DebuggerStepThrough]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string HtmlDecode(this string value)
         {
-            return HttpUtility.HtmlDecode(value);
+            return WebUtility.HtmlDecode(value);
         }
 
         [Obsolete("The 'removeTags' parameter is not supported anymore. Use the parameterless method instead.")]
@@ -820,7 +820,7 @@ namespace SmartStore
             if (name.StartsWith("data"))
                 name = name.Insert(4, "-");
 
-            return string.Format(" {0}=\"{1}\"", name, htmlEncode ? HttpUtility.HtmlEncode(value) : value);
+            return string.Format(" {0}=\"{1}\"", name, htmlEncode ? WebUtility.HtmlEncode(value) : value);
         }
 
         /// <summary>
@@ -1032,7 +1032,21 @@ namespace SmartStore
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string SanitizeHtmlId(this string value)
         {
-            return System.Web.Mvc.TagBuilder.CreateSanitizedId(value);
+            // Same rules as the former MVC 5 TagBuilder.CreateSanitizedId (HTML 4.01 ids):
+            // must start with an ASCII letter, other invalid characters become '_'.
+            if (string.IsNullOrEmpty(value) || !char.IsAsciiLetter(value[0]))
+            {
+                return null;
+            }
+
+            return string.Create(value.Length, value, (span, str) =>
+            {
+                for (var i = 0; i < str.Length; i++)
+                {
+                    var c = str[i];
+                    span[i] = char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == ':' ? c : '_';
+                }
+            });
         }
 
         [DebuggerStepThrough]
