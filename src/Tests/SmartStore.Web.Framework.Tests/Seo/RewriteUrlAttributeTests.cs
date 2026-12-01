@@ -1,19 +1,39 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Moq;
 using NUnit.Framework;
-using Rhino.Mocks;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Stores;
-using SmartStore.Core.Fakes;
 using SmartStore.Web.Framework.Seo;
 
-namespace SmartStore.Web.MVC.Tests.Framework.Controllers
+namespace SmartStore.Web.Framework.Tests.Seo
 {
     [TestFixture]
     public class RewriteUrlAttributeTests
     {
+        [OneTimeSetUp]
+        public void SetUp()
+        {
+            // The filter does nothing before the shop is installed.
+            // DatabaseIsInstalled() caches its answer; an earlier fixture may have cached "not installed".
+            DataSettings.Reload();
+            DataSettings.Current.DataProvider = "sqlserver";
+            DataSettings.Current.DataConnectionString = "Data Source=unreachable.invalid;Initial Catalog=smartstore";
+        }
+
+        [OneTimeTearDown]
+        public void TearDown()
+        {
+            DataSettings.Reload();
+        }
+
         [Test]
         public void Can_enforce_Ssl_Www()
         {
@@ -29,8 +49,8 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsAssignableFrom<RedirectResult>(result);
-            StringAssert.StartsWith("https://www.shop.com", result.Url);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Does.StartWith("https://www.shop.com"));
         }
 
         [Test]
@@ -48,8 +68,8 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsAssignableFrom<RedirectResult>(result);
-            StringAssert.StartsWith("https://shop.com", result.Url);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Does.StartWith("https://shop.com"));
         }
 
         [Test]
@@ -62,8 +82,8 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsAssignableFrom<RedirectResult>(result);
-            StringAssert.StartsWith("http://www.shop.com", result.Url);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Does.StartWith("http://www.shop.com"));
         }
 
         [Test]
@@ -76,8 +96,8 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsAssignableFrom<RedirectResult>(result);
-            StringAssert.StartsWith("http://shop.com", result.Url);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Does.StartWith("http://shop.com"));
         }
 
         [Test]
@@ -96,8 +116,8 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsAssignableFrom<RedirectResult>(result);
-            StringAssert.StartsWith("http://www.shop.com", result.Url);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Does.StartWith("http://www.shop.com"));
         }
 
         [Test]
@@ -113,19 +133,31 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
             var attr = CreateRewriteUrlAttribute(store, "https://www.shop.com", CanonicalHostNameRule.RequireWww, out var context);
 
             attr.OnAuthorization(context);
+
+            Assert.That(context.Result, Is.Null);
+        }
+
+        [Test]
+        public void Can_lowercase_path_and_keep_query()
+        {
+            var store = new Store { Url = "http://www.shop.com" };
+
+            var attr = CreateRewriteUrlAttribute(store, "http://www.shop.com/Some-Slug?Q=A", CanonicalHostNameRule.NoRule, out var context);
+            attr.SslRequirement = SslRequirement.Retain;
+
+            attr.OnAuthorization(context);
             var result = context.Result as RedirectResult;
 
-            Assert.IsNull(result);
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result.Url, Is.EqualTo("http://www.shop.com/some-slug?Q=A"));
         }
 
         private RewriteUrlAttribute CreateRewriteUrlAttribute(
             Store store,
             string requestUrl,
             CanonicalHostNameRule rule,
-            out AuthorizationContext filterContext)
+            out AuthorizationFilterContext filterContext)
         {
-            filterContext = null;
-
             var attr = new RewriteUrlAttribute(SslRequirement.Yes)
             {
                 SeoSettings = new Lazy<SeoSettings>(() => new SeoSettings
@@ -138,31 +170,33 @@ namespace SmartStore.Web.MVC.Tests.Framework.Controllers
                 })
             };
 
-            var storeContext = MockRepository.GenerateMock<IStoreContext>();
-            storeContext.Expect(x => x.CurrentStore).Return(store);
-            attr.StoreContext = new Lazy<IStoreContext>(() => storeContext);
+            var storeContext = new Mock<IStoreContext>();
+            storeContext.SetupGet(x => x.CurrentStore).Returns(store);
+            attr.StoreContext = new Lazy<IStoreContext>(() => storeContext.Object);
 
-            var workContext = MockRepository.GenerateMock<IWorkContext>();
-            attr.WorkContext = new Lazy<IWorkContext>(() => workContext);
+            attr.WorkContext = new Lazy<IWorkContext>(() => new Mock<IWorkContext>().Object);
 
-            var httpContext = new FakeHttpContext("~/", "GET");
-            var httpRequest = new FakeHttpRequest("~/", new Uri(requestUrl), null);
-            httpContext.SetRequest(httpRequest);
+            var uri = new Uri(requestUrl);
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Method = "GET";
+            httpContext.Request.Scheme = uri.Scheme;
+            httpContext.Request.Host = new HostString(uri.Host);
+            httpContext.Request.Path = uri.AbsolutePath;
+            httpContext.Request.QueryString = new QueryString(uri.Query);
 
-            var isHttps = httpRequest.IsSecureConnection;
+            var isHttps = uri.Scheme == "https";
             string secureUrl = isHttps ? requestUrl : requestUrl.Replace("http:", "https:");
             string nonSecureUrl = isHttps ? requestUrl.Replace("https:", "http:") : requestUrl;
 
-            var webHelper = MockRepository.GenerateMock<IWebHelper>();
-            webHelper.Expect(x => x.IsCurrentConnectionSecured()).Return(isHttps);
-            webHelper.Expect(x => x.GetThisPageUrl(true, true)).Return(secureUrl);
-            webHelper.Expect(x => x.GetThisPageUrl(true, false)).Return(nonSecureUrl);
-            attr.WebHelper = new Lazy<IWebHelper>(() => webHelper);
+            var webHelper = new Mock<IWebHelper>();
+            webHelper.Setup(x => x.IsCurrentConnectionSecured()).Returns(isHttps);
+            webHelper.Setup(x => x.GetThisPageUrl(true, true)).Returns(secureUrl);
+            webHelper.Setup(x => x.GetThisPageUrl(true, false)).Returns(nonSecureUrl);
+            attr.WebHelper = new Lazy<IWebHelper>(() => webHelper.Object);
 
-            filterContext = new AuthorizationContext
-            {
-                HttpContext = httpContext
-            };
+            filterContext = new AuthorizationFilterContext(
+                new ActionContext(httpContext, new RouteData(), new ActionDescriptor()),
+                Array.Empty<IFilterMetadata>());
 
             return attr;
         }

@@ -3,6 +3,7 @@ using Autofac.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SmartStore.Core.Infrastructure;
+using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.Web.Framework
 {
@@ -19,6 +20,8 @@ namespace SmartStore.Web.Framework
         {
             // LiquidTemplateEngine caches parsed templates in IMemoryCache.
             services.AddMemoryCache();
+            // Localized routes, SEO slugs and the language-keeping link generator.
+            services.AddSmartRouting();
 
             var engine = EngineContext.Initialize(true, services: services);
             return new AutofacServiceProvider(engine.ContainerManager.Container);

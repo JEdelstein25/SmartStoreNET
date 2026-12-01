@@ -1,205 +1,118 @@
-﻿using System;
-using System.Globalization;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using System;
+using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
-using SmartStore.Core.Infrastructure;
-using SmartStore.Services.Localization;
+using SmartStore.Core.Localization;
 
 namespace SmartStore.Web.Framework.Localization
 {
     /// <summary>
-    /// Provides properties and methods for defining a localized route, and for getting information about the localized route.
+    /// Language-prefixed routes ("SEO friendly URLs with multiple languages"). A localized route is mapped twice
+    /// (<see cref="LocalizedRouteExtensions.MapLocalizedRoute"/>): once as <c>{culture:seocode}/{pattern}</c> and once as <c>{pattern}</c>,
+    /// both under the same route name. Matching puts the language SEO code in the <see cref="CultureKey"/> route value;
+    /// link generation takes it from the current request (<see cref="Routing.LocalizedLinkGenerator"/>), so links keep the current language.
     /// </summary>
-    public class LocalizedRoute : Route, ICloneable<LocalizedRoute>
+    public static class LocalizedRoute
     {
-        #region Fields
+        /// <summary>
+        /// The route value that holds the language SEO code of a localized URL, e.g. "de" for "/de/cart".
+        /// </summary>
+        public const string CultureKey = "culture";
 
+        /// <summary>
+        /// The name of the route constraint for <see cref="CultureKey"/> (<see cref="SeoCodeRouteConstraint"/>).
+        /// </summary>
+        public const string SeoCodeConstraintName = "seocode";
+
+        /// <summary>
+        /// <see cref="HttpContext.Items"/> key of the SEO code to use in generated links instead of the requested one:
+        /// set by <see cref="LanguageSeoCodeAttribute"/> when the requested language does not exist, empty to strip it.
+        /// </summary>
+        public const string SeoCodeReplacementKey = "SeoCodeReplacement";
+
+        internal const string IsLocalizedRequestKey = "sm.IsLocalizedRoute";
+
+        private static readonly ConcurrentDictionary<string, bool> _routeNames = new ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         private static bool? _seoFriendlyUrlsForLanguagesEnabled;
-        private string _leftPart;
-
-        #endregion
-
-        #region Constructors
 
         /// <summary>
-        /// Initializes a new instance of the System.Web.Routing.Route class, using the specified URL pattern and handler class.
+        /// Gets a value indicating whether the route with the given name has a language-prefixed variant.
         /// </summary>
-        /// <param name="url">The URL pattern for the route.</param>
-        /// <param name="routeHandler">The object that processes requests for the route.</param>
-        public LocalizedRoute(string url, IRouteHandler routeHandler)
-            : base(url, routeHandler)
+        public static bool IsLocalizedRouteName(string routeName)
         {
+            return routeName != null && _routeNames.ContainsKey(routeName);
         }
 
-        /// <summary>
-        /// Initializes a new instance of the System.Web.Routing.Route class, using the specified URL pattern, handler class and default parameter values.
-        /// </summary>
-        /// <param name="url">The URL pattern for the route.</param>
-        /// <param name="defaults">The values to use if the URL does not contain all the parameters.</param>
-        /// <param name="routeHandler">The object that processes requests for the route.</param>
-        public LocalizedRoute(string url, RouteValueDictionary defaults, IRouteHandler routeHandler)
-            : base(url, defaults, routeHandler)
+        internal static void AddRouteName(string routeName)
         {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the System.Web.Routing.Route class, using the specified URL pattern, handler class, default parameter values and constraints.
-        /// </summary>
-        /// <param name="url">The URL pattern for the route.</param>
-        /// <param name="defaults">The values to use if the URL does not contain all the parameters.</param>
-        /// <param name="constraints">A regular expression that specifies valid values for a URL parameter.</param>
-        /// <param name="routeHandler">The object that processes requests for the route.</param>
-        public LocalizedRoute(string url, RouteValueDictionary defaults, RouteValueDictionary constraints, IRouteHandler routeHandler)
-            : base(url, defaults, constraints, routeHandler)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the System.Web.Routing.Route class, using the specified URL pattern, handler class, default parameter values, 
-        /// constraints,and custom values.
-        /// </summary>
-        /// <param name="url">The URL pattern for the route.</param>
-        /// <param name="defaults">The values to use if the URL does not contain all the parameters.</param>
-        /// <param name="constraints">A regular expression that specifies valid values for a URL parameter.</param>
-        /// <param name="dataTokens">Custom values that are passed to the route handler, but which are not used to determine whether the route matches a specific URL pattern. The route handler might need these values to process the request.</param>
-        /// <param name="routeHandler">The object that processes requests for the route.</param>
-        public LocalizedRoute(string url, RouteValueDictionary defaults, RouteValueDictionary constraints, RouteValueDictionary dataTokens, IRouteHandler routeHandler)
-            : base(url, defaults, constraints, dataTokens, routeHandler)
-        {
-        }
-
-        #endregion
-
-        #region Methods
-
-        /// <summary>
-        /// Returns information about the requested route.
-        /// </summary>
-        /// <param name="httpContext">An object that encapsulates information about the HTTP request.</param>
-        /// <returns>
-        /// An object that contains the values from the route definition.
-        /// </returns>
-        public override RouteData GetRouteData(HttpContextBase httpContext)
-        {
-            if (DataSettings.DatabaseIsInstalled() && SeoFriendlyUrlsForLanguagesEnabled)
+            if (routeName.HasValue())
             {
-                var helper = new LocalizedUrlHelper(httpContext.Request);
-                if (helper.IsLocalizedUrl())
+                _routeNames[routeName] = true;
+            }
+        }
+
+        /// <summary>
+        /// Gets a value indicating whether the current request was routed through a localized route (formerly <c>RouteData.Route is LocalizedRoute</c>).
+        /// </summary>
+        public static bool IsLocalizedRequest(HttpContext httpContext)
+        {
+            if (httpContext == null)
+                return false;
+
+            return httpContext.GetEndpoint()?.Metadata.GetMetadata<LocalizedRouteMetadata>() != null
+                || httpContext.Items.ContainsKey(IsLocalizedRequestKey);
+        }
+
+        public static bool SeoFriendlyUrlsForLanguagesEnabled(HttpContext httpContext)
+        {
+            if (_seoFriendlyUrlsForLanguagesEnabled == null)
+            {
+                var settings = httpContext?.RequestServices?.GetService<LocalizationSettings>();
+                if (settings == null)
                 {
-                    httpContext.RememberAppRelativePath();
-
-                    helper.StripSeoCode();
-                    httpContext.RewritePath("~/" + helper.RelativePath, true);
+                    return false;
                 }
+
+                _seoFriendlyUrlsForLanguagesEnabled = settings.SeoFriendlyUrlsForLanguagesEnabled;
             }
 
-            if (_leftPart == null)
-            {
-                var url = this.Url;
-                int idx = url.IndexOf('{');
-                _leftPart = "~/" + (idx >= 0 ? url.Substring(0, idx) : url).TrimEnd('/');
-            }
-
-            // Perf
-            if (!httpContext.Request.AppRelativeCurrentExecutionFilePath.StartsWith(_leftPart, true, CultureInfo.InvariantCulture))
-                return null;
-
-            RouteData data = base.GetRouteData(httpContext);
-            return data;
-        }
-
-        /// <summary>
-        /// Returns information about the URL that is associated with the route.
-        /// </summary>
-        /// <param name="requestContext">An object that encapsulates information about the requested route.</param>
-        /// <param name="values">An object that contains the parameters for a route.</param>
-        /// <returns>
-        /// An object that contains information about the URL that is associated with the route.
-        /// </returns>
-        public override VirtualPathData GetVirtualPath(RequestContext requestContext, RouteValueDictionary values)
-        {
-            var data = base.GetVirtualPath(requestContext, values);
-
-            if (data != null && DataSettings.DatabaseIsInstalled() && SeoFriendlyUrlsForLanguagesEnabled)
-            {
-                var helper = new LocalizedUrlHelper(requestContext.HttpContext.Request, true);
-                if (helper.IsLocalizedUrl(out string cultureCode))
-                {
-                    if (requestContext.RouteData.DataTokens.Get("SeoCodeReplacement") is string seoCodeReplacement)
-                    {
-                        // The LanguageSeoCode filter detected a localized URL, but the locale does not exist or is inactive.
-                        // The routing system is therefore about to render the "NotFound" view. Here we ensure that generated links
-                        // in NotFound page do not contain the invalid seo code anymore: Either we strip it off or we replace it
-                        // with the default language's seo code (according to "LocalizationSettings.DefaultLanguageRedirectBehaviour" setting).
-                        cultureCode = seoCodeReplacement;
-                    }
-
-                    if (cultureCode.HasValue())
-                    {
-                        data.VirtualPath = String.Concat(cultureCode, "/", data.VirtualPath).TrimEnd('/');
-                    }
-                }
-            }
-
-            return data;
+            return _seoFriendlyUrlsForLanguagesEnabled.Value;
         }
 
         public static void ClearSeoFriendlyUrlsCachedValue()
         {
             _seoFriendlyUrlsForLanguagesEnabled = null;
         }
+    }
 
-        #endregion
+    /// <summary>
+    /// Marks the endpoints of a localized route.
+    /// </summary>
+    public sealed class LocalizedRouteMetadata
+    {
+        public static readonly LocalizedRouteMetadata Instance = new LocalizedRouteMetadata();
+    }
 
-        #region Properties
-
-        public bool IsClone { get; private set; }
-
-        protected internal static bool SeoFriendlyUrlsForLanguagesEnabled
+    /// <summary>
+    /// Matches a language SEO code (a valid culture code) when SEO friendly URLs for languages are enabled. Registered as "seocode".
+    /// </summary>
+    public class SeoCodeRouteConstraint : IRouteConstraint
+    {
+        public bool Match(HttpContext httpContext, IRouter route, string routeKey, RouteValueDictionary values, RouteDirection routeDirection)
         {
-            get
-            {
-                if (_seoFriendlyUrlsForLanguagesEnabled == null && EngineContext.Current.IsFullyInitialized)
-                {
-                    try
-                    {
-                        var enabled = EngineContext.Current.Resolve<LocalizationSettings>().SeoFriendlyUrlsForLanguagesEnabled;
-                        _seoFriendlyUrlsForLanguagesEnabled = enabled;
-                    }
-                    catch { }
-                }
+            if (!values.TryGetValue(routeKey, out var value) || !(value is string seoCode) || seoCode.IsEmpty())
+                return false;
 
-                // Assume is enabled on very first request to prevent IIS 404 with localized URLs
-                return _seoFriendlyUrlsForLanguagesEnabled ?? true;
-            }
+            if (!LocalizationHelper.IsValidCultureCode(seoCode))
+                return false;
+
+            if (routeDirection == RouteDirection.UrlGeneration)
+                return true;
+
+            return DataSettings.DatabaseIsInstalled() && LocalizedRoute.SeoFriendlyUrlsForLanguagesEnabled(httpContext);
         }
-
-        #endregion
-
-        #region Clone Members
-
-        public LocalizedRoute Clone()
-        {
-            var clone = new LocalizedRoute(this.Url,
-                new RouteValueDictionary(this.Defaults),
-                new RouteValueDictionary(this.Constraints),
-                new RouteValueDictionary(this.DataTokens),
-                new MvcRouteHandler())
-            {
-                RouteExistingFiles = this.RouteExistingFiles,
-                IsClone = true
-            };
-            return clone;
-        }
-
-        object ICloneable.Clone()
-        {
-            return this.Clone();
-        }
-
-        #endregion
     }
 }

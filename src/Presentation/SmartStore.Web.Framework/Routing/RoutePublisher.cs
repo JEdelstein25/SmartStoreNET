@@ -1,7 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Infrastructure;
 
 namespace SmartStore.Web.Framework.Routing
@@ -12,24 +11,21 @@ namespace SmartStore.Web.Framework.Routing
 
         public RoutePublisher(ITypeFinder typeFinder)
         {
-            this._typeFinder = typeFinder;
+            _typeFinder = typeFinder;
         }
 
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            var routeProviderTypes = _typeFinder.FindClassesOfType<IRouteProvider>(ignoreInactivePlugins: true);
-            var routeProviders = new List<IRouteProvider>();
+            // Conventional routes match and generate in the order they are mapped, as the MVC 5 route table did.
+            var routeProviders = _typeFinder.FindClassesOfType<IRouteProvider>(ignoreInactivePlugins: true)
+                .Select(x => (IRouteProvider)Activator.CreateInstance(x))
+                .OrderByDescending(x => x.Priority)
+                .ToList();
 
-            foreach (var providerType in routeProviderTypes)
+            foreach (var provider in routeProviders)
             {
-                var provider = Activator.CreateInstance(providerType) as IRouteProvider;
-                routeProviders.Add(provider);
+                provider.RegisterRoutes(routes);
             }
-            routeProviders = routeProviders.OrderByDescending(rp => rp.Priority).ToList();
-            routeProviders.Each(rp =>
-            {
-                rp.RegisterRoutes(routes);
-            });
         }
     }
 }
