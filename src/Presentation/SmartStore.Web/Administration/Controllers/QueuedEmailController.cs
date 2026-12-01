@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Messages;
 using SmartStore.Core.Domain.Messages;
 using SmartStore.Core.Security;
@@ -13,7 +13,7 @@ using SmartStore.Utilities;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -43,7 +43,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.Message.Read)]
         public ActionResult QueuedEmailList(GridCommand command, QueuedEmailListModel model)
         {
@@ -80,10 +80,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = queuedEmails.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [HttpPost, ActionName("List")]
@@ -177,7 +174,7 @@ namespace SmartStore.Admin.Controllers
 
             NotifySuccess(T("Admin.System.QueuedEmails.Requeued"));
 
-            return RedirectToAction("Edit", requeuedEmail.Id);
+            return RedirectToAction("Edit", new { id = requeuedEmail.Id });
         }
 
         [HttpPost, ActionName("Edit"), FormValueRequired("sendnow")]
@@ -201,7 +198,7 @@ namespace SmartStore.Admin.Controllers
                 NotifyError(T("Common.Error.SendMail"));
             }
 
-            return RedirectToAction("Edit", queuedEmail.Id);
+            return RedirectToAction("Edit", new { id = queuedEmail.Id });
         }
 
         [HttpPost, ActionName("Delete")]
@@ -257,7 +254,7 @@ namespace SmartStore.Admin.Controllers
             var qea = _queuedEmailService.GetQueuedEmailAttachmentById(id);
             if (qea == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (qea.StorageLocation == EmailAttachmentStorageLocation.Blob)
@@ -273,7 +270,7 @@ namespace SmartStore.Admin.Controllers
                 var path = qea.Path;
                 if (path[0] == '~' || path[0] == '/')
                 {
-                    path = CommonHelper.MapPath(VirtualPathUtility.ToAppRelative(path), false);
+                    path = CommonHelper.MapPath(path, false);
                 }
 
                 if (!System.IO.File.Exists(path))
@@ -283,7 +280,7 @@ namespace SmartStore.Admin.Controllers
                     return RedirectToReferrer(null, () => RedirectToAction("List"));
                 }
 
-                return File(path, qea.MimeType, qea.Name);
+                return PhysicalFile(path, qea.MimeType, qea.Name);
             }
             else if (qea.MediaFileId.HasValue)
             {
