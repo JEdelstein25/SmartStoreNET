@@ -1,13 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using System.Web;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Themes;
+using SmartStore.Utilities;
 using SmartStore.Utilities.Threading;
 
 namespace SmartStore.Web.Framework.Theming
@@ -16,11 +16,13 @@ namespace SmartStore.Web.Framework.Theming
     {
         private readonly Dictionary<FileKey, InheritedThemeFileResult> _files = new Dictionary<FileKey, InheritedThemeFileResult>();
         private readonly IThemeRegistry _themeRegistry;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ReaderWriterLockSlim _rwLock = new ReaderWriterLockSlim();
 
-        public DefaultThemeFileResolver(IThemeRegistry themeRegistry)
+        public DefaultThemeFileResolver(IThemeRegistry themeRegistry, IHttpContextAccessor httpContextAccessor)
         {
             _themeRegistry = themeRegistry;
+            _httpContextAccessor = httpContextAccessor;
 
             // listen to file monitoring events
             _themeRegistry.ThemeFolderDeleted += OnThemeFolderDeleted;
@@ -122,10 +124,7 @@ namespace SmartStore.Web.Framework.Theming
         {
             Guard.NotEmpty(virtualPath, nameof(virtualPath));
 
-            if (virtualPath[0] != '~')
-            {
-                virtualPath = VirtualPathUtility.ToAppRelative(virtualPath);
-            }
+            virtualPath = ThemeHelper.ToAppRelative(virtualPath);
 
             if (!ThemeHelper.PathIsInheritableThemeFile(virtualPath))
             {
@@ -223,14 +222,10 @@ namespace SmartStore.Web.Framework.Theming
                     // in the backend. For validation, a "theme" query is appended 
                     // to the url. During validation we must work with the actual
                     // requested theme instead of dynamically resolving the working theme.
-                    var httpContext = HttpContext.Current;
-                    if (httpContext != null && httpContext.Request != null)
+                    string theme = _httpContextAccessor.HttpContext?.Request.Query["theme"];
+                    if (theme.HasValue())
                     {
-                        var qs = httpContext.Request.QueryString;
-                        if (qs["theme"].HasValue())
-                        {
-                            EngineContext.Current.Resolve<IThemeContext>().SetRequestTheme(qs["theme"]);
-                        }
+                        EngineContext.Current.Resolve<IThemeContext>().SetRequestTheme(theme);
                     }
                 }
 
@@ -261,8 +256,8 @@ namespace SmartStore.Web.Framework.Theming
             virtualPath = null;
             physicalPath = null;
 
-            virtualPath = VirtualPathUtility.Combine("{0}{1}/".FormatInvariant(ThemeHelper.ThemesBasePath, themeName), relativePath);
-            physicalPath = HostingEnvironment.MapPath(virtualPath);
+            virtualPath = "{0}{1}/{2}".FormatInvariant(ThemeHelper.ThemesBasePath, themeName, relativePath);
+            physicalPath = CommonHelper.MapPath(virtualPath);
             if (File.Exists(physicalPath))
             {
                 return themeName;

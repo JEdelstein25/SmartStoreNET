@@ -84,6 +84,7 @@ using SmartStore.Services.Topics;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
+using SmartStore.Web.Framework.Theming;
 using Module = Autofac.Module;
 
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
@@ -699,8 +700,11 @@ namespace SmartStore.Web.Framework
             // #155: builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();
             builder.RegisterType<FileDownloadManager>().InstancePerLifetimeScope();
 
-            // #154: WebViewPageHelper, with PropertiesAutowired(PropertyWiringOptions.None) when the database is installed.
-            // builder.RegisterType<WebViewPageHelper>().InstancePerLifetimeScope();
+            var pageHelperRegistration = builder.RegisterType<WebViewPageHelper>().InstancePerLifetimeScope();
+            if (DataSettings.DatabaseIsInstalled())
+            {
+                pageHelperRegistration.PropertiesAutowired(PropertyWiringOptions.None);
+            }
         }
     }
 
@@ -710,8 +714,8 @@ namespace SmartStore.Web.Framework
         {
             // register theming services
             builder.Register(x => new DefaultThemeRegistry(x.Resolve<IEventPublisher>(), x.Resolve<IApplicationEnvironment>(), null, null, true)).As<IThemeRegistry>().SingleInstance();
-            // #154: builder.RegisterType<DefaultThemeFileResolver>().As<IThemeFileResolver>().SingleInstance();
-            // #154: builder.RegisterType<ThemeContext>().As<IThemeContext>().InstancePerLifetimeScope();
+            builder.RegisterType<DefaultThemeFileResolver>().As<IThemeFileResolver>().SingleInstance();
+            builder.RegisterType<ThemeContext>().As<IThemeContext>().InstancePerLifetimeScope();
             builder.RegisterType<ThemeVariablesService>().As<IThemeVariablesService>().InstancePerLifetimeScope();
 
             // #156: UI component renderers, breadcrumb and icons.

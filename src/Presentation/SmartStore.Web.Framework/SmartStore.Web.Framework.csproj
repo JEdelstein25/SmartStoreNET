@@ -28,7 +28,12 @@
     <Compile Remove="Security/**" />
     <Compile Remove="Seo/**" />
     <Compile Remove="Settings/**" />
-    <Compile Remove="Theming/**" />
+    <!-- Theming: assets and CSS handler (#155), HTML helpers (#156), and the virtual files the assets use (#155). -->
+    <Compile Remove="Theming/Assets/**" />
+    <Compile Remove="Theming/CssHttpHandler.cs" />
+    <Compile Remove="Theming/ThemeHtmlExtensions.cs" />
+    <Compile Remove="Theming/ThemeVarsVirtualFile.cs" />
+    <Compile Remove="Theming/IFileDependencyProvider.cs" />
     <Compile Remove="UI/**" />
     <Compile Remove="Validators/**" />
     <Compile Remove="SmartUrlRoutingModule.cs" />
@@ -55,6 +60,7 @@
     <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="11.0.2" />
     <PackageReference Include="DotLiquid" Version="2.3.260" />
     <PackageReference Include="FluentValidation" Version="11.12.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
