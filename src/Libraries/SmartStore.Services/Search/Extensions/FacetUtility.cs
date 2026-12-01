@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
@@ -134,11 +135,7 @@ namespace SmartStore.Services.Search.Extensions
             int storeId,
             int minHitCount = 1)
         {
-            var postQuery = forumPostRepository.TableUntracked
-                .Expand(x => x.Customer)
-                .Expand(x => x.Customer.BillingAddress)
-                .Expand(x => x.Customer.ShippingAddress)
-                .Expand(x => x.Customer.Addresses);
+            var postQuery = forumPostRepository.TableUntracked;
 
             if (storeId > 0)
             {
@@ -156,16 +153,23 @@ namespace SmartStore.Services.Search.Extensions
                 select new
                 {
                     Count = grp.Count(),
-                    grp.FirstOrDefault().Customer   // Cannot be null.
+                    CustomerId = grp.Key
                 };
 
             groupQuery = minHitCount > 1
                 ? groupQuery.Where(x => x.Count >= minHitCount)
                 : groupQuery;
 
-            var query = groupQuery
-                .OrderByDescending(x => x.Count)
-                .Select(x => x.Customer)
+            var query =
+                from g in groupQuery
+                join c in forumPostRepository.Context.Set<Customer>().AsNoTracking() on g.CustomerId equals c.Id
+                orderby g.Count descending
+                select c;
+
+            query = query
+                .Include(x => x.BillingAddress)
+                .Include(x => x.ShippingAddress)
+                .Include(x => x.Addresses)
                 .Where(x => x.CustomerRoleMappings.FirstOrDefault(y => y.CustomerRole.SystemName == SystemCustomerRoleNames.Guests) == null && !x.Deleted && x.Active && !x.IsSystemAccount);
 
             return query;

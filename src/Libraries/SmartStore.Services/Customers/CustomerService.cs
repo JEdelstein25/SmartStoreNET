@@ -84,7 +84,7 @@ namespace SmartStore.Services.Customers
 
             if (q.OnlyWithCart)
             {
-                var cartItemQuery = _shoppingCartItemRepository.TableUntracked.Expand(x => x.Customer);
+                var cartItemQuery = _shoppingCartItemRepository.TableUntracked;
 
                 if (q.CartType.HasValue)
                 {
@@ -94,19 +94,18 @@ namespace SmartStore.Services.Customers
                 var groupQuery =
                     from sci in cartItemQuery
                     group sci by sci.CustomerId into grp
-                    select grp
-                        .OrderByDescending(x => x.CreatedOnUtc)
-                        .Select(x => new
-                        {
-                            x.Customer,
-                            x.CreatedOnUtc
-                        })
-                        .FirstOrDefault();
+                    select new
+                    {
+                        CustomerId = grp.Key,
+                        CreatedOnUtc = grp.Max(x => x.CreatedOnUtc)
+                    };
 
-                // We have to sort again because of paging.
-                query = groupQuery
-                    .OrderByDescending(x => x.CreatedOnUtc)
-                    .Select(x => x.Customer);
+                // Customers by their latest cart item, newest first.
+                query =
+                    from g in groupQuery
+                    join c in _customerRepository.TableUntracked on g.CustomerId equals c.Id
+                    orderby g.CreatedOnUtc descending
+                    select c;
 
                 isOrdered = true;
             }

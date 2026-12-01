@@ -1244,30 +1244,24 @@ namespace SmartStore.Services.DataExchange.Export
 
             if (ctx.Filter.HasSpentAtLeastAmount.HasValue)
             {
-                query = query
-                    .Join(_orderRepository.Value.Table, x => x.Id, y => y.CustomerId, (x, y) => new { Customer = x, Order = y })
-                    .GroupBy(x => x.Customer.Id)
-                    .Select(x => new
-                    {
-                        Customer = x.FirstOrDefault().Customer,
-                        OrderTotal = x.Sum(y => y.Order.OrderTotal)
-                    })
-                    .Where(x => x.OrderTotal >= ctx.Filter.HasSpentAtLeastAmount.Value)
-                    .Select(x => x.Customer);
+                var minAmount = ctx.Filter.HasSpentAtLeastAmount.Value;
+                var customerIds = _orderRepository.Value.Table
+                    .GroupBy(x => x.CustomerId)
+                    .Where(x => x.Sum(y => y.OrderTotal) >= minAmount)
+                    .Select(x => x.Key);
+
+                query = query.Where(x => customerIds.Contains(x.Id));
             }
 
             if (ctx.Filter.HasPlacedAtLeastOrders.HasValue)
             {
-                query = query
-                    .Join(_orderRepository.Value.Table, x => x.Id, y => y.CustomerId, (x, y) => new { Customer = x, Order = y })
-                    .GroupBy(x => x.Customer.Id)
-                    .Select(x => new
-                    {
-                        Customer = x.FirstOrDefault().Customer,
-                        OrderCount = x.Count()
-                    })
-                    .Where(x => x.OrderCount >= ctx.Filter.HasPlacedAtLeastOrders.Value)
-                    .Select(x => x.Customer);
+                var minCount = ctx.Filter.HasPlacedAtLeastOrders.Value;
+                var customerIds = _orderRepository.Value.Table
+                    .GroupBy(x => x.CustomerId)
+                    .Where(x => x.Count() >= minCount)
+                    .Select(x => x.Key);
+
+                query = query.Where(x => customerIds.Contains(x.Id));
             }
 
             if (ctx.Request.EntitiesToExport.Any())

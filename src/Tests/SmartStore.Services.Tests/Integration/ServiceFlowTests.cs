@@ -60,6 +60,7 @@ using SmartStore.Services.News;
 using SmartStore.Services.Orders;
 using SmartStore.Services.Payments;
 using SmartStore.Services.Search;
+using SmartStore.Services.Search.Extensions;
 using SmartStore.Services.Security;
 using SmartStore.Services.Seo;
 using SmartStore.Services.Shipping;
@@ -1020,6 +1021,175 @@ namespace SmartStore.Services.Tests.Integration
             var roles = ((IEnumerable<object>)record["CustomerRoles"]).Select(x => (CustomerRole)((IDictionary<string, object>)x)["Entity"]);
             Assert.That(roles.Select(x => x.SystemName), Is.EqualTo(new[] { SystemCustomerRoleNames.Registered }));
         }
+
+        #region Customers grouped by their orders, posts and cart items
+
+        /// <summary>
+        /// Saves customers with the given emails, each in the given role, and returns them by email.
+        /// </summary>
+        private Dictionary<string, Customer> SeedCustomers(SmartObjectContext setup, string roleSystemName, params string[] emails)
+        {
+            var role = setup.Set<CustomerRole>().Single(x => x.SystemName == roleSystemName);
+            var customers = emails.ToDictionary(x => x, x =>
+            {
+                // Registered long ago, like the shopper, so the registration report does not count them.
+                var customer = new Customer { CustomerGuid = Guid.NewGuid(), Email = x, Username = x, Active = true, CreatedOnUtc = DateTime.UtcNow.AddDays(-400), LastActivityDateUtc = DateTime.UtcNow };
+                customer.CustomerRoleMappings.Add(new CustomerRoleMapping { CustomerRole = role });
+                return customer;
+            });
+            setup.AddRange(customers.Values);
+            setup.SaveChanges();
+            return customers;
+        }
+
+        [Test]
+        public void Customer_export_filters_on_amount_spent_and_number_of_orders()
+        {
+            Flow("DataExporter customer filters HasSpentAtLeastAmount and HasPlacedAtLeastOrders");
+            var s = CreateServices();
+
+            // Every single order is below 50; only the sums per customer reach it.
+            Dictionary<string, Customer> customers;
+            using (var setup = CreateContextWithHooks())
+            {
+                customers = SeedCustomers(setup, SystemCustomerRoleNames.Registered,
+                    "flow-big-spender@test.com", "flow-frequent@test.com", "flow-once@test.com", "flow-no-orders@test.com");
+                var country = setup.Set<Country>().First();
+
+                void AddOrders(string email, params decimal[] totals)
+                {
+                    foreach (var total in totals)
+                    {
+                        setup.Add(new Order { OrderGuid = Guid.NewGuid(), Customer = customers[email], BillingAddress = NewAddress("Order", country), OrderTotal = total, StoreId = _shop.StoreId });
+                    }
+                }
+
+                AddOrders("flow-big-spender@test.com", 30M, 40M);
+                AddOrders("flow-frequent@test.com", 5M, 5M, 5M);
+                AddOrders("flow-once@test.com", 45M);
+                setup.SaveChanges();
+            }
+
+            var languages = new Mock<ILanguageService>();
+            languages.Setup(x => x.GetAllLanguages(It.IsAny<bool>(), It.IsAny<int>())).Returns(new List<Language> { Language });
+            var exporter = Construct<DataExporter>(s.Common, _ctx, languages.Object, Repo<Customer>(), Repo<Order>(), Repo<ShoppingCartItem>(), Repo<NewsLetterSubscription>());
+
+            string[] Export(ExportFilter filter)
+            {
+                var profile = new Core.Domain.ExportProfile
+                {
+                    Name = "Flow customers", ProviderSystemName = "Flow.Customers", FolderName = "~/App_Data/_temp/ServiceFlowTests", Filtering = XmlHelper.Serialize(filter)
+                };
+                var provider = new Provider<IExportProvider>(new Lazy<IExportProvider, ProviderMetadata>(
+                    () => Mock.Of<IExportProvider>(x => x.EntityType == ExportEntityType.Customer),
+                    new ProviderMetadata { SystemName = profile.ProviderSystemName }));
+                var request = new DataExportRequest(profile, provider) { HasPermission = true };
+                request.EntitiesToExport = customers.Values.Select(x => x.Id).ToList();
+
+                var result = exporter.Preview(request, 0);
+                var emails = result.Data.Select(x => ((Customer)((IDictionary<string, object>)x)["Entity"]).Email).ToArray();
+                Assert.That(result.TotalRecords, Is.EqualTo(emails.Length));
+                return emails;
+            }
+
+            // Sorted by id, the order in which the customers were saved.
+            Assert.That(Export(new ExportFilter { HasSpentAtLeastAmount = 50M }), Is.EqualTo(new[] { "flow-big-spender@test.com" }));
+            Assert.That(Export(new ExportFilter { HasSpentAtLeastAmount = 45M }), Is.EqualTo(new[] { "flow-big-spender@test.com", "flow-once@test.com" }));
+            Assert.That(Export(new ExportFilter { HasPlacedAtLeastOrders = 2 }), Is.EqualTo(new[] { "flow-big-spender@test.com", "flow-frequent@test.com" }));
+            Assert.That(Export(new ExportFilter { HasPlacedAtLeastOrders = 3 }), Is.EqualTo(new[] { "flow-frequent@test.com" }));
+            Assert.That(Export(new ExportFilter { HasSpentAtLeastAmount = 10M, HasPlacedAtLeastOrders = 2 }), Is.EqualTo(new[] { "flow-big-spender@test.com", "flow-frequent@test.com" }));
+        }
+
+        [Test]
+        public void Forum_customer_facet_ranks_customers_by_number_of_posts()
+        {
+            Flow("FacetUtility.GetCustomersByNumberOfPosts");
+            var now = DateTime.UtcNow;
+
+            using (var setup = CreateContextWithHooks())
+            {
+                var posters = SeedCustomers(setup, SystemCustomerRoleNames.Registered, "flow-poster-one@test.com", "flow-poster-three@test.com", "flow-poster-two@test.com");
+                var guest = SeedCustomers(setup, SystemCustomerRoleNames.Guests, "flow-poster-guest@test.com").Values.Single();
+                // Limited to another store, so the other forum flows never see these posts.
+                var group = new ForumGroup { Name = "Posts by customer", LimitedToStores = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+                var forum = new Forum { ForumGroup = group, Name = "Posts by customer", CreatedOnUtc = now, UpdatedOnUtc = now };
+
+                void AddPosts(Customer customer, int count)
+                {
+                    var topic = new ForumTopic { Forum = forum, Customer = customer, Subject = "Flow posts", TopicTypeId = (int)ForumTopicType.Normal, Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+                    for (var i = 0; i < count; i++)
+                    {
+                        setup.Add(new ForumPost { ForumTopic = topic, Customer = customer, Text = "Flow post", IPAddress = "", Published = true, CreatedOnUtc = now, UpdatedOnUtc = now });
+                    }
+                }
+
+                AddPosts(posters["flow-poster-one@test.com"], 1);
+                AddPosts(posters["flow-poster-three@test.com"], 3);
+                AddPosts(posters["flow-poster-two@test.com"], 2);
+                // Guests never show up, however much they post.
+                AddPosts(guest, 4);
+                setup.SaveChanges();
+
+                setup.Add(new StoreMapping { EntityName = "ForumGroup", EntityId = group.Id, StoreId = OtherStoreId });
+                setup.SaveChanges();
+            }
+
+            string[] Posters(int storeId, int minHitCount) => FacetUtility.GetCustomersByNumberOfPosts(Repo<ForumPost>(), Repo<StoreMapping>(), storeId, minHitCount)
+                .ToList()
+                .Select(x => x.Email)
+                .Where(x => x.StartsWith("flow-poster-"))
+                .ToArray();
+
+            // Most posts first, each customer once.
+            Assert.That(Posters(0, 1), Is.EqualTo(new[] { "flow-poster-three@test.com", "flow-poster-two@test.com", "flow-poster-one@test.com" }));
+            Assert.That(Posters(0, 2), Is.EqualTo(new[] { "flow-poster-three@test.com", "flow-poster-two@test.com" }));
+            Assert.That(Posters(OtherStoreId, 3), Is.EqualTo(new[] { "flow-poster-three@test.com" }));
+            Assert.That(Posters(_shop.StoreId, 1), Is.Empty);
+        }
+
+        [Test]
+        public void Customer_search_with_cart_lists_each_customer_once_by_latest_item()
+        {
+            Flow("CustomerService.SearchCustomers with a cart");
+            var s = CreateServices();
+            var now = DateTime.UtcNow;
+
+            using (var setup = CreateContextWithHooks())
+            {
+                var customers = SeedCustomers(setup, SystemCustomerRoleNames.Registered, "flow-cart-two@test.com", "flow-cart-one@test.com", "flow-cart-wishlist@test.com");
+
+                void AddItem(string email, ShoppingCartType type, int hoursAgo) => setup.Add(new ShoppingCartItem
+                {
+                    CustomerId = customers[email].Id, ProductId = _shop.TieredProductId, StoreId = _shop.StoreId, ShoppingCartType = type, Quantity = 1,
+                    CreatedOnUtc = now.AddHours(-hoursAgo), UpdatedOnUtc = now
+                });
+
+                // "two" has the newest item and an older one; "one" sits between them. The wishlist is newest of all.
+                AddItem("flow-cart-two@test.com", ShoppingCartType.ShoppingCart, 3);
+                AddItem("flow-cart-two@test.com", ShoppingCartType.ShoppingCart, 1);
+                AddItem("flow-cart-one@test.com", ShoppingCartType.ShoppingCart, 2);
+                AddItem("flow-cart-wishlist@test.com", ShoppingCartType.Wishlist, 0);
+                setup.SaveChanges();
+            }
+
+            var customerService = new CustomerService(Repo<Customer>(), Repo<CustomerRole>(), Repo<CustomerRoleMapping>(), Repo<GenericAttribute>(), Repo<RewardPointsHistory>(),
+                Repo<ShoppingCartItem>(), s.GenericAttributes, new Lazy<RewardPointsSettings>(() => new RewardPointsSettings()), s.Common,
+                new HttpContextAccessor { HttpContext = new DefaultHttpContext() }, Mock.Of<IUserAgent>(), new CustomerSettings(), new Lazy<IGdprTool>(Mock.Of<IGdprTool>));
+
+            IPagedList<Customer> Search(ShoppingCartType? type, int pageIndex = 0, int pageSize = 50) => customerService.SearchCustomers(new CustomerSearchQuery
+            {
+                OnlyWithCart = true, CartType = type, Email = "flow-cart-", PageIndex = pageIndex, PageSize = pageSize
+            });
+
+            Assert.That(Search(ShoppingCartType.ShoppingCart).Select(x => x.Email), Is.EqualTo(new[] { "flow-cart-two@test.com", "flow-cart-one@test.com" }));
+            Assert.That(Search(null).Select(x => x.Email), Is.EqualTo(new[] { "flow-cart-wishlist@test.com", "flow-cart-two@test.com", "flow-cart-one@test.com" }));
+
+            var page = Search(ShoppingCartType.ShoppingCart, 1, 1);
+            Assert.That(page.TotalCount, Is.EqualTo(2));
+            Assert.That(page.Select(x => x.Email), Is.EqualTo(new[] { "flow-cart-one@test.com" }));
+        }
+
+        #endregion
 
         /// <summary>
         /// Creates a service whose constructor takes many services the flow does not use. Each parameter, or the value of
