@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Security;
 using System.Text.Encodings.Web;
 using System.Threading.Tasks;
-using System.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
@@ -133,7 +133,7 @@ namespace SmartStore.Web.Framework.WebApi.Security
                 PublicKey = headPublicKey,
                 SecretKey = apiUser.SecretKey,
                 // Scheme and host as the client saw them, once UseForwardedHeaders has applied X-Forwarded-Proto/Host.
-                Url = HttpUtility.UrlDecode(Request.GetEncodedUrl().ToLower())
+                Url = WebUtility.UrlDecode(Request.GetEncodedUrl().ToLower())
             };
 
             var contentMd5 = await CreateContentMd5HashAsync();

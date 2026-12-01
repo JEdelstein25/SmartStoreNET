@@ -6,11 +6,9 @@
   </PropertyGroup>
 
   <!--
-    Code not yet ported to ASP.NET Core (section #16). Each task that ports a folder or file
-    removes its own line here.
+    Web API hosting that section #22 moves into the WebApi plugin (decision #139); excluded until then.
   -->
   <ItemGroup>
-    <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />
     <Compile Remove="WebApi/WebApiStartupTask.cs" />

@@ -14,6 +14,7 @@ using SmartStore.Services.Cms;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
 using SmartStore.Services.Themes;
+using SmartStore.Web.Framework.Filters;
 
 namespace SmartStore.Web.Framework.Theming
 {
@@ -25,9 +26,6 @@ namespace SmartStore.Web.Framework.Theming
 
     public class WebViewPageHelper
     {
-        // NotifyAttribute.NotificationsKey; NotifyAttribute moves to ASP.NET Core with the filters (#149).
-        internal const string NotificationsKey = "sm.notifications.all";
-
         private bool _initialized;
         private ActionContext _actionContext;
         private ViewContext _viewContext;
@@ -214,7 +212,7 @@ namespace SmartStore.Web.Framework.Theming
 
             if (_internalNotifications == null)
             {
-                string key = NotificationsKey;
+                string key = NotifyAttribute.NotificationsKey;
                 ICollection<NotifyEntry> entries;
 
                 var tempData = _viewContext?.TempData;

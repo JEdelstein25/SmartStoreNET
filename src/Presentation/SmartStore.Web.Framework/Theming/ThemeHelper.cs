@@ -143,8 +143,6 @@ namespace SmartStore.Web.Framework.Theming
                     // Bootstrap and other libaries may import SASS files without extension
                     return new StyleSheetResult { Path = path, IsSass = true };
                 }
-
-                // Extension-less style bundles (System.Web.Optimization's BundleTable) are left to the assets task (#155).
             }
 
             return null;
@@ -188,7 +186,6 @@ namespace SmartStore.Web.Framework.Theming
         public string Extension { get; set; }
         public bool IsCss { get; set; }
         public bool IsSass { get; set; }
-        public bool IsBundle { get; set; }
         public bool IsBaseImport { get; set; }
 
         public bool IsPreprocessor => IsSass;

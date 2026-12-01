@@ -20,7 +20,7 @@ namespace SmartStore.Web.Framework.Bundling
     /// Sass files compiled, relative CSS urls made absolute, and minified when <see cref="AssetOptimization"/> is on.
     /// </summary>
     /// <remarks>
-    /// Replaces System.Web.Optimization's bundle handler and BundleTransformer's transforms.
+    /// Replaces the bundle handler of ASP.NET Web Optimization (MVC 5) and BundleTransformer's transforms.
     /// Bundles without Sass are kept in <see cref="IMemoryCache"/> until one of their files changes;
     /// Sass files are cached by <see cref="IAssetCache"/>, per theme and store.
     /// </remarks>
