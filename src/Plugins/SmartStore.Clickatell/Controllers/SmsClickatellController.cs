@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Clickatell.Models;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Plugins;
@@ -11,6 +11,7 @@ using SmartStore.Web.Framework.Settings;
 namespace SmartStore.Clickatell.Controllers
 {
     [AdminAuthorize]
+    [Area("SmartStore.Clickatell")]
     public class SmsClickatellController : PluginControllerBase
     {
         private readonly IPluginFinder _pluginFinder;
@@ -21,7 +22,7 @@ namespace SmartStore.Clickatell.Controllers
         }
 
         [LoadSetting]
-        public ActionResult Configure(ClickatellSettings settings)
+        public IActionResult Configure(ClickatellSettings settings)
         {
             var model = new SmsClickatellModel();
             MiniMapper.Map(settings, model);
@@ -31,7 +32,7 @@ namespace SmartStore.Clickatell.Controllers
 
         [HttpPost, SaveSetting, FormValueRequired("save")]
         [ValidateAntiForgeryToken]
-        public ActionResult Configure(ClickatellSettings settings, SmsClickatellModel model)
+        public IActionResult Configure(ClickatellSettings settings, SmsClickatellModel model)
         {
             if (!ModelState.IsValid)
             {
@@ -48,7 +49,7 @@ namespace SmartStore.Clickatell.Controllers
 
         [HttpPost, ActionName("Configure"), FormValueRequired("test-sms")]
         [ValidateAntiForgeryToken]
-        public ActionResult TestSms(SmsClickatellModel model)
+        public IActionResult TestSms(SmsClickatellModel model)
         {
             try
             {

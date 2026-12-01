@@ -1,19 +1,17 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.Clickatell
 {
     public partial class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            routes.MapRoute("SmartStore.Clickatell",
-                 "Plugins/SmartStore.Clickatell/{action}",
-                 new { controller = "SmsClickatell", action = "Configure" },
-                 new[] { "SmartStore.Clickatell.Controllers" }
-            )
-            .DataTokens["area"] = ClickatellSmsProvider.SystemName;
+            routes.MapAreaControllerRoute("SmartStore.Clickatell",
+                ClickatellSmsProvider.SystemName,
+                "Plugins/SmartStore.Clickatell/{action=Configure}",
+                new { controller = "SmsClickatell" });
         }
 
         public int Priority => 0;
