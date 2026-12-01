@@ -1,15 +1,15 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Security;
 using SmartStore.Services.Catalog;
 using SmartStore.Services.Seo;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.OData
 {
@@ -23,7 +23,7 @@ namespace SmartStore.WebApi.Controllers.OData
             _urlRecordService = urlRecordService;
         }
 
-        protected override IQueryable<Manufacturer> GetEntitySet()
+        protected internal override IQueryable<Manufacturer> GetEntitySet()
         {
             var query =
                 from x in Repository.Table
@@ -35,27 +35,27 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Create)]
-        public IHttpActionResult Post(Manufacturer entity)
+        public IActionResult Post([FromBody] Manufacturer entity)
         {
             var result = Insert(entity, () =>
             {
@@ -72,7 +72,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Update)]
-        public async Task<IHttpActionResult> Put(int key, Manufacturer entity)
+        public async Task<IActionResult> Put(int key, [FromBody] Manufacturer entity)
         {
             var result = await UpdateAsync(entity, key, () =>
             {
@@ -89,7 +89,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<Manufacturer> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<Manufacturer> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity =>
             {
@@ -105,7 +105,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Delete)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteManufacturer(entity));
             return result;
@@ -115,7 +115,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Manufacturer.Read)]
-        public IHttpActionResult GetAppliedDiscounts(int key)
+        public IActionResult GetAppliedDiscounts(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.AppliedDiscounts));
         }
