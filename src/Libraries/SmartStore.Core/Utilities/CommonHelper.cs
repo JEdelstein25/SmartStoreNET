@@ -6,7 +6,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Runtime.Serialization.Formatters.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
@@ -408,7 +407,6 @@ namespace SmartStore.Utilities
                 return 0;
 
             var type = obj.GetType();
-            var genericArguments = type.GetGenericArguments();
 
             long size = 0;
 
@@ -461,37 +459,15 @@ namespace SmartStore.Utilities
 
                 instanceLookup.Add(obj);
 
-                var serialized = false;
-
-                if (type.IsSerializable && genericArguments.All(x => x.IsSerializable))
+                var json = JsonConvert.SerializeObject(obj, new JsonSerializerSettings
                 {
-                    try
-                    {
-                        using (var s = new MemoryStream())
-                        {
-                            var formatter = new BinaryFormatter();
-                            formatter.Serialize(s, obj);
-                            size = s.Length;
-
-                            serialized = true;
-                        }
-                    }
-                    catch { }
-                }
-
-                if (!serialized)
-                {
-                    // Serialization failed or is not supported: make JSON.
-                    var json = JsonConvert.SerializeObject(obj, new JsonSerializerSettings
-                    {
-                        ContractResolver = SmartContractResolver.Instance,
-                        DateFormatHandling = DateFormatHandling.IsoDateFormat,
-                        DateTimeZoneHandling = DateTimeZoneHandling.Utc,
-                        MaxDepth = 10,
-                        ReferenceLoopHandling = ReferenceLoopHandling.Ignore
-                    });
-                    size = Encoding.Default.GetByteCount(json);
-                }
+                    ContractResolver = SmartContractResolver.Instance,
+                    DateFormatHandling = DateFormatHandling.IsoDateFormat,
+                    DateTimeZoneHandling = DateTimeZoneHandling.Utc,
+                    MaxDepth = 10,
+                    ReferenceLoopHandling = ReferenceLoopHandling.Ignore
+                });
+                size = Encoding.Default.GetByteCount(json);
             }
 
             return size;

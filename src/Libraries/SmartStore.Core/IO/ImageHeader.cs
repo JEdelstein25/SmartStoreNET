@@ -10,8 +10,7 @@ namespace SmartStore.Core.IO
 {
     /// <summary>
     /// Taken from http://stackoverflow.com/questions/111345/getting-image-dimensions-without-reading-the-entire-file/111349
-    /// Minor improvements including supporting unsigned 16-bit integers when decoding Jfif and added logic
-    /// to load the image using new Bitmap if reading the headers fails
+    /// Minor improvements including supporting unsigned 16-bit integers when decoding Jfif
     /// </summary>
     public static class ImageHeader
     {
@@ -95,8 +94,6 @@ namespace SmartStore.Core.IO
         {
             Guard.NotNull(input, nameof(input));
 
-            var gdip = false;
-
             if (!input.CanSeek || input.Length == 0)
             {
                 return Size.Empty;
@@ -104,12 +101,6 @@ namespace SmartStore.Core.IO
 
             try
             {
-                //if (mime == "image/jpeg")
-                //{
-                //	// Reading JPEG header does not work reliably
-                //	gdip = true;
-                //	return GetDimensionsByGdip(input);
-                //}
                 if (mime == "image/svg+xml")
                 {
                     return GetDimensionsFromSvg(input);
@@ -118,25 +109,6 @@ namespace SmartStore.Core.IO
                 using (var reader = new BinaryReader(input, Encoding.Unicode, true))
                 {
                     return GetDimensions(reader);
-                }
-            }
-            catch (Exception ex)
-            {
-                if (gdip)
-                {
-                    throw ex;
-                }
-
-                // something went wrong with fast image access,
-                // so get original size the classic way
-                try
-                {
-                    input.Seek(0, SeekOrigin.Begin);
-                    return GetDimensionsByGdip(input);
-                }
-                catch
-                {
-                    throw ex;
                 }
             }
             finally
@@ -182,14 +154,6 @@ namespace SmartStore.Core.IO
             }
 
             throw new UnknownImageFormatException("binaryReader");
-        }
-
-        private static Size GetDimensionsByGdip(Stream input)
-        {
-            using (var b = Image.FromStream(input, false, false))
-            {
-                return new Size(b.Width, b.Height);
-            }
         }
 
         private static Size GetDimensionsFromSvg(Stream input)

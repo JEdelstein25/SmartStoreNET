@@ -1,5 +1,5 @@
-﻿using System.IO;
-using SmartStore.Core.IO;
+using System;
+using System.IO;
 
 namespace SmartStore
 {
@@ -12,7 +12,7 @@ namespace SmartStore
         /// <returns><code>true</code> if the entry is a symbolic link, <code>false</code> otherwise.</returns>
         public static bool IsSymbolicLink(this FileSystemInfo fsi)
         {
-            return SymbolicLink.IsSymbolicLink(fsi, out _);
+            return IsSymbolicLink(fsi, out _);
         }
 
         /// <summary>
@@ -23,7 +23,24 @@ namespace SmartStore
         /// <returns><code>true</code> if the entry is a symbolic link, <code>false</code> otherwise.</returns>
         public static bool IsSymbolicLink(this FileSystemInfo fsi, out string finalPathName)
         {
-            return SymbolicLink.IsSymbolicLink(fsi, out finalPathName);
+            Guard.NotNull(fsi, nameof(fsi));
+
+            finalPathName = null;
+
+            // FileSystemInfo.Exists has some problems with symbolic links
+            var exists = (fsi is DirectoryInfo)
+                ? Directory.Exists(fsi.FullName)
+                : File.Exists(fsi.FullName);
+
+            if (!exists || fsi.LinkTarget == null)
+                return false;
+
+            var target = GetFinalPathName(fsi);
+            if (string.Equals(Path.TrimEndingDirectorySeparator(target), Path.TrimEndingDirectorySeparator(fsi.FullName), StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            finalPathName = target;
+            return true;
         }
 
         /// <summary>
@@ -33,7 +50,9 @@ namespace SmartStore
         /// <returns>The path to the target.</returns>
         public static string GetFinalPathName(this FileSystemInfo fsi)
         {
-            return SymbolicLink.GetFinalPathName(fsi.FullName);
+            Guard.NotNull(fsi, nameof(fsi));
+
+            return fsi.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? fsi.FullName;
         }
     }
 }
