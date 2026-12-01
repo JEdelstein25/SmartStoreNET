@@ -47,7 +47,7 @@ namespace SmartStore.Data.Tests.Legacy
                 Assert.That(orders.Table.Count(), Is.EqualTo(60));
 
                 // Load every row with its main relations, so each mapped column and navigation is read once.
-                var allProducts = products.Expand(products.TableUntracked, x => x.ProductCategories).ToList();
+                var allProducts = products.TableUntracked.Include(x => x.ProductCategories).ToList();
                 Assert.That(allProducts.Select(x => x.Name), Has.All.Not.Empty);
 
                 var allCustomers = customers.TableUntracked
