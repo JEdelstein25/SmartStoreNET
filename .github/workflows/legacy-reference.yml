@@ -94,7 +94,7 @@ jobs:
             DataProvider = 'sqlserver'; SqlConnectionInfo = 'sqlconnectioninfo_raw'
             DatabaseConnectionString = "Data Source=$env:SQL_INSTANCE;Initial Catalog=$env:DB_NAME;Integrated Security=True;MultipleActiveResultSets=True"
             SqlServerCreateDatabase = 'true'; SqlAuthenticationType = 'windowsauthentication'
-            InstallSampleData = 'true'; PrimaryLanguage = 'en'; MediaStorage = 'db'
+            InstallSampleData = 'true'; PrimaryLanguage = 'en-US'; MediaStorage = 'db'
           }
           $r = Invoke-RestMethod "$env:SHOP_URL/install/install" -Method Post -Body $form -WebSession $session -TimeoutSec 1800
           $r | ConvertTo-Json -Depth 4
