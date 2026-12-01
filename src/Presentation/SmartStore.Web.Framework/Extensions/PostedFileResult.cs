@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.IO;
 
 namespace SmartStore
@@ -9,7 +9,7 @@ namespace SmartStore
     public class PostedFileResult
     {
         private static readonly Regex s_ImageTypes = new Regex(@"(.*?)\.(gif|jpg|jpeg|jpe|jfif|pjpeg|pjp|png|tiff|tif|bmp|ico|svg)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        private readonly HttpPostedFileBase _httpFile;
+        private readonly IFormFile _httpFile;
 
         private string _contentType;
         private string _fileName;
@@ -18,7 +18,7 @@ namespace SmartStore
         private bool? _isImage;
         private byte[] _buffer;
 
-        public PostedFileResult(HttpPostedFileBase httpFile)
+        public PostedFileResult(IFormFile httpFile)
         {
             Guard.NotNull(httpFile, nameof(httpFile));
 
@@ -28,7 +28,7 @@ namespace SmartStore
             this.BatchId = Guid.NewGuid();
         }
 
-        public HttpPostedFileBase File => _httpFile;
+        public IFormFile File => _httpFile;
 
         public DateTime TimeStamp
         {
@@ -109,9 +109,14 @@ namespace SmartStore
             }
         }
 
-        public int Size => _httpFile.ContentLength;
+        public long Size => _httpFile.Length;
 
-        public Stream Stream => _httpFile.InputStream;
+        private Stream _stream;
+
+        /// <summary>
+        /// The uploaded file content. Opened once, so repeated reads share one stream as with the former InputStream.
+        /// </summary>
+        public Stream Stream => _stream ??= _httpFile.OpenReadStream();
 
         public byte[] Buffer
         {
@@ -119,7 +124,7 @@ namespace SmartStore
             {
                 if (_buffer == null)
                 {
-                    _buffer = _httpFile.InputStream.ToByteArray();
+                    _buffer = Stream.ToByteArray();
                 }
 
                 return _buffer;

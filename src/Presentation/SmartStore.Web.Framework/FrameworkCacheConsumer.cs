@@ -1,6 +1,5 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Web;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -12,7 +11,6 @@ using SmartStore.Core.Domain.Themes;
 using SmartStore.Core.Events;
 using SmartStore.Core.Themes;
 using SmartStore.Utilities;
-using SmartStore.Web.Framework.Theming.Assets;
 
 namespace SmartStore.Web.Framework
 {
@@ -39,21 +37,20 @@ namespace SmartStore.Web.Framework
         public const string CUSTOMERROLES_TAX_DISPLAY_TYPES_PATTERN_KEY = "fw:customerroles:taxdisplaytypes*";
 
         private readonly ICacheManager _cacheManager;
-        private readonly IAssetCache _assetCache;
 
         // Item1 = ThemeName, Item2 = StoreId
         private HashSet<Tuple<string, int>> _themeScopes;
 
-        public FrameworkCacheConsumer(ICacheManager cacheManager, IAssetCache assetCache)
+        public FrameworkCacheConsumer(ICacheManager cacheManager)
         {
             _cacheManager = cacheManager;
-            _assetCache = assetCache;
         }
 
         public void HandleEvent(ThemeTouchedEvent eventMessage)
         {
+            // The theme key is the prefix of every store key of the theme ("fw:themevars-{theme}-{store}").
             var cacheKey = BuildThemeVarsCacheKey(eventMessage.ThemeName, 0);
-            HttpRuntime.Cache.RemoveByPattern(cacheKey);
+            _cacheManager.RemoveByPattern(cacheKey + "*");
         }
 
         public override void OnAfterSave(IHookedEntity entry)
@@ -102,7 +99,7 @@ namespace SmartStore.Web.Framework
 
             foreach (var scope in _themeScopes)
             {
-                HttpRuntime.Cache.Remove(BuildThemeVarsCacheKey(scope.Item1 /* ThemeName */, scope.Item2 /* StoreId */));
+                _cacheManager.Remove(BuildThemeVarsCacheKey(scope.Item1 /* ThemeName */, scope.Item2 /* StoreId */));
             }
 
             _themeScopes.Clear();
@@ -117,10 +114,10 @@ namespace SmartStore.Web.Framework
         {
             if (storeId > 0)
             {
-                return HttpRuntime.Cache.BuildScopedKey(THEMEVARS_KEY.FormatInvariant(themeName, storeId));
+                return THEMEVARS_KEY.FormatInvariant(themeName, storeId);
             }
 
-            return HttpRuntime.Cache.BuildScopedKey(THEMEVARS_THEME_KEY.FormatInvariant(themeName));
+            return THEMEVARS_THEME_KEY.FormatInvariant(themeName);
         }
 
         #endregion

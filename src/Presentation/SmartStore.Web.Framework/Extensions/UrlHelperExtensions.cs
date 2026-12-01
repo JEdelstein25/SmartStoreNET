@@ -1,5 +1,5 @@
-﻿using System.Runtime.CompilerServices;
-using System.Web.Mvc;
+using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Cms;
 using SmartStore.Services.Media;
@@ -9,7 +9,7 @@ namespace SmartStore.Web.Framework
 {
     public static class UrlHelperExtensions
     {
-        public static string LogOn(this UrlHelper urlHelper, string returnUrl)
+        public static string LogOn(this IUrlHelper urlHelper, string returnUrl)
         {
             if (!string.IsNullOrEmpty(returnUrl))
             {
@@ -19,7 +19,7 @@ namespace SmartStore.Web.Framework
             return urlHelper.Action("Login", "Customer", new { area = "" });
         }
 
-        public static string LogOff(this UrlHelper urlHelper, string returnUrl)
+        public static string LogOff(this IUrlHelper urlHelper, string returnUrl)
         {
             if (!string.IsNullOrEmpty(returnUrl))
             {
@@ -29,12 +29,12 @@ namespace SmartStore.Web.Framework
             return urlHelper.Action("Logout", "Customer", new { area = "" });
         }
 
-        public static string Referrer(this UrlHelper urlHelper, string fallbackUrl = "")
+        public static string Referrer(this IUrlHelper urlHelper, string fallbackUrl = "")
         {
-            var request = urlHelper.RequestContext.HttpContext.Request;
-            if (request.UrlReferrer != null && request.UrlReferrer.ToString().HasValue())
+            var referrer = urlHelper.ActionContext.HttpContext.Request.Headers.Referer.ToString();
+            if (referrer.HasValue())
             {
-                return request.UrlReferrer.ToString();
+                return referrer;
             }
 
             return fallbackUrl;
@@ -50,7 +50,7 @@ namespace SmartStore.Web.Framework
         /// - the requested page does not exist.
         /// - the current user has no permission to acces the page.
         /// </remarks>
-        public static string Topic(this UrlHelper urlHelper, string systemName, bool popup = false)
+        public static string Topic(this IUrlHelper urlHelper, string systemName, bool popup = false)
         {
             Guard.NotEmpty(systemName, nameof(systemName));
 
@@ -72,7 +72,7 @@ namespace SmartStore.Web.Framework
         /// <remarks>
         /// This method returns an empty string if the requested page does not exist.
         /// </remarks>
-        public static string TopicLabel(this UrlHelper urlHelper, string systemName)
+        public static string TopicLabel(this IUrlHelper urlHelper, string systemName)
         {
             Guard.NotEmpty(systemName, nameof(systemName));
 
@@ -89,7 +89,7 @@ namespace SmartStore.Web.Framework
         /// - the requested entity does not exist.
         /// - the current user has no permission to acces the entity.
         /// </remarks>
-        public static string Entity(this UrlHelper urlHelper, string expression)
+        public static string Entity(this IUrlHelper urlHelper, string expression)
         {
             Guard.NotEmpty(expression, nameof(expression));
 
@@ -113,7 +113,7 @@ namespace SmartStore.Web.Framework
         /// <remarks>
         /// This method returns an empty string if the requested entity does not exist.
         /// </remarks>
-        public static string EntityLabel(this UrlHelper urlHelper, string expression)
+        public static string EntityLabel(this IUrlHelper urlHelper, string expression)
         {
             Guard.NotEmpty(expression, nameof(expression));
 
@@ -131,25 +131,25 @@ namespace SmartStore.Web.Framework
         #region Media
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Media(this UrlHelper urlHelper, int? fileId, int thumbnailSize = 0, string host = null, bool doFallback = true)
+        public static string Media(this IUrlHelper urlHelper, int? fileId, int thumbnailSize = 0, string host = null, bool doFallback = true)
         {
             return EngineContext.Current.Resolve<IMediaService>().GetUrl(fileId, thumbnailSize, host, doFallback);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Media(this UrlHelper urlHelper, MediaFileInfo file, int thumbnailSize = 0, string host = null, bool doFallback = true)
+        public static string Media(this IUrlHelper urlHelper, MediaFileInfo file, int thumbnailSize = 0, string host = null, bool doFallback = true)
         {
             return EngineContext.Current.Resolve<IMediaService>().GetUrl(file, thumbnailSize, host, doFallback);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Media(this UrlHelper urlHelper, int? fileId, ProcessImageQuery query, string host = null, bool doFallback = true)
+        public static string Media(this IUrlHelper urlHelper, int? fileId, ProcessImageQuery query, string host = null, bool doFallback = true)
         {
             return EngineContext.Current.Resolve<IMediaService>().GetUrl(fileId, query, host, doFallback);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string Media(this UrlHelper urlHelper, MediaFileInfo file, ProcessImageQuery query, string host = null, bool doFallback = true)
+        public static string Media(this IUrlHelper urlHelper, MediaFileInfo file, ProcessImageQuery query, string host = null, bool doFallback = true)
         {
             return EngineContext.Current.Resolve<IMediaService>().GetUrl(file, query, host, doFallback);
         }
