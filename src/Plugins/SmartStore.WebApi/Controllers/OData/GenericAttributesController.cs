@@ -1,10 +1,10 @@
-﻿using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Services.Common;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.OData
 {
@@ -13,44 +13,44 @@ namespace SmartStore.WebApi.Controllers.OData
     public class GenericAttributesController : WebApiEntityController<GenericAttribute, IGenericAttributeService>
     {
         [WebApiQueryable]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Post(GenericAttribute entity)
+        public IActionResult Post([FromBody] GenericAttribute entity)
         {
             var result = Insert(entity, () => Service.InsertAttribute(entity));
             return result;
         }
 
         [WebApiQueryable]
-        public async Task<IHttpActionResult> Put(int key, GenericAttribute entity)
+        public async Task<IActionResult> Put(int key, [FromBody] GenericAttribute entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateAttribute(entity));
             return result;
         }
 
         [WebApiQueryable]
-        public async Task<IHttpActionResult> Patch(int key, Delta<GenericAttribute> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<GenericAttribute> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateAttribute(entity));
             return result;
         }
 
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteAttribute(entity));
             return result;

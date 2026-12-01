@@ -166,7 +166,7 @@ namespace SmartStore.Web.Framework.UI
             {
                 try
                 {
-                    return urlHelper.RouteUrl(navigatable.RouteName, routeValues);
+                    return urlHelper.RouteUrl(navigatable.RouteName, WithRouteDefaults(urlHelper, navigatable.RouteName, routeValues));
                 }
                 catch
                 {
@@ -232,6 +232,45 @@ namespace SmartStore.Web.Framework.UI
             }
 
             return str;
+        }
+
+        /// <summary>
+        /// Adds the area and controller a named route fixes (every endpoint of the route has the same one, as in a plugin's
+        /// <c>Plugins/MyPlugin/{action}</c> route) as explicit values, as MVC 5 took them from the route's defaults.
+        /// Otherwise the ambient area of the page, such as "Admin", fails the route's area constraint and no URL is generated.
+        /// Values the route takes from parameters, such as <c>{controller}</c>, keep coming from the ambient values.
+        /// </summary>
+        private static RouteValueDictionary WithRouteDefaults(IUrlHelper urlHelper, string routeName, RouteValueDictionary routeValues)
+        {
+            var addressScheme = urlHelper.ActionContext.HttpContext.RequestServices?.GetService<IEndpointAddressScheme<RouteValuesAddress>>();
+            if (addressScheme == null)
+            {
+                return routeValues;
+            }
+
+            var endpoints = addressScheme.FindEndpoints(new RouteValuesAddress { RouteName = routeName }).OfType<RouteEndpoint>().ToList();
+            if (endpoints.Count == 0)
+            {
+                return routeValues;
+            }
+
+            RouteValueDictionary values = null;
+            foreach (var key in new[] { "area", "controller" })
+            {
+                if (routeValues.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                endpoints[0].RoutePattern.RequiredValues.TryGetValue(key, out var value);
+                if (value is string str && str.Length > 0 && endpoints.All(x => x.RoutePattern.RequiredValues.TryGetValue(key, out var other) && Equals(other, value)))
+                {
+                    values ??= new RouteValueDictionary(routeValues);
+                    values[key] = value;
+                }
+            }
+
+            return values ?? routeValues;
         }
 
         private static void SetAction(INavigatable navigatable, string actionName, string controllerName, RouteValueDictionary routeValues)
