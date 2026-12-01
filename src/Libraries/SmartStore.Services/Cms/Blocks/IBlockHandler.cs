@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Services.Cms.Blocks
 {
@@ -52,8 +53,8 @@ namespace SmartStore.Services.Cms.Blocks
         /// </summary>
         /// <param name="element">The block element to render.</param>
         /// <param name="templates">A list of template names. The first valid template will be used for rendering.</param>
-        /// <param name="htmlHeper">Html helper instance.</param>
-        void Render(IBlockContainer element, IEnumerable<string> templates, HtmlHelper htmlHeper);
+        /// <param name="htmlHelper">Html helper instance. The result is written to its view context's writer.</param>
+        Task RenderAsync(IBlockContainer element, IEnumerable<string> templates, IHtmlHelper htmlHelper);
 
         /// <summary>
         /// Called after the entity has been saved to the database to perform operations which require an entity id (e.g. localization stuff).
@@ -78,8 +79,8 @@ namespace SmartStore.Services.Cms.Blocks
         /// </summary>
         /// <param name="element">The block element to render.</param>
         /// <param name="templates">A list of valid template names. The first valid template will be used for rendering.</param>
-        /// <param name="htmlHeper">Html helper instance.</param>
-        IHtmlString ToHtmlString(IBlockContainer element, IEnumerable<string> templates, HtmlHelper htmlHelper);
+        /// <param name="htmlHelper">Html helper instance.</param>
+        Task<IHtmlContent> ToHtmlStringAsync(IBlockContainer element, IEnumerable<string> templates, IHtmlHelper htmlHelper);
     }
 
     /// <summary>

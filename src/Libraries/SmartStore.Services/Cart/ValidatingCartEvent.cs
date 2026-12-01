@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Orders;
 
@@ -23,6 +23,6 @@ namespace SmartStore.Services.Cart
 
         public IList<string> Warnings { get; set; }
 
-        public ActionResult Result { get; set; }
+        public IActionResult Result { get; set; }
     }
 }

@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Blogs;
@@ -39,7 +40,8 @@ namespace SmartStore.Services.Cms
         protected readonly IAclService _aclService;
         protected readonly IStoreMappingService _storeMappingService;
         protected readonly ITopicService _topicService;
-        protected readonly UrlHelper _urlHelper;
+        protected readonly LinkGenerator _linkGenerator;
+        protected readonly IHttpContextAccessor _httpContextAccessor;
 
         public LinkResolver(
             ICommonServices services,
@@ -48,7 +50,8 @@ namespace SmartStore.Services.Cms
             IAclService aclService,
             IStoreMappingService storeMappingService,
             ITopicService topicService,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _services = services;
             _urlRecordService = urlRecordService;
@@ -56,7 +59,8 @@ namespace SmartStore.Services.Cms
             _aclService = aclService;
             _storeMappingService = storeMappingService;
             _topicService = topicService;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public DbQuerySettings QuerySettings { get; set; } = DbQuerySettings.Default;
@@ -91,7 +95,8 @@ namespace SmartStore.Services.Cms
                 var url = d.Value.ToString();
                 if (url.EmptyNull().StartsWith("~"))
                 {
-                    url = VirtualPathUtility.ToAbsolute(url);
+                    // ~/path > {PathBase}/path
+                    url = GetPathBase(storeId) + url.Substring(1);
                 }
                 d.Link = d.Label = url;
             }
@@ -253,6 +258,26 @@ namespace SmartStore.Services.Cms
             return true;
         }
 
+        /// <summary>
+        /// Gets the application's path base from the current request or, without a request (e.g. in background tasks), from the store URL.
+        /// </summary>
+        private PathString GetPathBase(int storeId)
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext != null)
+            {
+                return httpContext.Request.PathBase;
+            }
+
+            var storeUrl = _services.StoreService.GetStoreById(storeId)?.Url;
+            if (storeUrl.HasValue() && Uri.TryCreate(storeUrl, UriKind.Absolute, out var uri))
+            {
+                return new PathString(uri.AbsolutePath.TrimEnd('/').NullEmpty());
+            }
+
+            return PathString.Empty;
+        }
+
         protected virtual string GetLocalized(int entityId, string localeKeyGroup, string localeKey, int languageId, string defaultValue)
         {
             return _localizedEntityService.GetLocalizedValue(languageId, entityId, localeKeyGroup, localeKey).NullEmpty() ?? defaultValue.NullEmpty();
@@ -395,7 +420,12 @@ namespace SmartStore.Services.Cms
                 data.Slug = _urlRecordService.GetActiveSlug(data.Id, entityName, languageId).NullEmpty() ?? _urlRecordService.GetActiveSlug(data.Id, entityName, 0);
                 if (!string.IsNullOrEmpty(data.Slug))
                 {
-                    data.Link = _urlHelper.RouteUrl(entityName, new { SeName = data.Slug });
+                    var httpContext = _httpContextAccessor.HttpContext;
+                    var routeValues = new RouteValueDictionary(new { SeName = data.Slug });
+
+                    data.Link = httpContext != null
+                        ? _linkGenerator.GetPathByRouteValues(httpContext, entityName, routeValues)
+                        : _linkGenerator.GetPathByRouteValues(entityName, routeValues, GetPathBase(storeId));
                 }
             }
             else
