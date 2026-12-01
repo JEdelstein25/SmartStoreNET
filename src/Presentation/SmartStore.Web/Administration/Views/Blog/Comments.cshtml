@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
-@{
+﻿@{
 	int? filterByBlogPostId = ViewBag.FilterByBlogPostId;
 
     ViewBag.Title = T("Admin.ContentManagement.Blog.Comments").Text;
@@ -15,7 +14,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<BlogCommentModel>()
+	@(Html.SmartStore().Grid<BlogCommentModel>()
         .Name("comments-grid")
         .DataKeys(x =>
         {
@@ -25,9 +24,9 @@
         {
             columns.Bound(x => x.Id);
             columns.Bound(x => x.BlogPostTitle)
-                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Blog/Edit/") + "<#= BlogPostId #>\"><#= BlogPostTitle #></a>");
+                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Blog/Edit/") + "<#= BlogPostId #>\"><#: BlogPostTitle #></a>");
             columns.Bound(x => x.CustomerId)
-                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#= CustomerName #></a>");
+                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: CustomerName #></a>");
             columns.Bound(x => x.Comment)
                 .Encoded(false);
             columns.Bound(x => x.IpAddress);

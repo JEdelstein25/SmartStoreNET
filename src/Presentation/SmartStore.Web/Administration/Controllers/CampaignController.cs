@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Messages;
 using SmartStore.Core.Domain.Messages;
 using SmartStore.Core.Security;
@@ -10,7 +10,7 @@ using SmartStore.Services.Stores;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -59,7 +59,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Campaign.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -76,10 +76,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = campaigns.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Promotion.Campaign.Create)]

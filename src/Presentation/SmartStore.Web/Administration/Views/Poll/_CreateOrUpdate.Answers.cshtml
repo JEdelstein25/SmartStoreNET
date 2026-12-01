@@ -1,0 +1,49 @@
+﻿@model PollModel
+    @if (Model.Id > 0)
+    {
+        <div>
+            @* The grid posts one data key (Id); the poll id is in the binding URLs. *@
+            @(Html.SmartStore().Grid<PollAnswerModel>()
+                    .Name("answers-grid")
+                    .DataKeys(x =>
+                    {
+                        x.Add(y => y.Id).RouteKey("Id");
+                    })
+                    .Columns(columns =>
+                    {
+                        columns.Bound(x => x.Name)
+                            .Width("60%");
+                        columns.Bound(x => x.NumberOfVotes)
+                            .ReadOnly()
+                            .Width("10%")
+                            .Centered();
+                        columns.Bound(x => x.DisplayOrder1)
+                            .Width("10%")
+                            .Centered();
+                        columns.Command(commands =>
+                        {
+                            commands.Edit().Localize(T);
+                            commands.Delete().Localize(T);
+                        })
+                        .Width("20%")
+                        .HtmlAttributes(new { align = "right" }); ;
+                    })
+                    .ToolBar(x => x.Insert())
+                    .Editable(x =>
+                    {
+                        x.Mode(GridEditMode.InLine);
+                    })
+                    .DataBinding(dataBinding =>
+                    {
+                        dataBinding.Ajax().Select("PollAnswers", "Poll", new { pollId = Model.Id })
+                            .Update("PollAnswerUpdate", "Poll")
+                            .Delete("PollAnswerDelete", "Poll")
+                            .Insert("PollAnswerAdd", "Poll", new { pollId = Model.Id });
+                    })
+                    .EnableCustomBinding(true))
+        </div>
+    }
+    else
+    {
+        @T("Admin.ContentManagement.Polls.Answers.SaveBeforeEdit")
+    }

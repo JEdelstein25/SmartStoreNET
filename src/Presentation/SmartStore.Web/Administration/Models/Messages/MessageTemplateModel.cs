@@ -1,9 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
-using System.Web.Script.Serialization;
+using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using Newtonsoft.Json;
 using SmartStore.Collections;
 using SmartStore.Web.Framework;
@@ -22,35 +21,29 @@ namespace SmartStore.Admin.Models.Messages
         }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.AllowedTokens")]
-        [ScriptIgnore, JsonIgnore]
+        [JsonIgnore]
         public TreeNode<string> TokensTree { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.System.QueuedEmails.Fields.To")]
-        [AllowHtml]
         public string To { get; set; }
 
         [SmartResourceDisplayName("Admin.System.QueuedEmails.Fields.ReplyTo")]
-        [AllowHtml]
         public string ReplyTo { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.AllowedTokens")]
-        [ScriptIgnore, JsonIgnore]
+        [JsonIgnore]
         public string LastModelTree { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.BccEmailAddresses")]
-        [AllowHtml]
         public string BccEmailAddresses { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.Subject")]
-        [AllowHtml]
         public string Subject { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.Body")]
-        [AllowHtml]
         public string Body { get; set; }
 
         [SmartResourceDisplayName("Common.Active")]
@@ -92,23 +85,18 @@ namespace SmartStore.Admin.Models.Messages
         public int LanguageId { get; set; }
 
         [SmartResourceDisplayName("Admin.System.QueuedEmails.Fields.To")]
-        [AllowHtml]
         public string To { get; set; }
 
         [SmartResourceDisplayName("Admin.System.QueuedEmails.Fields.ReplyTo")]
-        [AllowHtml]
         public string ReplyTo { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.BccEmailAddresses")]
-        [AllowHtml]
         public string BccEmailAddresses { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.Subject")]
-        [AllowHtml]
         public string Subject { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.Body")]
-        [AllowHtml]
         public string Body { get; set; }
 
         [SmartResourceDisplayName("Admin.ContentManagement.MessageTemplates.Fields.EmailAccount")]

@@ -46,6 +46,11 @@
 		}
 		_.delay(preservePreviewModel, 45000);
 
+		$('#testmail-form').on('submit', function (e) {
+			e.preventDefault();
+			$.ajax({ url: this.action, type: 'POST', data: $(this).serialize(), complete: onTestMailSent });
+		});
+
 		$('.testmail-toggle').on('click', function (e) {
 			$('.testmail-message').addClass('d-none');
 			$('.testmail-form').removeClass('d-none');
@@ -82,7 +87,8 @@
 					<span>@T("Admin.MessageTemplate.Preview.SendTestMail")</span>
 				</button>
 				<div class="dropdown-menu dropdown-menu-right" style="width: 500px">
-					@using (Ajax.BeginForm("SendTestMail", "MessageTemplate", null, new AjaxOptions { HttpMethod = "POST", OnComplete = "onTestMailSent" }, new { @class = "px-4 py-3" }))
+					@* Replaces MVC 5's Ajax.BeginForm: the script above posts the form with AJAX. *@
+					@using (Html.BeginForm("SendTestMail", "MessageTemplate", FormMethod.Post, new { id = "testmail-form", @class = "px-4 py-3" }))
 					{
 						<div class="input-group testmail-form">
 							<input type="hidden" name="token" value="@Model.Token" />

@@ -1,5 +1,4 @@
 ﻿@model NewsLetterSubscriptionListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.Promotions.newsLetterSubscriptions").Text;
 }
@@ -40,7 +39,9 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<NewsLetterSubscriptionModel>(Model.NewsLetterSubscriptions.Data)
+	@(Html.SmartStore().Grid<NewsLetterSubscriptionModel>()
+		.BindTo(Model.NewsLetterSubscriptions.Data.Cast<NewsLetterSubscriptionModel>())
+		.Total(Model.NewsLetterSubscriptions.Total)
 		.Name("newsLetterSubscriptions-grid")
 		.DataKeys(x =>
 		{
@@ -51,7 +52,6 @@
 			columns.Bound(x => x.Email)
 				.Width(500);
 			columns.Bound(x => x.Active)
-				.Template(item => Html.SymbolForBool(item.Active))
 				.ClientTemplate(Html.SymbolForBool("Active"))
 				.Centered()
 				.Width(100);
@@ -69,7 +69,8 @@
 			.HtmlAttributes(new { align = "right", @class = "omega" })
 			.Width(220);
 		})
-		.Pageable(settings => settings.Total(Model.NewsLetterSubscriptions.Total).PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
+		.Editable(editing => editing.Mode(GridEditMode.InLine))
+		.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 		.DataBinding(dataBinding => dataBinding.Ajax()
 			.Select("SubscriptionList", "NewsLetterSubscription")
 			.Update("SubscriptionUpdate", "NewsLetterSubscription")
@@ -83,7 +84,7 @@
 <script>
     $(function() {
         $('#search-newsLetterSubscriptions').click(function () {
-            var grid = $('#newsLetterSubscriptions-grid').data('tGrid');
+            var grid = $('#newsLetterSubscriptions-grid').data('smartGrid');
             grid.currentPage = 1; //new search. Set page size to 1
             grid.ajaxRequest();
             return false;
@@ -100,7 +101,7 @@
     }
 
     function grid_onError(e) {
-        alert(e.XMLHttpRequest.responseText);
+        alert(getAjaxErrorText(e.XMLHttpRequest));
         e.preventDefault();
     }
 </script>

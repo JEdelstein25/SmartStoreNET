@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Messages;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Security;
@@ -9,7 +9,7 @@ using SmartStore.Services.Messages;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -70,7 +70,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Newsletter.Read)]
         public ActionResult SubscriptionList(GridCommand command, NewsLetterSubscriptionListModel model)
         {
@@ -98,13 +98,10 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = newsletterSubscriptions.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Newsletter.Update)]
         public ActionResult SubscriptionUpdate(NewsLetterSubscriptionModel model, GridCommand command)
         {
@@ -126,7 +123,7 @@ namespace SmartStore.Admin.Controllers
             return SubscriptionList(command, listModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Promotion.Newsletter.Delete)]
         public ActionResult SubscriptionDelete(int id, GridCommand command)
         {

@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
-using System.Web;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Payments;
@@ -31,15 +31,18 @@ namespace SmartStore.PayPal
         private readonly IOrderTotalCalculationService _orderTotalCalculationService;
         private readonly ICommonServices _services;
         private readonly ILogger _logger;
+        private readonly IHttpClientFactory _httpClientFactory;
 
         public PayPalStandardProvider(
             IOrderTotalCalculationService orderTotalCalculationService,
             ICommonServices services,
-            ILogger logger)
+            ILogger logger,
+            IHttpClientFactory httpClientFactory)
         {
             _orderTotalCalculationService = orderTotalCalculationService;
             _services = services;
             _logger = logger;
+            _httpClientFactory = httpClientFactory;
         }
 
         public static string SystemName => "Payments.PayPalStandard";
@@ -84,7 +87,7 @@ namespace SmartStore.PayPal
             string orderNumber = postProcessPaymentRequest.Order.GetOrderNumber();
             string cmd = (settings.PassProductNamesAndTotals ? "_cart" : "_xclick");
 
-            builder.AppendFormat("?cmd={0}&business={1}", cmd, HttpUtility.UrlEncode(settings.BusinessEmail));
+            builder.AppendFormat("?cmd={0}&business={1}", cmd, WebUtility.UrlEncode(settings.BusinessEmail));
 
             if (settings.PassProductNamesAndTotals)
             {
@@ -101,7 +104,7 @@ namespace SmartStore.PayPal
                 foreach (var item in lineItems.OrderBy(x => (int)x.Type))
                 {
                     ++index;
-                    builder.AppendFormat("&item_name_" + index + "={0}", HttpUtility.UrlEncode(item.Name));
+                    builder.AppendFormat("&item_name_" + index + "={0}", WebUtility.UrlEncode(item.Name));
                     builder.AppendFormat("&amount_" + index + "={0}", item.AmountRounded.ToString("0.00", CultureInfo.InvariantCulture));
                     builder.AppendFormat("&quantity_" + index + "={0}", item.Quantity);
                 }
@@ -117,7 +120,7 @@ namespace SmartStore.PayPal
                 //	//round
                 //	var unitPriceExclTaxRounded = Math.Round(unitPriceExclTax, 2);
 
-                //	builder.AppendFormat("&item_name_" + x + "={0}", HttpUtility.UrlEncode(item.Product.Name));
+                //	builder.AppendFormat("&item_name_" + x + "={0}", WebUtility.UrlEncode(item.Product.Name));
                 //	builder.AppendFormat("&amount_" + x + "={0}", unitPriceExclTaxRounded.ToString("0.00", CultureInfo.InvariantCulture));
                 //	builder.AppendFormat("&quantity_" + x + "={0}", item.Quantity);
                 //	x++;
@@ -136,7 +139,7 @@ namespace SmartStore.PayPal
                 //		if (ca != null)
                 //		{
                 //			var attName = ca.Name; //set the name
-                //			builder.AppendFormat("&item_name_" + x + "={0}", HttpUtility.UrlEncode(attName)); //name
+                //			builder.AppendFormat("&item_name_" + x + "={0}", WebUtility.UrlEncode(attName)); //name
                 //			builder.AppendFormat("&amount_" + x + "={0}", attPriceRounded.ToString("0.00", CultureInfo.InvariantCulture)); //amount
                 //			builder.AppendFormat("&quantity_" + x + "={0}", 1); //quantity
                 //			x++;
@@ -152,7 +155,7 @@ namespace SmartStore.PayPal
                 //var orderShippingExclTaxRounded = Math.Round(orderShippingExclTax, 2);
                 //if (orderShippingExclTax > decimal.Zero)
                 //{
-                //	builder.AppendFormat("&item_name_" + x + "={0}", HttpUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.ShippingFee")));
+                //	builder.AppendFormat("&item_name_" + x + "={0}", WebUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.ShippingFee")));
                 //	builder.AppendFormat("&amount_" + x + "={0}", orderShippingExclTaxRounded.ToString("0.00", CultureInfo.InvariantCulture));
                 //	builder.AppendFormat("&quantity_" + x + "={0}", 1);
                 //	x++;
@@ -164,7 +167,7 @@ namespace SmartStore.PayPal
                 //var paymentMethodAdditionalFeeExclTaxRounded = Math.Round(paymentMethodAdditionalFeeExclTax, 2);
                 //if (paymentMethodAdditionalFeeExclTax > decimal.Zero)
                 //{
-                //	builder.AppendFormat("&item_name_" + x + "={0}", HttpUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.PaymentMethodFee")));
+                //	builder.AppendFormat("&item_name_" + x + "={0}", WebUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.PaymentMethodFee")));
                 //	builder.AppendFormat("&amount_" + x + "={0}", paymentMethodAdditionalFeeExclTaxRounded.ToString("0.00", CultureInfo.InvariantCulture));
                 //	builder.AppendFormat("&quantity_" + x + "={0}", 1);
                 //	x++;
@@ -179,7 +182,7 @@ namespace SmartStore.PayPal
                 //	//builder.AppendFormat("&tax_1={0}", orderTax.ToString("0.00", CultureInfo.InvariantCulture));
 
                 //	//add tax as item
-                //	builder.AppendFormat("&item_name_" + x + "={0}", HttpUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.SalesTax")));
+                //	builder.AppendFormat("&item_name_" + x + "={0}", WebUtility.UrlEncode(_localizationService.GetResource("Plugins.Payments.PayPalStandard.SalesTax")));
                 //	builder.AppendFormat("&amount_" + x + "={0}", orderTaxRounded.ToString("0.00", CultureInfo.InvariantCulture)); //amount
                 //	builder.AppendFormat("&quantity_" + x + "={0}", 1); //quantity
 
@@ -204,15 +207,15 @@ namespace SmartStore.PayPal
             {
                 // Pass order total
                 string totalItemName = "{0} {1}".FormatWith(T("Checkout.OrderNumber"), orderNumber);
-                builder.AppendFormat("&item_name={0}", HttpUtility.UrlEncode(totalItemName));
+                builder.AppendFormat("&item_name={0}", WebUtility.UrlEncode(totalItemName));
                 var orderTotal = Math.Round(postProcessPaymentRequest.Order.OrderTotal, 2);
                 builder.AppendFormat("&amount={0}", orderTotal.ToString("0.00", CultureInfo.InvariantCulture));
             }
 
             builder.AppendFormat("&custom={0}", postProcessPaymentRequest.Order.OrderGuid);
             builder.AppendFormat("&charset={0}", "utf-8");
-            builder.Append(string.Format("&no_note=1&currency_code={0}", HttpUtility.UrlEncode(store.PrimaryStoreCurrency.CurrencyCode)));
-            builder.AppendFormat("&invoice={0}", HttpUtility.UrlEncode(orderNumber));
+            builder.Append(string.Format("&no_note=1&currency_code={0}", WebUtility.UrlEncode(store.PrimaryStoreCurrency.CurrencyCode)));
+            builder.AppendFormat("&invoice={0}", WebUtility.UrlEncode(orderNumber));
             builder.AppendFormat("&rm=2", new object[0]);
 
             Address address = null;
@@ -233,7 +236,7 @@ namespace SmartStore.PayPal
 
             var returnUrl = _services.WebHelper.GetStoreLocation(store.SslEnabled) + "Plugins/SmartStore.PayPal/PayPalStandard/PDTHandler";
             var cancelReturnUrl = _services.WebHelper.GetStoreLocation(store.SslEnabled) + "Plugins/SmartStore.PayPal/PayPalStandard/CancelOrder";
-            builder.AppendFormat("&return={0}&cancel_return={1}", HttpUtility.UrlEncode(returnUrl), HttpUtility.UrlEncode(cancelReturnUrl));
+            builder.AppendFormat("&return={0}&cancel_return={1}", WebUtility.UrlEncode(returnUrl), WebUtility.UrlEncode(cancelReturnUrl));
 
             //Instant Payment Notification (server to server message)
             if (settings.EnableIpn)
@@ -248,34 +251,34 @@ namespace SmartStore.PayPal
 
             // Address
             builder.AppendFormat("&address_override={0}", settings.UsePayPalAddress ? "0" : "1");
-            builder.AppendFormat("&first_name={0}", HttpUtility.UrlEncode(address.FirstName));
-            builder.AppendFormat("&last_name={0}", HttpUtility.UrlEncode(address.LastName));
-            builder.AppendFormat("&address1={0}", HttpUtility.UrlEncode(address.Address1));
-            builder.AppendFormat("&address2={0}", HttpUtility.UrlEncode(address.Address2));
-            builder.AppendFormat("&city={0}", HttpUtility.UrlEncode(address.City));
+            builder.AppendFormat("&first_name={0}", WebUtility.UrlEncode(address.FirstName));
+            builder.AppendFormat("&last_name={0}", WebUtility.UrlEncode(address.LastName));
+            builder.AppendFormat("&address1={0}", WebUtility.UrlEncode(address.Address1));
+            builder.AppendFormat("&address2={0}", WebUtility.UrlEncode(address.Address2));
+            builder.AppendFormat("&city={0}", WebUtility.UrlEncode(address.City));
             //if (!String.IsNullOrEmpty(address.PhoneNumber))
             //{
             //    //strip out all non-digit characters from phone number;
             //    string billingPhoneNumber = System.Text.RegularExpressions.Regex.Replace(address.PhoneNumber, @"\D", string.Empty);
             //    if (billingPhoneNumber.Length >= 10)
             //    {
-            //        builder.AppendFormat("&night_phone_a={0}", HttpUtility.UrlEncode(billingPhoneNumber.Substring(0, 3)));
-            //        builder.AppendFormat("&night_phone_b={0}", HttpUtility.UrlEncode(billingPhoneNumber.Substring(3, 3)));
-            //        builder.AppendFormat("&night_phone_c={0}", HttpUtility.UrlEncode(billingPhoneNumber.Substring(6, 4)));
+            //        builder.AppendFormat("&night_phone_a={0}", WebUtility.UrlEncode(billingPhoneNumber.Substring(0, 3)));
+            //        builder.AppendFormat("&night_phone_b={0}", WebUtility.UrlEncode(billingPhoneNumber.Substring(3, 3)));
+            //        builder.AppendFormat("&night_phone_c={0}", WebUtility.UrlEncode(billingPhoneNumber.Substring(6, 4)));
             //    }
             //}
             if (address.StateProvince != null)
-                builder.AppendFormat("&state={0}", HttpUtility.UrlEncode(address.StateProvince.Abbreviation));
+                builder.AppendFormat("&state={0}", WebUtility.UrlEncode(address.StateProvince.Abbreviation));
             else
                 builder.AppendFormat("&state={0}", "");
 
             if (address.Country != null)
-                builder.AppendFormat("&country={0}", HttpUtility.UrlEncode(address.Country.TwoLetterIsoCode));
+                builder.AppendFormat("&country={0}", WebUtility.UrlEncode(address.Country.TwoLetterIsoCode));
             else
                 builder.AppendFormat("&country={0}", "");
 
-            builder.AppendFormat("&zip={0}", HttpUtility.UrlEncode(address.ZipPostalCode));
-            builder.AppendFormat("&email={0}", HttpUtility.UrlEncode(address.Email));
+            builder.AppendFormat("&zip={0}", WebUtility.UrlEncode(address.ZipPostalCode));
+            builder.AppendFormat("&email={0}", WebUtility.UrlEncode(address.Email));
 
             postProcessPaymentRequest.RedirectUrl = builder.ToString();
         }
@@ -326,22 +329,18 @@ namespace SmartStore.PayPal
         /// <returns>Result</returns>
         public bool GetPDTDetails(string tx, PayPalStandardPaymentSettings settings, out Dictionary<string, string> values, out string response)
         {
-            var request = (HttpWebRequest)WebRequest.Create(settings.GetPayPalUrl());
-            request.Method = "POST";
-            request.ContentType = "application/x-www-form-urlencoded";
-
             var formContent = string.Format("cmd=_notify-synch&at={0}&tx={1}", settings.PdtToken, tx);
-            request.ContentLength = formContent.Length;
 
-            using (var sw = new StreamWriter(request.GetRequestStream(), Encoding.ASCII))
+            using (var request = new HttpRequestMessage(HttpMethod.Post, settings.GetPayPalUrl()))
             {
-                sw.Write(formContent);
-            }
+                request.Content = new ByteArrayContent(Encoding.ASCII.GetBytes(formContent));
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
 
-            response = null;
-            using (var sr = new StreamReader(request.GetResponse().GetResponseStream()))
-            {
-                response = HttpUtility.UrlDecode(sr.ReadToEnd());
+                using (var httpResponse = _httpClientFactory.CreateClient().Send(request))
+                {
+                    httpResponse.EnsureSuccessStatusCode();
+                    response = WebUtility.UrlDecode(httpResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                }
             }
 
             values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
