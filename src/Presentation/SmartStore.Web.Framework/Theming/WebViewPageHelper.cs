@@ -208,32 +208,10 @@ namespace SmartStore.Web.Framework.Theming
 
         public IEnumerable<LocalizedString> ResolveNotifications(NotifyType? type)
         {
-            IEnumerable<NotifyEntry> result = Enumerable.Empty<NotifyEntry>();
-
             if (_internalNotifications == null)
             {
-                string key = NotifyAttribute.NotificationsKey;
-                ICollection<NotifyEntry> entries;
-
-                var tempData = _viewContext?.TempData;
-                if (tempData != null && tempData.ContainsKey(key))
-                {
-                    entries = tempData[key] as ICollection<NotifyEntry>;
-                    if (entries != null)
-                    {
-                        result = result.Concat(entries);
-                    }
-                }
-
-                var viewData = _viewContext?.ViewData;
-                if (viewData != null && viewData.ContainsKey(key))
-                {
-                    entries = viewData[key] as ICollection<NotifyEntry>;
-                    if (entries != null)
-                    {
-                        result = result.Concat(entries);
-                    }
-                }
+                var result = NotifyAttribute.GetNotifications(_viewContext?.TempData)
+                    .Concat(NotifyAttribute.GetNotifications(_viewContext?.ViewData));
 
                 _internalNotifications = new HashSet<NotifyEntry>(result);
             }
