@@ -37,7 +37,7 @@
 					.Title(T("Admin.Catalog.Products.Categories.Fields.Category").Text)
 					.Editor((IEnumerable<SelectListItem>)ViewBag.AvailableCategories)
 					.Width("50%")
-					.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Category/Edit/") + "<#= CategoryId #>\"><#: Category #></a>");
+					.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Category/Edit/") + "<#= CategoryId #>\"><#: Category #><# if (obj.CategoryAlias) { #> <span class='badge badge-secondary'><#: CategoryAlias #></span><# } #></a>");
 				columns.Bound(x => x.IsFeaturedProduct)
 					.ClientTemplate(Html.SymbolForBool("IsFeaturedProduct"))
 					.Centered();

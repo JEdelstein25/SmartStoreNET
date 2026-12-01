@@ -257,6 +257,8 @@ namespace SmartStore.Web.Framework.Tests.UI
         /// <summary>
         /// Renders a grid client template as smartstore.grid.js does: underscore's template with the grid's own template settings.
         /// </summary>
+        // Loads underscore.js only, not Scripts/underscore.mixins.js, whose _.escape replacement (bug #251) stops <#: #> from
+        // encoding on the page. Load the mixins here too once #251 has fixed it.
         private static string RenderClientTemplate(string template, JObject dataItem)
         {
             var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

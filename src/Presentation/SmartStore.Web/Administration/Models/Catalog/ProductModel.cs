@@ -470,6 +470,8 @@ namespace SmartStore.Admin.Models.Catalog
             [SmartResourceDisplayName("Admin.Catalog.Products.Categories.Fields.Category")]
             public string Category { get; set; }
 
+            public string CategoryAlias { get; set; }
+
             public int ProductId { get; set; }
 
             public int CategoryId { get; set; }

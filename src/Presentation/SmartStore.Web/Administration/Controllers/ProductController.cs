@@ -1515,7 +1515,8 @@ namespace SmartStore.Admin.Controllers
                     return new ProductModel.ProductCategoryModel
                     {
                         Id = x.Id,
-                        Category = node != null ? _categoryService.GetCategoryPath(node, aliasPattern: "<span class='badge badge-secondary'>{0}</span>") : string.Empty,
+                        Category = node != null ? _categoryService.GetCategoryPath(node) : string.Empty,
+                        CategoryAlias = node?.Value.Alias,
                         ProductId = x.ProductId,
                         CategoryId = x.CategoryId,
                         IsFeaturedProduct = x.IsFeaturedProduct,
@@ -3101,7 +3102,7 @@ namespace SmartStore.Admin.Controllers
                     Id = x.Id,
                     ProductVariantAttributeId = x.ProductVariantAttributeId,
                     Name = x.Name,
-                    NameString = x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color),
+                    NameString = System.Net.WebUtility.HtmlEncode(x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color)),
                     Alias = x.Alias,
                     Color = x.Color,
                     PictureId = x.MediaFileId,
