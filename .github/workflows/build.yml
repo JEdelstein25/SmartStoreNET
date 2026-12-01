@@ -1,0 +1,94 @@
+# Restores, builds (Release) and tests the solution with the SDK pinned in global.json,
+# on Linux and Windows.
+#
+# While the migration converts projects one section at a time, the job only builds the
+# projects listed in src/SmartStoreNET.slnx whose .csproj exists and is SDK-style (its
+# <Project> element has an Sdk attribute). Projects that are missing or still legacy are
+# skipped and listed in the log, so coverage grows as sections convert and the job stays
+# green meanwhile. Remove this filter, and build and test src/SmartStoreNET.slnx directly,
+# once every project in the solution is SDK-style.
+#
+# A section may convert a csproj before its code compiles. List such projects in
+# BUILD_MAY_FAIL: they must still restore, but a build failure only adds a warning. Remove a
+# project from the list once it builds; the job then reminds you with a notice.
+name: Build
+
+on:
+  push:
+  pull_request:
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  # Paths as listed in src/SmartStoreNET.slnx, one per line.
+  BUILD_MAY_FAIL: |
+    Libraries/SmartStore.Core/SmartStore.Core.csproj
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Show the SDK
+        run: dotnet --version
+
+      - name: Restore, build and test the SDK-style projects
+        run: |
+          set -euo pipefail
+          solution=src/SmartStoreNET.slnx
+          built=() failed=() skipped=() tested=()
+
+          for path in $(grep -o 'Path="[^"]*\.csproj"' "$solution" | sed 's/^Path="//; s/"$//'); do
+            project="src/$path"
+            if [ ! -f "$project" ]; then
+              skipped+=("$path (missing)")
+            elif ! grep -Eq '<Project[^>]*[[:space:]]Sdk=' "$project"; then
+              skipped+=("$path (not SDK-style)")
+            elif printf '%s\n' "$BUILD_MAY_FAIL" | grep -Fxq "$path"; then
+              echo "::group::$path (may fail to build)"
+              dotnet restore "$project"
+              if dotnet build "$project" --configuration Release --no-restore; then
+                echo "::endgroup::"
+                echo "::notice::$path builds now; remove it from BUILD_MAY_FAIL in .github/workflows/build.yml"
+                built+=("$path")
+              else
+                echo "::endgroup::"
+                echo "::warning::$path does not build yet (listed in BUILD_MAY_FAIL)"
+                failed+=("$path")
+              fi
+            else
+              echo "::group::$path"
+              dotnet restore "$project"
+              dotnet build "$project" --configuration Release --no-restore
+              if [ "$(dotnet msbuild "$project" -getProperty:IsTestProject | tr -d '[:space:]')" = "true" ]; then
+                dotnet test "$project" --configuration Release --no-build
+                tested+=("$path")
+              fi
+              echo "::endgroup::"
+              built+=("$path")
+            fi
+          done
+
+          {
+            echo "Built ${#built[@]} SDK-style project(s):"
+            for p in "${built[@]}"; do echo "  $p"; done
+            echo "Restored ${#failed[@]} project(s) that do not build yet (BUILD_MAY_FAIL):"
+            for p in "${failed[@]}"; do echo "  $p"; done
+            echo "Tested ${#tested[@]} test project(s):"
+            for p in "${tested[@]}"; do echo "  $p"; done
+            echo "Skipped ${#skipped[@]} project(s):"
+            for p in "${skipped[@]}"; do echo "  $p"; done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
