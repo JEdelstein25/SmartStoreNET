@@ -375,14 +375,5 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Plugins
-
-        public static PluginModel ToModel(this PluginDescriptor entity)
-        {
-            return MapperFactory.Map<PluginDescriptor, PluginModel>(entity);
-        }
-
-        #endregion
-
     }
 }
