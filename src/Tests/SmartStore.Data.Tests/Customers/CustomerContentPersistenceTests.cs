@@ -82,8 +82,7 @@ namespace SmartStore.Data.Tests.Customers
 
             context.SaveChanges();
 
-            context.Dispose();
-            context = new SmartObjectContext(GetTestDbName());
+            ReloadContext();
 
             var query = context.Set<CustomerContent>();
             query.ToList().Count.ShouldEqual(3);

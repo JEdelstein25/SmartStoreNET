@@ -102,7 +102,7 @@ namespace SmartStore.Data.Tests.Messages
             var fromDb = SaveAndLoadEntity(qe);
             fromDb.ShouldNotBeNull();
 
-            Assert.AreEqual(fromDb.Attachments.Count, 1);
+            Assert.That(fromDb.Attachments.Count, Is.EqualTo(1));
             attach = fromDb.Attachments.FirstOrDefault();
             attach.ShouldNotBeNull();
 

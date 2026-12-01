@@ -1,22 +1,32 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using SmartStore.Core;
 
 namespace SmartStore.Data.Tests
 {
+    /// <summary>
+    /// Base of the tests that save entities to SQL Server or PostgreSQL. See <see cref="TestDatabase"/>.
+    /// </summary>
     [TestFixture]
     public abstract class PersistenceTest
     {
         protected SmartObjectContext context;
 
+        [OneTimeSetUp]
+        public void CreateDatabase()
+        {
+            _ = TestDatabase.Shared;
+        }
+
         [SetUp]
         public virtual void SetUp()
         {
-            context = new SmartObjectContext(GetTestDbName());
+            context = TestDatabase.Shared.CreateContext();
         }
 
-        protected string GetTestDbName()
+        [TearDown]
+        public virtual void TearDown()
         {
-            return GlobalSetup.GetTestDbName();
+            context?.Dispose();
         }
 
         /// <summary>
@@ -27,7 +37,6 @@ namespace SmartStore.Data.Tests
         /// <param name="disposeContext">A value indicating whether to dispose context</param>
         protected T SaveAndLoadEntity<T>(T entity, bool disposeContext = true) where T : BaseEntity
         {
-
             context.Set<T>().Add(entity);
             context.SaveChanges();
 
@@ -35,8 +44,7 @@ namespace SmartStore.Data.Tests
 
             if (disposeContext)
             {
-                context.Dispose();
-                context = new SmartObjectContext(GetTestDbName());
+                ReloadContext();
             }
 
             var fromDb = context.Set<T>().Find(id);
@@ -46,7 +54,7 @@ namespace SmartStore.Data.Tests
         protected void ReloadContext()
         {
             context.Dispose();
-            context = new SmartObjectContext(GetTestDbName());
+            context = TestDatabase.Shared.CreateContext();
         }
     }
 }
