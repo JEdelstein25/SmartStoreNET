@@ -114,6 +114,7 @@ namespace SmartStore.Core.IO
                     return GetDimensionsFromSvg(input);
                 }
 
+                var start = input.Position;
                 using (var reader = new BinaryReader(input, Encoding.Unicode, true))
                 {
                     try
@@ -122,7 +123,7 @@ namespace SmartStore.Core.IO
                     }
                     catch (Exception ex)
                     {
-                        input.Seek(0, SeekOrigin.Begin);
+                        input.Seek(start, SeekOrigin.Begin);
                         return GetDimensionsFromMetadata(input, ex);
                     }
                 }

@@ -33,9 +33,9 @@ namespace SmartStore.Core.Tests.IO
             {
                 var size = ImageHeader.GetDimensions(stream, true);
 
-                Assert.AreEqual(width, size.Width);
-                Assert.AreEqual(height, size.Height);
-                Assert.AreEqual(0, stream.Position);
+                Assert.That(size.Width, Is.EqualTo(width));
+                Assert.That(size.Height, Is.EqualTo(height));
+                Assert.That(stream.Position, Is.EqualTo(0));
             }
         }
 
