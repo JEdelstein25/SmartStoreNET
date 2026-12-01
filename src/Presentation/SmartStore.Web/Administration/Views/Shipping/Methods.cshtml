@@ -1,6 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI;
-@using System.Linq;
-@model Telerik.Web.Mvc.GridModel<ShippingMethodModel>
+﻿@model GridModel<ShippingMethodModel>
 @{    
     ViewBag.Title = T("Admin.Configuration.Shipping.Methods").Text;
 }
@@ -19,7 +17,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<ShippingMethodModel>(Model.Data)
+	@(Html.SmartStore().Grid<ShippingMethodModel>()
 			.Name("shippingmethod-grid")
 			.DataKeys(x =>
 			{
@@ -28,18 +26,15 @@
 			.Columns(columns =>
 			{
 				columns.Bound(x => x.Name)
-					.Template(x => Html.ActionLink(x.Name, "EditMethod", new { id = x.Id }))
-					.ClientTemplate("<a href=\"EditMethod/<#= Id #>\"><#= Name #></a>");
+					.ClientTemplate("<a href=\"EditMethod/<#= Id #>\"><#: Name #></a>");
 				columns.Bound(x => x.Description);
 			    columns.Bound(x => x.NumberOfRules)
                     .Centered();
 				columns.Bound(x => x.LimitedToStores)
-					.Template(item => @Html.SymbolForBool(item.LimitedToStores))
 					.ClientTemplate(@Html.SymbolForBool("LimitedToStores"))
 					.Width(180)
 					.Centered();
 				columns.Bound(x => x.IgnoreCharges)
-					.Template(item => @Html.SymbolForBool(item.IgnoreCharges))
 					.ClientTemplate(@Html.SymbolForBool("IgnoreCharges"))
 					.Width(250)
 					.Centered();

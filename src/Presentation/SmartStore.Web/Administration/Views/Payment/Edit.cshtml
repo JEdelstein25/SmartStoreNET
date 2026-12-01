@@ -2,7 +2,6 @@
 @{
 	ViewBag.Title = string.Concat(T("Common.Edit"), " - ", (ViewBag.Title as string) ?? Model.SystemName);
 
-	Html.AddScriptParts(true, "~/Administration/Content/telerik/js/2012.2.607/telerik.common.min.js");
 }
 
 @using (Html.BeginForm(null, null, FormMethod.Post, new { id = "payment-method-form" }))
@@ -35,14 +34,16 @@
 
 	@Html.SmartStore().TabStrip().Name("payment-method-edit").Style(TabsStyle.Material).Items(x =>
 	{
-		x.Add().Text(T("Admin.Common.General").Text).Content(TabGeneral()).Selected(true);
+		x.Add().Text(T("Admin.Common.General").Text).Content(Helper(TabGeneral)).Selected(true);
 
 		EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "payment-method-edit", this.Html, this.Model));
 	})
 }
 
-@helper TabGeneral()
+@functions {
+void TabGeneral()
 {
+<text>
 	@(Html.LocalizedEditor<PaymentMethodEditModel, PaymentMethodLocalizedModel>("paymentmethod-general-localized",
 			@<table class="adminContent">
 				<tr>
@@ -137,4 +138,6 @@
 			</td>
 		</tr>
 	</table>
+</text>
+}
 }

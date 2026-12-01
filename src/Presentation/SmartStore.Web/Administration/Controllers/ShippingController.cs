@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Shipping;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Security;
@@ -14,7 +15,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -142,7 +143,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Shipping.Read)]
         public ActionResult Methods(GridCommand command)
         {
@@ -161,10 +162,7 @@ namespace SmartStore.Admin.Controllers
             model.Data = shippingMethodsModel;
             model.Total = shippingMethodsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Configuration.Shipping.Create)]
@@ -225,15 +223,15 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ParameterBasedOnFormName("save-continue", "continueEditing")]
+        [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Shipping.Update)]
-        public ActionResult EditMethod(ShippingMethodModel model, bool continueEditing, FormCollection form)
+        public ActionResult EditMethod(ShippingMethodModel model, bool continueEditing, IFormCollection form)
         {
             var sm = _shippingService.GetShippingMethodById(model.Id);
             if (sm == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)

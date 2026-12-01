@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Collections.Generic;
+using System.Linq;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Themes;
@@ -51,7 +53,10 @@ namespace SmartStore.Web.Controllers
                 _storeContext.SetRequestStore(storeId);
             }
 
-            var model = TempData["OverriddenThemeVars"] ?? _themeVarService.GetThemeVariables(theme, storeId);
+            // Admin's Configure puts the variables that failed validation into TempData as IDictionary<string, string>.
+            var model = TempData["OverriddenThemeVars"] is IDictionary<string, string> overridden
+                ? overridden.ToDictionary(x => x.Key, x => (object)x.Value)
+                : (IDictionary<string, object>)_themeVarService.GetThemeVariables(theme, storeId);
 
             return View(model);
         }

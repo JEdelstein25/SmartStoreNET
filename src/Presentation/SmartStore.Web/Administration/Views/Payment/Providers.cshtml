@@ -2,6 +2,7 @@
 
 @{
 	ViewBag.Title = T("Admin.Configuration.Payment.Methods").Text;
+	Func<bool, object> YesNoLabel = @<span class="badge badge-@(item ? "success" : "dark")">@T(item ? "Common.Yes" : "Common.No")</span>;
 }
 
 @Html.AntiForgeryToken()
@@ -40,15 +41,3 @@
 		</td>
 	</tr>
 </table>
-
-@helper YesNoLabel(bool value)
-{
-	if (value)
-	{
-		<span class="badge badge-success">@T("Common.Yes")</span>
-	}
-	else
-	{
-		<span class="badge badge-dark">@T("Common.No")</span>
-	}
-}

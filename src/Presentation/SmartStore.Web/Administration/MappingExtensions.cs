@@ -147,64 +147,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Tax providers
-
-        public static TaxProviderModel ToModel(this Provider<ITaxProvider> entity)
-        {
-            return MapperFactory.Map<Provider<ITaxProvider>, TaxProviderModel>(entity);
-        }
-
-        #endregion
-
-        #region Tax categories
-
-        public static TaxCategoryModel ToModel(this TaxCategory entity)
-        {
-            return MapperFactory.Map<TaxCategory, TaxCategoryModel>(entity);
-        }
-
-        public static TaxCategory ToEntity(this TaxCategoryModel model)
-        {
-            return MapperFactory.Map<TaxCategoryModel, TaxCategory>(model);
-        }
-
-        public static TaxCategory ToEntity(this TaxCategoryModel model, TaxCategory entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Shipping rate computation method
-
-        public static ShippingRateComputationMethodModel ToModel(this IShippingRateComputationMethod entity)
-        {
-            return MapperFactory.Map<IShippingRateComputationMethod, ShippingRateComputationMethodModel>(entity);
-        }
-
-        #endregion
-
-        #region Shipping methods
-
-        public static ShippingMethodModel ToModel(this ShippingMethod entity)
-        {
-            return MapperFactory.Map<ShippingMethod, ShippingMethodModel>(entity);
-        }
-
-        public static ShippingMethod ToEntity(this ShippingMethodModel model)
-        {
-            return MapperFactory.Map<ShippingMethodModel, ShippingMethod>(model);
-        }
-
-        public static ShippingMethod ToEntity(this ShippingMethodModel model, ShippingMethod entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
         #region NewsLetter subscriptions
 
         public static NewsLetterSubscriptionModel ToModel(this NewsLetterSubscription entity)
@@ -350,24 +292,6 @@ namespace SmartStore.Admin
 
         public static CustomerRole ToEntity(this CustomerRoleModel model, CustomerRole entity)
 >>>>>>> origin/4.x
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Settings
-
-        public static ThemeListModel ToModel(this ThemeSettings entity)
-        {
-            return MapperFactory.Map<ThemeSettings, ThemeListModel>(entity);
-        }
-        public static ThemeSettings ToEntity(this ThemeListModel model)
-        {
-            return MapperFactory.Map<ThemeListModel, ThemeSettings>(model);
-        }
-        public static ThemeSettings ToEntity(this ThemeListModel model, ThemeSettings entity)
         {
             MapperFactory.Map(model, entity);
             return entity;
