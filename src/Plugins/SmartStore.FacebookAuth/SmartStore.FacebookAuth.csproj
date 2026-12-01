@@ -20,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Not part of the shared framework, so it ships in the plugin folder. -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Facebook" Version="10.0.0" />
+    <!-- Not part of the shared framework, so it ships in the plugin folder (see CopyFacebookAssembly). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Facebook" Version="10.0.0" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,5 +37,10 @@
     <None Update="Localization\*.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Description.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- A class library does not copy package assemblies; PluginManager loads every *.dll in the plugin folder. -->
+  <Target Name="CopyFacebookAssembly" AfterTargets="Build">
+    <Copy SourceFiles="$(PkgMicrosoft_AspNetCore_Authentication_Facebook)\lib\$(TargetFramework)\Microsoft.AspNetCore.Authentication.Facebook.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>
