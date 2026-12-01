@@ -28,13 +28,13 @@ namespace SmartStore.Packager
                     if (s.RootPath.IsEmpty())
                     {
                         var rootPath = new DirectoryInfo(CommonHelper.MapPath("~/")).Parent.Parent.Parent;
-                        s.RootPath = Path.Combine(rootPath.FullName, "build\\Web");
+                        s.RootPath = Path.Combine(rootPath.FullName, "build", "Web");
                     }
 
                     if (s.OutputPath.IsEmpty())
                     {
                         var rootPath = new DirectoryInfo(CommonHelper.MapPath("~/")).Parent.Parent.Parent;
-                        s.OutputPath = Path.Combine(rootPath.FullName, "build\\Packages");
+                        s.OutputPath = Path.Combine(rootPath.FullName, "build", "Packages");
                     }
                 }
                 catch { }
@@ -163,61 +163,12 @@ namespace SmartStore.Packager
             lstPlugins.Items.Clear();
             lstThemes.Items.Clear();
 
-            IEnumerable<string> dirs = Enumerable.Empty<string>();
+            var plugins = new List<ExtensionInfo>();
+            var themes = new List<ExtensionInfo>();
+            PackageCreator.ReadExtensions(vpp, plugins, themes);
 
-            if (vpp.DirectoryExists("~/Plugins") || vpp.DirectoryExists("~/Themes"))
-            {
-                if (vpp.DirectoryExists("~/Plugins"))
-                {
-                    dirs = dirs.Concat(vpp.ListDirectories("~/Plugins"));
-                }
-                if (vpp.DirectoryExists("~/Themes"))
-                {
-                    dirs = dirs.Concat(vpp.ListDirectories("~/Themes"));
-                }
-            }
-            else
-            {
-                dirs = vpp.ListDirectories("~/");
-            }
-
-            foreach (var dir in dirs)
-            {
-                bool isTheme = false;
-
-                // is it a plugin?
-                var filePath = vpp.Combine(dir, "Description.txt");
-                if (!vpp.FileExists(filePath))
-                {
-                    // ...no! is it a theme?
-                    filePath = vpp.Combine(dir, "theme.config");
-                    if (!vpp.FileExists(filePath))
-                        continue;
-
-                    isTheme = true;
-                }
-
-                try
-                {
-                    if (isTheme)
-                    {
-                        var manifest = ThemeManifest.Create(vpp.MapPath(dir));
-                        lstThemes.Items.Add(new ExtensionInfo(dir, manifest.ThemeName));
-                    }
-                    else
-                    {
-                        var descriptor = PluginFileParser.ParsePluginDescriptionFile(vpp.MapPath(filePath));
-                        if (descriptor != null)
-                        {
-                            lstPlugins.Items.Add(new ExtensionInfo(dir, descriptor.FolderName));
-                        }
-                    }
-                }
-                catch
-                {
-                    continue;
-                }
-            }
+            lstPlugins.Items.AddRange(plugins.ToArray());
+            lstThemes.Items.AddRange(themes.ToArray());
 
             if (lstPlugins.Items.Count > 0)
             {
