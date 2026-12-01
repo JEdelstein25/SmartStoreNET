@@ -1,19 +1,17 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.GoogleAnalytics
 {
     public partial class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            routes.MapRoute("SmartStore.GoogleAnalytics",
-                 "Plugins/SmartStore.GoogleAnalytics/{action}",
-                 new { controller = "WidgetsGoogleAnalytics", action = "Configure" },
-                 new[] { "SmartStore.GoogleAnalytics.Controllers" }
-            )
-            .DataTokens["area"] = "SmartStore.GoogleAnalytics";
+            routes.MapAreaControllerRoute("SmartStore.GoogleAnalytics",
+                "SmartStore.GoogleAnalytics",
+                "Plugins/SmartStore.GoogleAnalytics/{action=Configure}",
+                new { controller = "WidgetsGoogleAnalytics" });
         }
 
         public int Priority => 0;
