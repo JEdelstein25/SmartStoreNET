@@ -1,16 +1,21 @@
-﻿using System;
-using System.Web;
+using System;
+using Microsoft.AspNetCore.Http;
+using SmartStore.Web.Framework.Session;
 
 namespace SmartStore
 {
+    /// <summary>
+    /// Reads and writes single session values through <see cref="SessionObjectSerializer.Default"/>.
+    /// The values are copies: an object changed in place must be set again. For objects that change in place,
+    /// such as the checkout state, use <see cref="SessionObjectAccessor"/> and its HttpContext extensions instead.
+    /// </summary>
     public static class HttpSessionStateExtensions
     {
-        public static void SafeRemove(this HttpSessionStateBase session, string key)
+        public static void SafeRemove(this ISession session, string key)
         {
             try
             {
-                if (session != null && session[key] != null)
-                    session.Remove(key);
+                session?.Remove(key);
             }
             catch (Exception exc)
             {
@@ -18,12 +23,16 @@ namespace SmartStore
             }
         }
 
-        public static T SafeGetValue<T>(this HttpSessionStateBase session, string key, T defaultValue = default(T))
+        public static T SafeGetValue<T>(this ISession session, string key, T defaultValue = default(T))
         {
             try
             {
-                if (session != null && session[key] != null)
-                    return (T)session[key];
+                if (session != null && session.TryGetValue(key, out var data))
+                {
+                    var value = SessionObjectSerializer.Default.Deserialize(data, typeof(T));
+                    if (value != null)
+                        return (T)value;
+                }
             }
             catch (Exception exc)
             {
@@ -33,7 +42,7 @@ namespace SmartStore
             return defaultValue;
         }
 
-        public static void SafeSet(this HttpSessionStateBase session, string key, object value)
+        public static void SafeSet(this ISession session, string key, object value)
         {
             try
             {
@@ -42,7 +51,7 @@ namespace SmartStore
                     if (value == null)
                         session.SafeRemove(key);
                     else
-                        session[key] = value;
+                        session.Set(key, SessionObjectSerializer.Default.Serialize(value, typeof(object)));
                 }
             }
             catch (Exception exc)

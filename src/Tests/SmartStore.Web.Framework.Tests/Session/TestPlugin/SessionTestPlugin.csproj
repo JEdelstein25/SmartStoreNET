@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Stands in for a payment plugin in the session tests. Its name does not start with "SmartStore.",
+       so the session serializer only accepts its types when it is passed as a plugin assembly. -->
+
+  <PropertyGroup>
+    <AssemblyName>SessionTestPlugin</AssemblyName>
+    <RootNamespace>SessionTestPlugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>
