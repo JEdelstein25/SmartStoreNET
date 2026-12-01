@@ -1,5 +1,5 @@
 ﻿using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services.Localization;
 using SmartStore.Web.Framework;

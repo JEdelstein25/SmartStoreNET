@@ -1,6 +1,6 @@
-﻿using System.Web.Mvc;
-using System.Web.Mvc.Routing.Constraints;
-using System.Web.Routing;
+﻿using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Constraints;
 using SmartStore.Core.Data;
 using SmartStore.Services.Media;
 using SmartStore.Web.Framework;
@@ -11,7 +11,7 @@ namespace SmartStore.Web.Infrastructure
 {
     public partial class StoreRoutes : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
             var idConstraint = new MinRouteConstraint(1);
 
@@ -25,12 +25,11 @@ namespace SmartStore.Web.Infrastructure
 
             var mediaPublicPath = MediaFileSystem.GetMediaPublicPath();
 
-            Route RegisterMediaRoute(string routeName, string actionName, string url)
+            void RegisterMediaRoute(string routeName, string actionName, string url)
             {
-                return routes.MapRoute(routeName,
+                routes.MapControllerRoute(routeName,
                     mediaPublicPath + url + "/{*path}",
-                    new { controller = "Media", action = actionName },
-                    new[] { "SmartStore.Web.Controllers" });
+                    new { controller = "Media", action = actionName });
             }
 
             #region V3 Media legacy routes
@@ -72,71 +71,58 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("HomePage",
                 "",
-                new { controller = "Home", action = "Index" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Home", action = "Index" });
 
             routes.MapLocalizedRoute("Register",
                 "register/",
-                new { controller = "Customer", action = "Register" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Customer", action = "Register" });
 
             routes.MapLocalizedRoute("Login",
                 "login/",
-                new { controller = "Customer", action = "Login" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Customer", action = "Login" });
 
             routes.MapLocalizedRoute("Logout",
                 "logout/",
-                new { controller = "Customer", action = "Logout" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Customer", action = "Logout" });
 
             routes.MapLocalizedRoute("ContactUs",
                 "contactus",
-                new { controller = "Home", action = "ContactUs" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Home", action = "ContactUs" });
 
             routes.MapLocalizedRoute("ShoppingCart",
                 "cart/",
-                new { controller = "ShoppingCart", action = "Cart" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "ShoppingCart", action = "Cart" });
 
             routes.MapLocalizedRoute("Wishlist",
-                "wishlist/{customerGuid}",
-                new { controller = "ShoppingCart", action = "Wishlist", customerGuid = UrlParameter.Optional },
-                new[] { "SmartStore.Web.Controllers" });
+                "wishlist/{customerGuid?}",
+                new { controller = "ShoppingCart", action = "Wishlist" });
 
             routes.MapLocalizedRoute("TopicLegacy",
                 "t/{SystemName}",
-                new { controller = "Topic", action = "TopicDetailsLegacy" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Topic", action = "TopicDetailsLegacy" });
 
             routes.MapLocalizedRoute("Search",
                 "search/",
-                new { controller = "Search", action = "Search" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Search", action = "Search" });
 
             routes.MapLocalizedRoute("InstantSearch",
                 "instantsearch",
-                new { controller = "Search", action = "InstantSearch" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Search", action = "InstantSearch" });
 
             routes.MapLocalizedRoute("ChangeCurrency",
                 "changecurrency/{customercurrency}",
                 new { controller = "Common", action = "CurrencySelected" },
-                new { customercurrency = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { customercurrency = idConstraint });
 
-            routes.MapRoute("ChangeLanguage",
+            routes.MapControllerRoute("ChangeLanguage",
                 "changelanguage/{langid}",
                 new { controller = "Common", action = "SetLanguage" },
-                new { langid = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { langid = idConstraint });
 
             routes.MapLocalizedRoute("ChangeTaxType",
                 "changetaxtype/{customertaxtype}",
                 new { controller = "Common", action = "TaxTypeSelected" },
-                new { customertaxtype = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { customertaxtype = idConstraint });
 
 
             /* Catalog
@@ -144,44 +130,36 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("ManufacturerList",
                 "manufacturer/all/",
-                new { controller = "Catalog", action = "ManufacturerAll" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "ManufacturerAll" });
 
             routes.MapLocalizedRoute("ProductsByTag",
                 "producttag/{productTagId}/{*path}",
                 new { controller = "Catalog", action = "ProductsByTag" },
-                new { productTagId = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { productTagId = idConstraint });
 
             routes.MapLocalizedRoute("ProductTagsAll",
                 "producttag/all/",
-                new { controller = "Catalog", action = "ProductTagsAll" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "ProductTagsAll" });
 
             routes.MapLocalizedRoute("RecentlyViewedProducts",
                 "recentlyviewedproducts/",
-                new { controller = "Catalog", action = "RecentlyViewedProducts" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "RecentlyViewedProducts" });
 
             routes.MapLocalizedRoute("RecentlyAddedProducts",
                 "newproducts/",
-                new { controller = "Catalog", action = "RecentlyAddedProducts" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "RecentlyAddedProducts" });
 
             routes.MapLocalizedRoute("RecentlyAddedProductsRSS",
                 "newproducts/rss",
-                new { controller = "Catalog", action = "RecentlyAddedProductsRss" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "RecentlyAddedProductsRss" });
 
             routes.MapLocalizedRoute("CompareProducts",
                 "compareproducts/",
-                new { controller = "Catalog", action = "CompareProducts" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Catalog", action = "CompareProducts" });
 
             routes.MapLocalizedRoute("CookieManager",
                 "cookiemanager/",
-                new { controller = "Common", action = "CookieManager" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Common", action = "CookieManager" });
 
             /* Shopping Cart
 			----------------------------------------*/
@@ -190,15 +168,13 @@ namespace SmartStore.Web.Infrastructure
             routes.MapLocalizedRoute("AddProductToCartSimple",
                 "cart/addproductsimple/{productId}",
                 new { controller = "ShoppingCart", action = "AddProductSimple" },
-                new { productId = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { productId = idConstraint });
 
             // add product to cart (with attributes and options). used on the product details pages.
             routes.MapLocalizedRoute("AddProductToCart",
                 "cart/addproduct/{productId}/{shoppingCartTypeId}",
                 new { controller = "ShoppingCart", action = "AddProduct" },
-                new { productId = idConstraint, shoppingCartTypeId = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { productId = idConstraint, shoppingCartTypeId = idConstraint });
 
 
             /* Checkout
@@ -206,8 +182,7 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("Checkout",
                 "checkout/",
-                new { controller = "Checkout", action = "Index" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Checkout", action = "Index" });
 
 
             /* Newsletter
@@ -216,13 +191,11 @@ namespace SmartStore.Web.Infrastructure
             routes.MapLocalizedRoute("NewsletterActivation",
                 "newsletter/subscriptionactivation/{token}/{active}",
                 new { controller = "Newsletter", action = "SubscriptionActivation" },
-                new { token = new GuidConstraint(false) },
-                new[] { "SmartStore.Web.Controllers" });
+                new { token = new GuidConstraint(false) });
 
             routes.MapLocalizedRoute("SubscribeNewsletter", // COMPAT: subscribenewsletter >> newsletter/subscribe
                 "Newsletter/Subscribe",
-                new { controller = "Newsletter", action = "Subscribe" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Newsletter", action = "Subscribe" });
 
 
             /* Customer
@@ -230,14 +203,12 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("AccountActivation",
                 "customer/activation",
-                new { controller = "Customer", action = "AccountActivation" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Customer", action = "AccountActivation" });
 
             routes.MapLocalizedRoute("CustomerProfile",
-                "profile/{id}",
-                new { controller = "Profile", action = "Index", id = UrlParameter.Optional },
-                new { id = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                "profile/{id?}",
+                new { controller = "Profile", action = "Index" },
+                new { id = idConstraint });
 
 
             /* Blog
@@ -245,23 +216,19 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("Blog",
                 "blog",
-                new { controller = "Blog", action = "List" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Blog", action = "List" });
 
             routes.MapLocalizedRoute("BlogByTag",
                 "blog/tag/{tag}",
-                new { controller = "Blog", action = "BlogByTag" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Blog", action = "BlogByTag" });
 
             routes.MapLocalizedRoute("BlogByMonth",
                 "blog/month/{month}",
-                new { controller = "Blog", action = "BlogByMonth" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Blog", action = "BlogByMonth" });
 
             routes.MapLocalizedRoute("BlogRSS",
                 "blog/rss",
-                new { controller = "Blog", action = "ListRss" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Blog", action = "ListRss" });
 
 
             /* Boards
@@ -269,49 +236,41 @@ namespace SmartStore.Web.Infrastructure
 
             routes.MapLocalizedRoute("Boards",
                 "boards",
-                new { controller = "Boards", action = "Index" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Boards", action = "Index" });
 
             routes.MapLocalizedRoute("BoardPostCreate",
-                "boards/postcreate/{id}/{quote}",
-                new { controller = "Boards", action = "PostCreate", quote = UrlParameter.Optional },
-                new { id = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                "boards/postcreate/{id}/{quote?}",
+                new { controller = "Boards", action = "PostCreate" },
+                new { id = idConstraint });
 
             routes.MapLocalizedRoute("TopicSlug",
-                "boards/topic/{id}/{slug}",
-                new { controller = "Boards", action = "Topic", slug = UrlParameter.Optional },
-                new { id = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                "boards/topic/{id}/{slug?}",
+                new { controller = "Boards", action = "Topic" },
+                new { id = idConstraint });
 
             routes.MapLocalizedRoute("TopicSlugPaged",
                 "boards/topic/{id}/{slug}/page/{page}",
                 new { controller = "Boards", action = "Topic" },
-                new { id = idConstraint, page = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { id = idConstraint, page = idConstraint });
 
             routes.MapLocalizedRoute("ForumSlug",
-                "boards/forum/{id}/{slug}",
-                new { controller = "Boards", action = "Forum", slug = UrlParameter.Optional },
-                new { id = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                "boards/forum/{id}/{slug?}",
+                new { controller = "Boards", action = "Forum" },
+                new { id = idConstraint });
 
             routes.MapLocalizedRoute("ForumSlugPaged",
                 "boards/forum/{id}/{slug}/page/{page}",
                 new { controller = "Boards", action = "Forum" },
-                new { id = idConstraint, page = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { id = idConstraint, page = idConstraint });
 
             routes.MapLocalizedRoute("ForumGroupSlug",
-                "boards/forumgroup/{id}/{slug}",
-                new { controller = "Boards", action = "ForumGroup", slug = UrlParameter.Optional },
-                new { id = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                "boards/forumgroup/{id}/{slug?}",
+                new { controller = "Boards", action = "ForumGroup" },
+                new { id = idConstraint });
 
             routes.MapLocalizedRoute("BoardSearch",
                 "boards/search",
-                new { controller = "Boards", action = "Search" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Boards", action = "Search" });
 
 
             /* Misc
@@ -320,54 +279,44 @@ namespace SmartStore.Web.Infrastructure
             routes.MapLocalizedRoute("RegisterResult",
                 "registerresult/{resultId}",
                 new { controller = "Customer", action = "RegisterResult" },
-                new { resultId = idConstraint },
-                new[] { "SmartStore.Web.Controllers" });
+                new { resultId = idConstraint });
 
             routes.MapLocalizedRoute("PrivateMessages",
-                "privatemessages/{tab}",
-                new { controller = "PrivateMessages", action = "Index", tab = UrlParameter.Optional },
-                new { tab = @"inbox|sent" },
-                new[] { "SmartStore.Web.Controllers" });
+                "privatemessages/{tab?}",
+                new { controller = "PrivateMessages", action = "Index" },
+                new { tab = @"inbox|sent" });
 
             routes.MapLocalizedRoute("NewsArchive",
                 "news",
-                new { controller = "News", action = "List" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "News", action = "List" });
 
             routes.MapLocalizedRoute("NewsRss",
                 "news/rss",
-                new { controller = "News", action = "rss" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "News", action = "rss" });
 
             routes.MapLocalizedRoute("Sitemap",
                 "sitemap",
-                new { controller = "Home", action = "Sitemap" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Home", action = "Sitemap" });
 
             routes.MapLocalizedRoute("XmlSitemap",
                 "sitemap.xml",
-                new { controller = "Media", action = "XmlSitemap" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Media", action = "XmlSitemap" });
 
             routes.MapLocalizedRoute("StoreClosed",
                 "storeclosed",
-                new { controller = "Home", action = "StoreClosed" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Home", action = "StoreClosed" });
 
-            routes.MapRoute("robots.txt",
+            routes.MapControllerRoute("robots.txt",
                 "robots.txt",
-                new { controller = "Common", action = "RobotsTextFile" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Common", action = "RobotsTextFile" });
 
-            routes.MapRoute("browserconfig.xml",
+            routes.MapControllerRoute("browserconfig.xml",
                 "browserconfig.xml",
-                new { controller = "Common", action = "BrowserConfigXmlFile" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Common", action = "BrowserConfigXmlFile" });
 
             routes.MapLocalizedRoute("Settings",
                 "settings",
-                new { controller = "Common", action = "Settings" },
-                new[] { "SmartStore.Web.Controllers" });
+                new { controller = "Common", action = "Settings" });
 
         }
 

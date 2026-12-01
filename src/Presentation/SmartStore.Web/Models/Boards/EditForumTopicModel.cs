@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Services.Localization;
 using SmartStore.Web.Framework.Modelling;

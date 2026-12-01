@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
 
@@ -10,7 +10,6 @@ namespace SmartStore.Web.Models.Customer
     [Validator(typeof(PasswordRecoveryValidator))]
     public partial class PasswordRecoveryModel : ModelBase
     {
-        [AllowHtml]
         [SmartResourceDisplayName("Account.PasswordRecovery.Email")]
         [DataType(DataType.EmailAddress)]
         public string Email { get; set; }

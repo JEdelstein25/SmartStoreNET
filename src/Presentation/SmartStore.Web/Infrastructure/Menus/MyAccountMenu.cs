@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Collections;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
@@ -19,7 +21,8 @@ namespace SmartStore.Web.Infrastructure
         protected readonly ICommonServices _services;
         protected readonly Lazy<IOrderService> _orderService;
         protected readonly Lazy<IForumService> _forumService;
-        protected readonly UrlHelper _urlHelper;
+        protected readonly LinkGenerator _linkGenerator;
+        protected readonly IHttpContextAccessor _httpContextAccessor;
         protected readonly CustomerSettings _customerSettings;
         protected readonly OrderSettings _orderSettings;
         protected readonly RewardPointsSettings _rewardPointsSettings;
@@ -33,7 +36,8 @@ namespace SmartStore.Web.Infrastructure
             ICommonServices services,
             Lazy<IOrderService> orderService,
             Lazy<IForumService> forumService,
-            UrlHelper urlHelper,
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor,
             CustomerSettings customerSettings,
             OrderSettings orderSettings,
             RewardPointsSettings rewardPointsSettings,
@@ -42,7 +46,8 @@ namespace SmartStore.Web.Infrastructure
             _services = services;
             _orderService = orderService;
             _forumService = forumService;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
             _customerSettings = customerSettings;
             _orderSettings = orderSettings;
             _rewardPointsSettings = rewardPointsSettings;
@@ -76,7 +81,7 @@ namespace SmartStore.Web.Infrastructure
             // Nothing to count.
         }
 
-        public TreeNode<MenuItem> ResolveCurrentNode(ControllerContext context)
+        public TreeNode<MenuItem> ResolveCurrentNode(ActionContext context)
         {
             if (!_currentNodeResolved)
             {
@@ -98,6 +103,16 @@ namespace SmartStore.Web.Infrastructure
             // No caching.
         }
 
+        protected string Action(string action, string controller, object values)
+        {
+            return _linkGenerator.GetPathByAction(_httpContextAccessor.HttpContext, action, controller, values);
+        }
+
+        protected string RouteUrl(string routeName, object values)
+        {
+            return _linkGenerator.GetPathByRouteValues(_httpContextAccessor.HttpContext, routeName, values);
+        }
+
         protected virtual TreeNode<MenuItem> BuildMenu()
         {
             var store = _services.StoreContext.CurrentStore;
@@ -113,7 +128,7 @@ namespace SmartStore.Web.Infrastructure
                 Id = "info",
                 Text = T("Account.CustomerInfo"),
                 Icon = "fal fa-user",
-                Url = _urlHelper.Action("Info", "Customer", new { area = "" })
+                Url = Action("Info", "Customer", new { area = "" })
             });
 
             root.Append(new MenuItem
@@ -121,7 +136,7 @@ namespace SmartStore.Web.Infrastructure
                 Id = "addresses",
                 Text = T("Account.CustomerAddresses"),
                 Icon = "fal fa-address-book",
-                Url = _urlHelper.Action("Addresses", "Customer", new { area = "" })
+                Url = Action("Addresses", "Customer", new { area = "" })
             });
 
             root.Append(new MenuItem
@@ -129,7 +144,7 @@ namespace SmartStore.Web.Infrastructure
                 Id = "orders",
                 Text = T("Account.CustomerOrders"),
                 Icon = "fal fa-file-invoice",
-                Url = _urlHelper.Action("Orders", "Customer", new { area = "" })
+                Url = Action("Orders", "Customer", new { area = "" })
             });
 
             if (_orderSettings.ReturnRequestsEnabled && _orderService.Value.SearchReturnRequests(store.Id, customer.Id, 0, null, 0, 1).TotalCount > 0)
@@ -139,7 +154,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "returnrequests",
                     Text = T("Account.CustomerReturnRequests"),
                     Icon = "fal fa-truck",
-                    Url = _urlHelper.Action("ReturnRequests", "Customer", new { area = "" })
+                    Url = Action("ReturnRequests", "Customer", new { area = "" })
                 });
             }
 
@@ -150,7 +165,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "downloads",
                     Text = T("Account.DownloadableProducts"),
                     Icon = "fal fa-download",
-                    Url = _urlHelper.Action("DownloadableProducts", "Customer", new { area = "" })
+                    Url = Action("DownloadableProducts", "Customer", new { area = "" })
                 });
             }
 
@@ -161,7 +176,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "backinstock",
                     Text = T("Account.BackInStockSubscriptions"),
                     Icon = "fal fa-truck-loading",
-                    Url = _urlHelper.Action("BackInStockSubscriptions", "Customer", new { area = "" })
+                    Url = Action("BackInStockSubscriptions", "Customer", new { area = "" })
                 });
             }
 
@@ -172,7 +187,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "rewardpoints",
                     Text = T("Account.RewardPoints"),
                     Icon = "fal fa-certificate",
-                    Url = _urlHelper.Action("RewardPoints", "Customer", new { area = "" })
+                    Url = Action("RewardPoints", "Customer", new { area = "" })
                 });
             }
 
@@ -181,7 +196,7 @@ namespace SmartStore.Web.Infrastructure
                 Id = "changepassword",
                 Text = T("Account.ChangePassword"),
                 Icon = "fal fa-unlock-alt",
-                Url = _urlHelper.Action("ChangePassword", "Customer", new { area = "" })
+                Url = Action("ChangePassword", "Customer", new { area = "" })
             });
 
             if (_customerSettings.AllowCustomersToUploadAvatars)
@@ -191,7 +206,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "avatar",
                     Text = T("Account.Avatar"),
                     Icon = "fal fa-user-circle",
-                    Url = _urlHelper.Action("Avatar", "Customer", new { area = "" })
+                    Url = Action("Avatar", "Customer", new { area = "" })
                 });
             }
 
@@ -202,7 +217,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "forumsubscriptions",
                     Text = T("Account.ForumSubscriptions"),
                     Icon = "fal fa-bell",
-                    Url = _urlHelper.Action("ForumSubscriptions", "Customer", new { area = "" })
+                    Url = Action("ForumSubscriptions", "Customer", new { area = "" })
                 });
             }
 
@@ -221,7 +236,7 @@ namespace SmartStore.Web.Infrastructure
                     Id = "privatemessages",
                     Text = T("PrivateMessages.Inbox"),
                     Icon = "fal fa-envelope",
-                    Url = _urlHelper.RouteUrl("PrivateMessages", new { tab = "inbox" }),
+                    Url = RouteUrl("PrivateMessages", new { tab = "inbox" }),
                     BadgeText = numUnreadMessages > 0 ? numUnreadMessages.ToString() : null,
                     BadgeStyle = BadgeStyle.Warning
                 });

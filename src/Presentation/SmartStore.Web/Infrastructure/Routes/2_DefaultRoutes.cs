@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
-using SmartStore.Web.Controllers;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Routing;
 
@@ -12,22 +12,20 @@ namespace SmartStore.Web.Infrastructure
 {
     public partial class GeneralRoutes : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
             routes.MapLocalizedRoute(
                 "Default_Localized",
-                "{controller}/{action}/{id}",
-                new { controller = "Home", action = "Index", id = UrlParameter.Optional },
-                new { controller = new IsKnownController() },
-                new[] { "SmartStore.Web.Controllers" }
+                "{controller}/{action}/{id?}",
+                new { controller = "Home", action = "Index" },
+                new { controller = new IsKnownController() }
             );
 
-            routes.MapRoute(
+            routes.MapControllerRoute(
                 "Default",
-                "{controller}/{action}/{id}",
-                new { controller = "Home", action = "Index", id = UrlParameter.Optional },
-                new { controller = new IsKnownController() },
-                new[] { "SmartStore.Web.Controllers" }
+                "{controller}/{action}/{id?}",
+                new { controller = "Home", action = "Index" },
+                new { controller = new IsKnownController() }
             );
         }
 
@@ -36,13 +34,16 @@ namespace SmartStore.Web.Infrastructure
 
     internal class IsKnownController : IRouteConstraint
     {
+        // The default action of the routes that use this constraint.
+        private const string DefaultAction = "Index";
+
         private readonly static HashSet<string> s_knownControllers = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase);
 
         static IsKnownController()
         {
-            var assembly = typeof(HomeController).Assembly;
+            var assembly = typeof(IsKnownController).Assembly;
             var controllerTypes = from t in assembly.GetExportedTypes()
-                                  where typeof(IController).IsAssignableFrom(t) && t.Namespace == "SmartStore.Web.Controllers"
+                                  where typeof(ControllerBase).IsAssignableFrom(t) && t.Namespace == "SmartStore.Web.Controllers"
                                   select t;
 
             foreach (var type in controllerTypes)
@@ -52,7 +53,7 @@ namespace SmartStore.Web.Infrastructure
             }
         }
 
-        public bool Match(HttpContextBase httpContext, Route route, string parameterName, RouteValueDictionary values, RouteDirection routeDirection)
+        public bool Match(HttpContext httpContext, IRouter route, string parameterName, RouteValueDictionary values, RouteDirection routeDirection)
         {
             if (values.TryGetValue(parameterName, out var value))
             {
@@ -65,7 +66,7 @@ namespace SmartStore.Web.Infrastructure
                         // the usage of the url '~/download' (without action). To be able to use '/download' as a SEO slug,
                         // we check here whether the requested route has an action name other than the default (empty or 'Index').
                         var action = Convert.ToString(values["action"]);
-                        if (action.IsEmpty() || string.Equals(action, Convert.ToString(route.Defaults["action"]), StringComparison.OrdinalIgnoreCase))
+                        if (action.IsEmpty() || string.Equals(action, DefaultAction, StringComparison.OrdinalIgnoreCase))
                         {
                             return false;
                         }
