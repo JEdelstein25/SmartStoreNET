@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using NuGet;
 using SmartStore.Core.IO;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
@@ -38,51 +37,33 @@ namespace SmartStore.Core.Packaging
 
         public Localizer T { get; set; }
 
-        //public PackageInfo Install(string packageId, string version, string location, string applicationFolder)
-        //{
-        //	// instantiates the appropriate package repository
-        //	IPackageRepository packageRepository = PackageRepositoryFactory.Default.CreateRepository(location);
-
-        //	// gets an IPackage instance from the repository
-        //	var packageVersion = String.IsNullOrEmpty(version) ? null : new SemanticVersion(version);
-        //	var package = packageRepository.FindPackage(packageId, packageVersion);
-        //	if (package == null)
-        //	{
-        //		throw new ArgumentException("The specified package could not be found, id:{0} version:{1}".FormatCurrent(packageId, version.IsEmpty() ? "No version" : version));
-        //	}
-
-        //	return InstallPackage(package, packageRepository, location, applicationFolder);
-        //}
-
         public PackageInfo Install(Stream packageStream, string location, string applicationPath)
         {
             Guard.NotNull(packageStream, nameof(packageStream));
 
-            IPackage package;
+            PackageArchive package;
             try
             {
-                package = new ZipPackage(packageStream);
-
+                package = PackageArchive.Open(packageStream, leaveOpen: true);
             }
             catch (Exception ex)
             {
                 throw new SmartException(T("Admin.Packaging.StreamError"), ex);
             }
 
-            // instantiates the appropriate package repository
-            var packageRepository = new NullSourceRepository();
-            return InstallPackage(package, packageRepository, location, applicationPath);
+            using (package)
+            {
+                return InstallPackage(package, applicationPath);
+            }
         }
 
         /// <summary>
         /// Tries to install the package
         /// </summary>
         /// <param name="package">The package to install</param>
-        /// <param name="packageRepository">The repository</param>
-        /// <param name="location">The virtual location of the package file, usually <c>~/App_Data</c></param>
-        /// <param name="applicationPath">The virtual app root path, usually <c>~/</c></param>
+        /// <param name="applicationPath">The physical app root path</param>
         /// <returns>An instance of <see cref="PackageInfo"/> type</returns>
-        protected PackageInfo InstallPackage(IPackage package, IPackageRepository packageRepository, string location, string applicationPath)
+        private PackageInfo InstallPackage(PackageArchive package, string applicationPath)
         {
             bool previousInstalled;
 
@@ -109,10 +90,10 @@ namespace SmartStore.Core.Packaging
                 }
             }
 
-            var packageInfo = ExecuteInstall(package, packageRepository, location, applicationPath);
+            var packageInfo = ExecuteInstall(package, applicationPath);
 
             // check if the new package is compatible with current SmartStore version
-            var descriptor = package.GetExtensionDescriptor(packageInfo.Type);
+            var descriptor = package.GetExtensionDescriptor(packageInfo.Type, applicationPath);
 
             if (descriptor != null)
             {
@@ -141,45 +122,23 @@ namespace SmartStore.Core.Packaging
         }
 
         /// <summary>
-        /// Executes a package installation.
+        /// Copies the package content into the application.
         /// </summary>
         /// <param name="package">The package to install.</param>
-        /// <param name="packageRepository">The repository for the package.</param>
-        /// <param name="sourceLocation">The source location.</param>
         /// <param name="targetPath">The path where to install the package.</param>
         /// <returns>The package information.</returns>
-        protected PackageInfo ExecuteInstall(IPackage package, IPackageRepository packageRepository, string sourceLocation, string targetPath)
+        private PackageInfo ExecuteInstall(PackageArchive package, string targetPath)
         {
-            var logger = new NugetLogger(_logger);
-
-            var project = new FileBasedProjectSystem(targetPath) { Logger = logger };
-
-            IPackageRepository referenceRepository;
-            if (package.IsTheme())
+            foreach (var skipped in package.ExtractContent(targetPath))
             {
-                referenceRepository = new ThemeReferenceRepository(project, packageRepository, _themeRegistry);
+                _logger.Warn("Skipped package file '{0}': transform files are not supported.".FormatInvariant(skipped));
             }
-            else
-            {
-                referenceRepository = new PluginReferenceRepository(project, packageRepository, _pluginFinder);
-            }
-
-            var projectManager = new ProjectManager(
-                packageRepository,
-                new DefaultPackagePathResolver(targetPath),
-                project,
-                referenceRepository
-                )
-            { Logger = logger };
-
-            // add the package to the project
-            projectManager.AddPackageReference(package, true, false);
 
             return new PackageInfo
             {
                 Id = package.Id,
                 Name = package.Title ?? package.Id,
-                Version = package.Version.ToString(),
+                Version = package.Version,
                 Type = package.IsTheme() ? "Theme" : "Plugin",
                 Path = targetPath
             };
@@ -280,10 +239,9 @@ namespace SmartStore.Core.Packaging
             return false;
         }
 
-        private void UninstallExtensionIfNeeded(IPackage package)
+        private void UninstallExtensionIfNeeded(PackageArchive package)
         {
-            // Nuget requires to un-install the currently installed packages if the new
-            // package is the same version or an older version
+            // Remove the installed extension so files the new version no longer ships do not linger.
             try
             {
                 Uninstall(package.Id, _virtualPathProvider.MapPath("~\\"));
