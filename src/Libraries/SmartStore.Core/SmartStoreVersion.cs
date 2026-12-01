@@ -63,7 +63,10 @@ namespace SmartStore.Core
             var infoVersionAttr = Assembly.GetExecutingAssembly().GetAttribute<AssemblyInformationalVersionAttribute>(false);
             if (infoVersionAttr != null)
             {
-                s_infoVersion = new Version(infoVersionAttr.InformationalVersion);
+                // SDK builds append the source revision, such as "4.2.0+c4ec62e9c".
+                var infoVersion = infoVersionAttr.InformationalVersion;
+                var end = infoVersion.IndexOfAny(new[] { '+', '-' });
+                s_infoVersion = new Version(end < 0 ? infoVersion : infoVersion.Substring(0, end));
             }
         }
 
