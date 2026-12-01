@@ -4,10 +4,10 @@ This repository is being migrated: SmartStoreNET, from .NET Framework 4.7.2 with
 
 ### Threads
 
-- The Space directs the migration. It starts the lead and the section leads, and shows their posts to people.
-- The lead (`code-migration:lead`) owns the brief, the sections, the dependencies between sections, and the decisions that span them.
-- A section lead (`code-migration:section`) owns one section: it plans the section's issues and starts one worker per issue with `create_thread`.
-- A worker (`code-migration:worker`) does one issue and starts no threads.
+- The Space directs the migration. It starts the lead and the section planners, and shows their posts to people.
+- The lead (`code-migration:lead`) owns the brief, the sections, the dependencies between sections, and the decisions that span them, and starts one worker per ready issue with `create_thread`.
+- A section planner (`code-migration:planner`) surveys one section and writes its issues, then stops until the lead or a person asks it to revise the plan.
+- A worker (`code-migration:worker`) does one issue, reports to the lead, and starts no threads.
 
 Load the skill your first message names before you do anything else.
 
