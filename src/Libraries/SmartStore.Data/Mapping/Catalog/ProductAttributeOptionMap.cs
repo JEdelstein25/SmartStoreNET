@@ -1,27 +1,30 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductAttributeOptionMap : EntityTypeConfiguration<ProductAttributeOption>
+    public partial class ProductAttributeOptionMap : IEntityTypeConfiguration<ProductAttributeOption>
     {
-        public ProductAttributeOptionMap()
+        public void Configure(EntityTypeBuilder<ProductAttributeOption> builder)
         {
-            ToTable("ProductAttributeOption");
-            HasKey(x => x.Id);
-            Property(x => x.Name).HasMaxLength(4000);
-            Property(x => x.Alias).HasMaxLength(100);
-            Property(x => x.Color).HasMaxLength(100);
-            Property(x => x.MediaFileId).HasColumnName("MediaFileId");
+            builder.ToTable("ProductAttributeOption");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Name).HasMaxLength(4000);
+            builder.Property(x => x.Alias).HasMaxLength(100);
+            builder.Property(x => x.Color).HasMaxLength(100);
+            builder.Property(x => x.MediaFileId).HasColumnName("MediaFileId");
 
-            Property(x => x.PriceAdjustment).HasPrecision(18, 4);
-            Property(x => x.WeightAdjustment).HasPrecision(18, 4);
+            builder.Property(x => x.PriceAdjustment).HasPrecision(18, 4);
+            builder.Property(x => x.WeightAdjustment).HasPrecision(18, 4);
 
-            Ignore(x => x.ValueType);
+            builder.Ignore(x => x.ValueType);
 
-            HasRequired(x => x.ProductAttributeOptionsSet)
+            builder.HasOne(x => x.ProductAttributeOptionsSet)
                 .WithMany(x => x.ProductAttributeOptions)
-                .HasForeignKey(x => x.ProductAttributeOptionsSetId);
+                .HasForeignKey(x => x.ProductAttributeOptionsSetId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,22 +1,30 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Directory;
 
 namespace SmartStore.Data.Mapping.Directory
 {
-    public partial class CountryMap : EntityTypeConfiguration<Country>
+    public partial class CountryMap : IEntityTypeConfiguration<Country>
     {
-        public CountryMap()
+        public void Configure(EntityTypeBuilder<Country> builder)
         {
-            ToTable("Country");
-            HasKey(c => c.Id);
-            Property(c => c.Name).IsRequired().HasMaxLength(100);
-            Property(c => c.TwoLetterIsoCode).HasMaxLength(2);
-            Property(c => c.ThreeLetterIsoCode).HasMaxLength(3);
+            builder.ToTable("Country");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Name).IsRequired().HasMaxLength(100);
+            builder.Property(c => c.TwoLetterIsoCode).HasMaxLength(2);
+            builder.Property(c => c.ThreeLetterIsoCode).HasMaxLength(3);
 
-            HasOptional(x => x.DefaultCurrency)
+            builder.HasOne(x => x.DefaultCurrency)
                 .WithMany()
                 .HasForeignKey(x => x.DefaultCurrencyId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.DisplayOrder, "IX_Country_DisplayOrder");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.DisplayCookieManager).HasLegacyDefaultValue(true);
         }
     }
 }

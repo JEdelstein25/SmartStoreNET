@@ -1,30 +1,35 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain;
 
 namespace SmartStore.Data.Mapping.DataExchange
 {
-    public partial class ImportProfileMap : EntityTypeConfiguration<ImportProfile>
+    public partial class ImportProfileMap : IEntityTypeConfiguration<ImportProfile>
     {
-        public ImportProfileMap()
+        public void Configure(EntityTypeBuilder<ImportProfile> builder)
         {
-            this.ToTable("ImportProfile");
-            this.HasKey(x => x.Id);
+            builder.ToTable("ImportProfile");
+            builder.HasKey(x => x.Id);
 
-            this.Property(x => x.Name).IsRequired().HasMaxLength(100);
-            this.Property(x => x.FolderName).IsRequired().HasMaxLength(100);
-            this.Property(x => x.KeyFieldNames).HasMaxLength(1000);
-            this.Property(x => x.FileTypeConfiguration).IsMaxLength();
-            this.Property(x => x.ExtraData).IsMaxLength();
-            this.Property(x => x.ColumnMapping).IsMaxLength();
-            this.Property(x => x.ResultInfo).IsMaxLength();
+            builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.FolderName).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.KeyFieldNames).HasMaxLength(1000);
+            builder.Property(x => x.FileTypeConfiguration).IsMaxLength();
+            builder.Property(x => x.ExtraData).IsMaxLength();
+            builder.Property(x => x.ColumnMapping).IsMaxLength();
+            builder.Property(x => x.ResultInfo).IsMaxLength();
 
-            this.Ignore(x => x.FileType);
-            this.Ignore(x => x.EntityType);
+            builder.Ignore(x => x.FileType);
+            builder.Ignore(x => x.EntityType);
 
-            this.HasRequired(x => x.ScheduleTask)
+            builder.HasOne(x => x.ScheduleTask)
                 .WithMany()
                 .HasForeignKey(x => x.SchedulingTaskId)
-                .WillCascadeOnDelete(false);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.ImportRelatedData).HasLegacyDefaultValue(false);
         }
     }
 }

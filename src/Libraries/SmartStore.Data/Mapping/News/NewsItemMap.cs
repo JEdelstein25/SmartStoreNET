@@ -1,36 +1,40 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.News;
 
 namespace SmartStore.Data.Mapping.News
 {
-    public partial class NewsItemMap : EntityTypeConfiguration<NewsItem>
+    public partial class NewsItemMap : IEntityTypeConfiguration<NewsItem>
     {
-        public NewsItemMap()
+        public void Configure(EntityTypeBuilder<NewsItem> builder)
         {
-            ToTable("News");
-            HasKey(x => x.Id);
-            Property(x => x.Title).IsRequired();
-            Property(x => x.Short).IsRequired();
-            Property(x => x.Full).IsRequired().IsMaxLength();
-            Property(x => x.MetaKeywords).HasMaxLength(400);
-            Property(x => x.MetaTitle).HasMaxLength(400);
-            Property(x => x.MediaFileId).HasColumnName("MediaFileId");
-            Property(x => x.PreviewMediaFileId).HasColumnName("PreviewMediaFileId");
+            builder.ToTable("News");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Title).IsRequired();
+            builder.Property(x => x.Short).IsRequired();
+            builder.Property(x => x.Full).IsRequired().IsMaxLength();
+            builder.Property(x => x.MetaKeywords).HasMaxLength(400);
+            builder.Property(x => x.MetaTitle).HasMaxLength(400);
+            builder.Property(x => x.MediaFileId).HasColumnName("MediaFileId");
+            builder.Property(x => x.PreviewMediaFileId).HasColumnName("PreviewMediaFileId");
 
-            HasOptional(x => x.Language)
+            builder.HasOne(x => x.Language)
                 .WithMany()
                 .HasForeignKey(x => x.LanguageId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            HasOptional(bp => bp.MediaFile)
+            builder.HasOne(bp => bp.MediaFile)
                 .WithMany()
                 .HasForeignKey(bp => bp.MediaFileId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            HasOptional(bp => bp.PreviewMediaFile)
+            builder.HasOne(bp => bp.PreviewMediaFile)
                 .WithMany()
                 .HasForeignKey(bp => bp.PreviewMediaFileId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

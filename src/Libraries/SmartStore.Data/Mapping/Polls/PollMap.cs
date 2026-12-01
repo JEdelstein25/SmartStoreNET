@@ -1,19 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Polls;
 
 namespace SmartStore.Data.Mapping.Polls
 {
-    public partial class PollMap : EntityTypeConfiguration<Poll>
+    public partial class PollMap : IEntityTypeConfiguration<Poll>
     {
-        public PollMap()
+        public void Configure(EntityTypeBuilder<Poll> builder)
         {
-            this.ToTable("Poll");
-            this.HasKey(p => p.Id);
-            this.Property(p => p.Name).IsRequired();
+            builder.ToTable("Poll");
+            builder.HasKey(p => p.Id);
+            builder.Property(p => p.Name).IsRequired();
 
-            this.HasRequired(p => p.Language)
+            builder.HasOne(p => p.Language)
                 .WithMany()
-                .HasForeignKey(p => p.LanguageId).WillCascadeOnDelete(true);
+                .HasForeignKey(p => p.LanguageId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,21 +1,27 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Localization;
 
 namespace SmartStore.Data.Mapping.Localization
 {
-    public partial class LocaleStringResourceMap : EntityTypeConfiguration<LocaleStringResource>
+    public partial class LocaleStringResourceMap : IEntityTypeConfiguration<LocaleStringResource>
     {
-        public LocaleStringResourceMap()
+        public void Configure(EntityTypeBuilder<LocaleStringResource> builder)
         {
-            this.ToTable("LocaleStringResource");
-            this.HasKey(lsr => lsr.Id);
-            this.Property(lsr => lsr.ResourceName).IsRequired().HasMaxLength(200);
-            this.Property(lsr => lsr.ResourceValue).IsRequired().IsMaxLength();
+            builder.ToTable("LocaleStringResource");
+            builder.HasKey(lsr => lsr.Id);
+            builder.Property(lsr => lsr.ResourceName).IsRequired().HasMaxLength(200);
+            builder.Property(lsr => lsr.ResourceValue).IsRequired().IsMaxLength();
 
 
-            this.HasRequired(lsr => lsr.Language)
+            builder.HasOne(lsr => lsr.Language)
                 .WithMany(l => l.LocaleStringResources)
-                .HasForeignKey(lsr => lsr.LanguageId);
+                .HasForeignKey(lsr => lsr.LanguageId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => new { x.ResourceName, x.LanguageId }, "IX_LocaleStringResource");
         }
     }
 }

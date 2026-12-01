@@ -1,33 +1,43 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class CategoryMap : EntityTypeConfiguration<Category>
+    public partial class CategoryMap : IEntityTypeConfiguration<Category>
     {
-        public CategoryMap()
+        public void Configure(EntityTypeBuilder<Category> builder)
         {
-            ToTable("Category");
-            HasKey(c => c.Id);
-            Property(c => c.Name).IsRequired().HasMaxLength(400);
-            Property(c => c.FullName).HasMaxLength(400);
-            Property(c => c.BottomDescription).IsMaxLength();
-            Property(c => c.ExternalLink).HasMaxLength(255).IsOptional();
-            Property(c => c.Description).IsMaxLength();
-            Property(c => c.MetaKeywords).HasMaxLength(400);
-            Property(c => c.MetaTitle).HasMaxLength(400);
-            Property(c => c.PageSizeOptions).HasMaxLength(200).IsOptional();
-            Property(c => c.Alias).HasMaxLength(100);
-            Property(c => c.MediaFileId).HasColumnName("MediaFileId");
+            builder.ToTable("Category");
+            builder.Property(x => x.DefaultViewMode).IsMaxLength();
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Name).IsRequired().HasMaxLength(400);
+            builder.Property(c => c.FullName).HasMaxLength(400);
+            builder.Property(c => c.BottomDescription).IsMaxLength();
+            builder.Property(c => c.ExternalLink).HasMaxLength(255).IsRequired(false);
+            builder.Property(c => c.Description).IsMaxLength();
+            builder.Property(c => c.MetaKeywords).HasMaxLength(400);
+            builder.Property(c => c.MetaTitle).HasMaxLength(400);
+            builder.Property(c => c.PageSizeOptions).HasMaxLength(200).IsRequired(false);
+            builder.Property(c => c.Alias).HasMaxLength(100);
+            builder.Property(c => c.BadgeText).HasMaxLength(400);
+            builder.Property(c => c.MediaFileId).HasColumnName("MediaFileId");
 
-            HasOptional(p => p.MediaFile)
+            builder.HasOne(p => p.MediaFile)
                 .WithMany()
                 .HasForeignKey(p => p.MediaFileId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_dbo.Category_dbo.Picture_PictureId");
 
-            HasMany(d => d.RuleSets)
+            builder.HasMany(d => d.RuleSets)
                 .WithMany(rs => rs.Categories)
-                .Map(m => m.ToTable("RuleSet_Category_Mapping"));
+                .UsingJoinTable("RuleSet_Category_Mapping", "Category_Id", "RuleSetEntity_Id");
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.DisplayOrder, "IX_Category_DisplayOrder");
+            builder.HasIndex(x => x.LimitedToStores, "IX_Category_LimitedToStores");
+            builder.HasIndex(x => x.ParentCategoryId, "IX_Category_ParentCategoryId");
         }
     }
 }

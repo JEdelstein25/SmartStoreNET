@@ -1,22 +1,23 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Messages;
 
 namespace SmartStore.Data.Mapping.Messages
 {
-    public partial class EmailAccountMap : EntityTypeConfiguration<EmailAccount>
+    public partial class EmailAccountMap : IEntityTypeConfiguration<EmailAccount>
     {
-        public EmailAccountMap()
+        public void Configure(EntityTypeBuilder<EmailAccount> builder)
         {
-            this.ToTable("EmailAccount");
-            this.HasKey(ea => ea.Id);
+            builder.ToTable("EmailAccount");
+            builder.HasKey(ea => ea.Id);
 
-            this.Property(ea => ea.Email).IsRequired().HasMaxLength(255);
-            this.Property(ea => ea.DisplayName).HasMaxLength(255);
-            this.Property(ea => ea.Host).IsRequired().HasMaxLength(255);
-            this.Property(ea => ea.Username).IsRequired().HasMaxLength(255);
-            this.Property(ea => ea.Password).IsRequired().HasMaxLength(255);
+            builder.Property(ea => ea.Email).IsRequired().HasMaxLength(255);
+            builder.Property(ea => ea.DisplayName).HasMaxLength(255);
+            builder.Property(ea => ea.Host).IsRequired().HasMaxLength(255);
+            builder.Property(ea => ea.Username).IsRequired().HasMaxLength(255);
+            builder.Property(ea => ea.Password).IsRequired().HasMaxLength(255);
 
-            this.Ignore(ea => ea.FriendlyName);
+            builder.Ignore(ea => ea.FriendlyName);
         }
     }
 }

@@ -1,22 +1,33 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductCategoryMap : EntityTypeConfiguration<ProductCategory>
+    public partial class ProductCategoryMap : IEntityTypeConfiguration<ProductCategory>
     {
-        public ProductCategoryMap()
+        public void Configure(EntityTypeBuilder<ProductCategory> builder)
         {
-            this.ToTable("Product_Category_Mapping");
-            this.HasKey(pc => pc.Id);
+            builder.ToTable("Product_Category_Mapping");
+            builder.HasKey(pc => pc.Id);
 
-            this.HasRequired(pc => pc.Category)
+            builder.HasOne(pc => pc.Category)
                 .WithMany()
-                .HasForeignKey(pc => pc.CategoryId);
+                .HasForeignKey(pc => pc.CategoryId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(pc => pc.Product)
+            builder.HasOne(pc => pc.Product)
                 .WithMany(p => p.ProductCategories)
-                .HasForeignKey(pc => pc.ProductId);
+                .HasForeignKey(pc => pc.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => new { x.CategoryId, x.ProductId }, "IX_PCM_Product_and_Category");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.IsSystemMapping).HasLegacyDefaultValue(false);
         }
     }
 }

@@ -1,18 +1,19 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Directory;
 
 namespace SmartStore.Data.Mapping.Directory
 {
-    public partial class DeliveryTimeMap : EntityTypeConfiguration<DeliveryTime>
+    public partial class DeliveryTimeMap : IEntityTypeConfiguration<DeliveryTime>
     {
-        public DeliveryTimeMap()
+        public void Configure(EntityTypeBuilder<DeliveryTime> builder)
         {
-            this.ToTable("DeliveryTime");
-            this.HasKey(c => c.Id);
-            this.Property(c => c.Name).IsRequired().HasMaxLength(50);
-            this.Property(c => c.ColorHexValue).IsRequired().HasMaxLength(50);
-            this.Property(c => c.DisplayLocale).HasMaxLength(50);
-            this.Property(c => c.DisplayOrder);
+            builder.ToTable("DeliveryTime");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Name).IsRequired().HasMaxLength(50);
+            builder.Property(c => c.ColorHexValue).IsRequired().HasMaxLength(50);
+            builder.Property(c => c.DisplayLocale).HasMaxLength(50);
+            builder.Property(c => c.DisplayOrder);
         }
     }
 }

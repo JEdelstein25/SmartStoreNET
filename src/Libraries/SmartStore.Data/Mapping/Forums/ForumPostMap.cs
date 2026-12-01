@@ -1,25 +1,36 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Forums;
 
 namespace SmartStore.Data.Mapping.Forums
 {
-    public partial class ForumPostMap : EntityTypeConfiguration<ForumPost>
+    public partial class ForumPostMap : IEntityTypeConfiguration<ForumPost>
     {
-        public ForumPostMap()
+        public void Configure(EntityTypeBuilder<ForumPost> builder)
         {
-            this.ToTable("Forums_Post");
-            this.HasKey(fp => fp.Id);
-            this.Property(fp => fp.Text).IsRequired().IsMaxLength();
-            this.Property(fp => fp.IPAddress).HasMaxLength(100);
+            builder.ToTable("Forums_Post");
+            builder.HasKey(fp => fp.Id);
+            builder.Property(fp => fp.Text).IsRequired().IsMaxLength();
+            builder.Property(fp => fp.IPAddress).HasMaxLength(100);
 
-            this.HasRequired(fp => fp.ForumTopic)
+            builder.HasOne(fp => fp.ForumTopic)
                 .WithMany()
-                .HasForeignKey(fp => fp.TopicId);
+                .HasForeignKey(fp => fp.TopicId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(fp => fp.Customer)
+            builder.HasOne(fp => fp.Customer)
                .WithMany(c => c.ForumPosts)
                .HasForeignKey(fp => fp.CustomerId)
-               .WillCascadeOnDelete(false);
+               .IsRequired()
+               .OnDelete(DeleteBehavior.NoAction);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.CustomerId, "IX_Forums_Post_CustomerId");
+            builder.HasIndex(x => x.TopicId, "IX_Forums_Post_TopicId");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.Published).HasLegacyDefaultValue(true);
         }
     }
 }

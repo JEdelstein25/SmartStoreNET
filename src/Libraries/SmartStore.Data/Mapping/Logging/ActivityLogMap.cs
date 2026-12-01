@@ -1,23 +1,31 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Logging;
 
 namespace SmartStore.Data.Mapping.Logging
 {
-    public partial class ActivityLogMap : EntityTypeConfiguration<ActivityLog>
+    public partial class ActivityLogMap : IEntityTypeConfiguration<ActivityLog>
     {
-        public ActivityLogMap()
+        public void Configure(EntityTypeBuilder<ActivityLog> builder)
         {
-            this.ToTable("ActivityLog");
-            this.HasKey(al => al.Id);
-            this.Property(al => al.Comment).IsRequired().IsMaxLength();
+            builder.ToTable("ActivityLog");
+            builder.HasKey(al => al.Id);
+            builder.Property(al => al.Comment).IsRequired().IsMaxLength();
 
-            this.HasRequired(al => al.ActivityLogType)
+            builder.HasOne(al => al.ActivityLogType)
                 .WithMany()
-                .HasForeignKey(al => al.ActivityLogTypeId);
+                .HasForeignKey(al => al.ActivityLogTypeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(al => al.Customer)
+            builder.HasOne(al => al.Customer)
                 .WithMany()
-                .HasForeignKey(al => al.CustomerId);
+                .HasForeignKey(al => al.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.CreatedOnUtc, "IX_ActivityLog_CreatedOnUtc");
         }
     }
 }

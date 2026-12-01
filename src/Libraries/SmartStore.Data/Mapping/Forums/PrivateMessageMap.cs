@@ -1,26 +1,29 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Forums;
 
 namespace SmartStore.Data.Mapping.Forums
 {
-    public partial class PrivateMessageMap : EntityTypeConfiguration<PrivateMessage>
+    public partial class PrivateMessageMap : IEntityTypeConfiguration<PrivateMessage>
     {
-        public PrivateMessageMap()
+        public void Configure(EntityTypeBuilder<PrivateMessage> builder)
         {
-            this.ToTable("Forums_PrivateMessage");
-            this.HasKey(pm => pm.Id);
-            this.Property(pm => pm.Subject).IsRequired().HasMaxLength(450);
-            this.Property(pm => pm.Text).IsRequired().IsMaxLength();
+            builder.ToTable("Forums_PrivateMessage");
+            builder.HasKey(pm => pm.Id);
+            builder.Property(pm => pm.Subject).IsRequired().HasMaxLength(450);
+            builder.Property(pm => pm.Text).IsRequired().IsMaxLength();
 
-            this.HasRequired(pm => pm.FromCustomer)
+            builder.HasOne(pm => pm.FromCustomer)
                .WithMany()
                .HasForeignKey(pm => pm.FromCustomerId)
-               .WillCascadeOnDelete(false);
+               .IsRequired()
+               .OnDelete(DeleteBehavior.NoAction);
 
-            this.HasRequired(pm => pm.ToCustomer)
+            builder.HasOne(pm => pm.ToCustomer)
                .WithMany()
                .HasForeignKey(pm => pm.ToCustomerId)
-               .WillCascadeOnDelete(false);
+               .IsRequired()
+               .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

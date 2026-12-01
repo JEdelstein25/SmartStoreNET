@@ -1,29 +1,33 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Data.Mapping.Customers
 {
-    public partial class WalletHistoryMap : EntityTypeConfiguration<WalletHistory>
+    public partial class WalletHistoryMap : IEntityTypeConfiguration<WalletHistory>
     {
-        public WalletHistoryMap()
+        public void Configure(EntityTypeBuilder<WalletHistory> builder)
         {
-            ToTable("WalletHistory");
-            HasKey(x => x.Id);
+            builder.ToTable("WalletHistory");
+            builder.HasKey(x => x.Id);
 
-            Property(x => x.Amount).HasPrecision(18, 4);
-            Property(x => x.AmountBalance).HasPrecision(18, 4);
-            Property(x => x.AmountBalancePerStore).HasPrecision(18, 4);
-            Property(x => x.Message).HasMaxLength(1000);
-            Property(x => x.AdminComment).HasMaxLength(4000);
+            builder.Property(x => x.Amount).HasPrecision(18, 4);
+            builder.Property(x => x.AmountBalance).HasPrecision(18, 4);
+            builder.Property(x => x.AmountBalancePerStore).HasPrecision(18, 4);
+            builder.Property(x => x.Message).HasMaxLength(1000);
+            builder.Property(x => x.AdminComment).HasMaxLength(4000);
 
-            HasRequired(x => x.Customer)
+            builder.HasOne(x => x.Customer)
                 .WithMany(x => x.WalletHistory)
-                .HasForeignKey(x => x.CustomerId);
+                .HasForeignKey(x => x.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            HasOptional(x => x.Order)
+            builder.HasOne(x => x.Order)
                 .WithMany(x => x.WalletHistory)
                 .HasForeignKey(x => x.OrderId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

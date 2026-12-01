@@ -1,23 +1,32 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductSpecificationAttributeMap : EntityTypeConfiguration<ProductSpecificationAttribute>
+    public partial class ProductSpecificationAttributeMap : IEntityTypeConfiguration<ProductSpecificationAttribute>
     {
-        public ProductSpecificationAttributeMap()
+        public void Configure(EntityTypeBuilder<ProductSpecificationAttribute> builder)
         {
-            this.ToTable("Product_SpecificationAttribute_Mapping");
-            this.HasKey(psa => psa.Id);
+            builder.ToTable("Product_SpecificationAttribute_Mapping");
+            builder.HasKey(psa => psa.Id);
 
-            this.HasRequired(psa => psa.SpecificationAttributeOption)
+            builder.HasOne(psa => psa.SpecificationAttributeOption)
                 .WithMany(sao => sao.ProductSpecificationAttributes)
-                .HasForeignKey(psa => psa.SpecificationAttributeOptionId);
+                .HasForeignKey(psa => psa.SpecificationAttributeOptionId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
 
-            this.HasRequired(psa => psa.Product)
+            builder.HasOne(psa => psa.Product)
                 .WithMany(p => p.ProductSpecificationAttributes)
-                .HasForeignKey(psa => psa.ProductId);
+                .HasForeignKey(psa => psa.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.AllowFiltering, "IX_PSAM_AllowFiltering").IncludeColumns(x => new { x.ProductId, x.SpecificationAttributeOptionId });
+            builder.HasIndex(x => new { x.SpecificationAttributeOptionId, x.AllowFiltering }, "IX_PSAM_SpecificationAttributeOptionId_AllowFiltering").IncludeColumns(x => new { x.ProductId });
         }
     }
 }

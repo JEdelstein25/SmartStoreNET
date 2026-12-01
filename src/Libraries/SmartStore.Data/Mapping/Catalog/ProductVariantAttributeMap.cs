@@ -1,23 +1,32 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductVariantAttributeMap : EntityTypeConfiguration<ProductVariantAttribute>
+    public partial class ProductVariantAttributeMap : IEntityTypeConfiguration<ProductVariantAttribute>
     {
-        public ProductVariantAttributeMap()
+        public void Configure(EntityTypeBuilder<ProductVariantAttribute> builder)
         {
-            this.ToTable("Product_ProductAttribute_Mapping");
-            this.HasKey(pva => pva.Id);
-            this.Ignore(pva => pva.AttributeControlType);
+            builder.ToTable("Product_ProductAttribute_Mapping");
+            builder.HasKey(pva => pva.Id);
+            builder.Ignore(pva => pva.AttributeControlType);
 
-            this.HasRequired(pva => pva.Product)
+            builder.HasOne(pva => pva.Product)
                 .WithMany(pva => pva.ProductVariantAttributes)
-                .HasForeignKey(pva => pva.ProductId);
+                .HasForeignKey(pva => pva.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade)
+                .WithoutLegacyIndex();
 
-            this.HasRequired(pva => pva.ProductAttribute)
+            builder.HasOne(pva => pva.ProductAttribute)
                 .WithMany()
-                .HasForeignKey(pva => pva.ProductAttributeId);
+                .HasForeignKey(pva => pva.ProductAttributeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.ProductId, "IX_Product_ProductAttribute_Mapping_ProductId");
         }
     }
 }

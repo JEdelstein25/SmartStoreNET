@@ -1,22 +1,25 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class GiftCardMap : EntityTypeConfiguration<GiftCard>
+    public partial class GiftCardMap : IEntityTypeConfiguration<GiftCard>
     {
-        public GiftCardMap()
+        public void Configure(EntityTypeBuilder<GiftCard> builder)
         {
-            this.ToTable("GiftCard");
-            this.HasKey(gc => gc.Id);
+            builder.ToTable("GiftCard");
+            builder.HasKey(gc => gc.Id);
 
-            this.Property(gc => gc.Amount).HasPrecision(18, 4);
+            builder.Property(gc => gc.Amount).HasPrecision(18, 4);
 
-            this.Ignore(gc => gc.GiftCardType);
+            builder.Ignore(gc => gc.GiftCardType);
 
-            this.HasOptional(gc => gc.PurchasedWithOrderItem)
+            builder.HasOne(gc => gc.PurchasedWithOrderItem)
                 .WithMany(orderItem => orderItem.AssociatedGiftCards)
-                .HasForeignKey(gc => gc.PurchasedWithOrderItemId);
+                .HasForeignKey(gc => gc.PurchasedWithOrderItemId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

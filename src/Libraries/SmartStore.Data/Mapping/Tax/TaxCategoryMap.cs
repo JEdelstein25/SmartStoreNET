@@ -1,15 +1,16 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Tax;
 
 namespace SmartStore.Data.Mapping.Tax
 {
-    public class TaxCategoryMap : EntityTypeConfiguration<TaxCategory>
+    public class TaxCategoryMap : IEntityTypeConfiguration<TaxCategory>
     {
-        public TaxCategoryMap()
+        public void Configure(EntityTypeBuilder<TaxCategory> builder)
         {
-            this.ToTable("TaxCategory");
-            this.HasKey(tc => tc.Id);
-            this.Property(tc => tc.Name).IsRequired().HasMaxLength(400);
+            builder.ToTable("TaxCategory");
+            builder.HasKey(tc => tc.Id);
+            builder.Property(tc => tc.Name).IsRequired().HasMaxLength(400);
         }
     }
 }

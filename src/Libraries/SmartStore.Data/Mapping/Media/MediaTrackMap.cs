@@ -1,26 +1,28 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.Data.Mapping.Media
 {
-    public partial class MediaTrackMap : EntityTypeConfiguration<MediaTrack>
+    public partial class MediaTrackMap : IEntityTypeConfiguration<MediaTrack>
     {
-        public MediaTrackMap()
+        public void Configure(EntityTypeBuilder<MediaTrack> builder)
         {
-            ToTable("MediaTrack");
-            HasKey(x => x.Id);
+            builder.ToTable("MediaTrack");
+            builder.HasKey(x => x.Id);
 
-            Property(x => x.EntityId);
-            Property(x => x.EntityName).IsRequired().HasMaxLength(255);
-            Property(x => x.Property).HasMaxLength(255);
-            Property(x => x.Album).IsRequired().HasMaxLength(50);
+            builder.Property(x => x.EntityId);
+            builder.Property(x => x.EntityName).IsRequired().HasMaxLength(255);
+            builder.Property(x => x.Property).HasMaxLength(255);
+            builder.Property(x => x.Album).IsRequired().HasMaxLength(50);
 
-            HasRequired(x => x.MediaFile)
+            builder.HasOne(x => x.MediaFile)
                 .WithMany(x => x.Tracks)
                 .HasForeignKey(x => x.MediaFileId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            HasIndex(x => x.Album).HasName("IX_Album");
+            builder.HasIndex(x => x.Album).HasDatabaseName("IX_Album");
         }
     }
 }

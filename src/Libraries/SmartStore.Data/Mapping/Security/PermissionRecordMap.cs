@@ -1,15 +1,16 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Security;
 
 namespace SmartStore.Data.Mapping.Security
 {
-    public partial class PermissionRecordMap : EntityTypeConfiguration<PermissionRecord>
+    public partial class PermissionRecordMap : IEntityTypeConfiguration<PermissionRecord>
     {
-        public PermissionRecordMap()
+        public void Configure(EntityTypeBuilder<PermissionRecord> builder)
         {
-            ToTable("PermissionRecord");
-            HasKey(pr => pr.Id);
-            Property(pr => pr.SystemName).IsRequired().HasMaxLength(255);
+            builder.ToTable("PermissionRecord");
+            builder.HasKey(pr => pr.Id);
+            builder.Property(pr => pr.SystemName).IsRequired().HasMaxLength(255);
         }
     }
 }

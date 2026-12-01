@@ -1,28 +1,35 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductBundleItemMap : EntityTypeConfiguration<ProductBundleItem>
+    public partial class ProductBundleItemMap : IEntityTypeConfiguration<ProductBundleItem>
     {
-        public ProductBundleItemMap()
+        public void Configure(EntityTypeBuilder<ProductBundleItem> builder)
         {
-            this.ToTable("ProductBundleItem");
-            this.HasKey(pbi => pbi.Id);
+            builder.ToTable("ProductBundleItem");
+            builder.HasKey(pbi => pbi.Id);
 
-            this.Property(pbi => pbi.Discount).HasPrecision(18, 4).IsOptional();
-            this.Property(pbi => pbi.Name).HasMaxLength(400);
-            this.Property(pbi => pbi.ShortDescription).IsMaxLength();
+            builder.Property(pbi => pbi.Discount).HasPrecision(18, 4).IsRequired(false);
+            builder.Property(pbi => pbi.Name).HasMaxLength(400);
+            builder.Property(pbi => pbi.ShortDescription).IsMaxLength();
 
-            this.HasRequired(pbi => pbi.Product)
+            builder.HasOne(pbi => pbi.Product)
                 .WithMany()
                 .HasForeignKey(pbi => pbi.ProductId)
-                .WillCascadeOnDelete(false);        // SQL Server does not support multiple cascade deletes
+                .IsRequired()
+                .OnDelete(DeleteBehavior.NoAction);        // SQL Server does not support multiple cascade deletes
 
-            this.HasRequired(pbi => pbi.BundleProduct)
+            builder.HasOne(pbi => pbi.BundleProduct)
                 .WithMany(p => p.ProductBundleItems)
                 .HasForeignKey(pbi => pbi.BundleProductId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.BundleProductId, "IX_ProductBundleItem_BundleProductId");
+            builder.HasIndex(x => x.ProductId, "IX_ProductBundleItem_ProductId");
         }
     }
 }

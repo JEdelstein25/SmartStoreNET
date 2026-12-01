@@ -1,23 +1,26 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class ReturnRequestMap : EntityTypeConfiguration<ReturnRequest>
+    public partial class ReturnRequestMap : IEntityTypeConfiguration<ReturnRequest>
     {
-        public ReturnRequestMap()
+        public void Configure(EntityTypeBuilder<ReturnRequest> builder)
         {
-            this.ToTable("ReturnRequest");
-            this.HasKey(rr => rr.Id);
-            this.Property(rr => rr.ReasonForReturn).IsRequired();
-            this.Property(rr => rr.RequestedAction).IsRequired();
-            this.Property(rr => rr.AdminComment).HasMaxLength(4000);
+            builder.ToTable("ReturnRequest");
+            builder.HasKey(rr => rr.Id);
+            builder.Property(rr => rr.ReasonForReturn).IsRequired();
+            builder.Property(rr => rr.RequestedAction).IsRequired();
+            builder.Property(rr => rr.AdminComment).HasMaxLength(4000);
 
-            this.Ignore(rr => rr.ReturnRequestStatus);
+            builder.Ignore(rr => rr.ReturnRequestStatus);
 
-            this.HasRequired(rr => rr.Customer)
+            builder.HasOne(rr => rr.Customer)
                 .WithMany(c => c.ReturnRequests)
-                .HasForeignKey(rr => rr.CustomerId);
+                .HasForeignKey(rr => rr.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

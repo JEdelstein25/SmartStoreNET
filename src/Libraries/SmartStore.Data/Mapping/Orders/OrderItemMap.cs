@@ -1,35 +1,47 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class OrderItemMap : EntityTypeConfiguration<OrderItem>
+    public partial class OrderItemMap : IEntityTypeConfiguration<OrderItem>
     {
-        public OrderItemMap()
+        public void Configure(EntityTypeBuilder<OrderItem> builder)
         {
-            this.ToTable("OrderItem");
-            this.HasKey(orderItem => orderItem.Id);
-            this.Property(orderItem => orderItem.AttributeDescription);
-            this.Property(orderItem => orderItem.AttributesXml).IsMaxLength();
-            this.Property(orderItem => orderItem.BundleData).IsMaxLength();
+            builder.ToTable("OrderItem");
+            builder.Property(x => x.AttributeDescription).IsMaxLength();
+            builder.HasKey(orderItem => orderItem.Id);
+            builder.Property(orderItem => orderItem.AttributeDescription);
+            builder.Property(orderItem => orderItem.AttributesXml).IsMaxLength();
+            builder.Property(orderItem => orderItem.BundleData).IsMaxLength();
 
-            this.Property(orderItem => orderItem.UnitPriceInclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.UnitPriceExclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.PriceInclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.PriceExclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.TaxRate).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.DiscountAmountInclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.DiscountAmountExclTax).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.ItemWeight).HasPrecision(18, 4);
-            this.Property(orderItem => orderItem.ProductCost).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.UnitPriceInclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.UnitPriceExclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.PriceInclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.PriceExclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.TaxRate).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.DiscountAmountInclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.DiscountAmountExclTax).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.ItemWeight).HasPrecision(18, 4);
+            builder.Property(orderItem => orderItem.ProductCost).HasPrecision(18, 4);
 
-            this.HasRequired(orderItem => orderItem.Order)
+            builder.HasOne(orderItem => orderItem.Order)
                 .WithMany(o => o.OrderItems)
-                .HasForeignKey(orderItem => orderItem.OrderId);
+                .HasForeignKey(orderItem => orderItem.OrderId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(orderItem => orderItem.Product)
+            builder.HasOne(orderItem => orderItem.Product)
                 .WithMany()
-                .HasForeignKey(orderItem => orderItem.ProductId);
+                .HasForeignKey(orderItem => orderItem.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.OrderId, "IX_OrderItem_OrderId");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.DisplayDeliveryTime).HasLegacyDefaultValue(false);
         }
     }
 }

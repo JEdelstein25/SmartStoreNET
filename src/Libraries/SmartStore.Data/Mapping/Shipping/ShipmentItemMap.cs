@@ -1,18 +1,21 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Shipping;
 
 namespace SmartStore.Data.Mapping.Shipping
 {
-    public partial class ShipmentItemMap : EntityTypeConfiguration<ShipmentItem>
+    public partial class ShipmentItemMap : IEntityTypeConfiguration<ShipmentItem>
     {
-        public ShipmentItemMap()
+        public void Configure(EntityTypeBuilder<ShipmentItem> builder)
         {
-            this.ToTable("ShipmentItem");
-            this.HasKey(si => si.Id);
+            builder.ToTable("ShipmentItem");
+            builder.HasKey(si => si.Id);
 
-            this.HasRequired(si => si.Shipment)
+            builder.HasOne(si => si.Shipment)
                 .WithMany(s => s.ShipmentItems)
-                .HasForeignKey(si => si.ShipmentId);
+                .HasForeignKey(si => si.ShipmentId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

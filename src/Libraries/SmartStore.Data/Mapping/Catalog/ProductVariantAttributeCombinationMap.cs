@@ -1,38 +1,47 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductVariantAttributeCombinationMap : EntityTypeConfiguration<ProductVariantAttributeCombination>
+    public partial class ProductVariantAttributeCombinationMap : IEntityTypeConfiguration<ProductVariantAttributeCombination>
     {
-        public ProductVariantAttributeCombinationMap()
+        public void Configure(EntityTypeBuilder<ProductVariantAttributeCombination> builder)
         {
-            ToTable("ProductVariantAttributeCombination");
-            HasKey(pvac => pvac.Id);
+            builder.ToTable("ProductVariantAttributeCombination");
+            builder.Property(x => x.AttributesXml).IsMaxLength();
+            builder.HasKey(pvac => pvac.Id);
 
-            Property(pvac => pvac.Sku).HasMaxLength(400);
-            Property(pvac => pvac.ManufacturerPartNumber).HasMaxLength(400);
-            Property(pvac => pvac.Gtin).HasMaxLength(400);
-            Property(pvac => pvac.Price).HasPrecision(18, 4);
-            Property(pvac => pvac.AssignedMediaFileIds).HasMaxLength(1000).HasColumnName("AssignedMediaFileIds");
-            Property(pvac => pvac.Length).HasPrecision(18, 4);
-            Property(pvac => pvac.Width).HasPrecision(18, 4);
-            Property(pvac => pvac.Height).HasPrecision(18, 4);
-            Property(pvac => pvac.BasePriceAmount).HasPrecision(18, 4);
+            builder.Property(pvac => pvac.Sku).HasMaxLength(400);
+            builder.Property(pvac => pvac.ManufacturerPartNumber).HasMaxLength(400);
+            builder.Property(pvac => pvac.Gtin).HasMaxLength(400);
+            builder.Property(pvac => pvac.Price).HasPrecision(18, 4);
+            builder.Property(pvac => pvac.AssignedMediaFileIds).HasMaxLength(1000).HasColumnName("AssignedMediaFileIds");
+            builder.Property(pvac => pvac.Length).HasPrecision(18, 4);
+            builder.Property(pvac => pvac.Width).HasPrecision(18, 4);
+            builder.Property(pvac => pvac.Height).HasPrecision(18, 4);
+            builder.Property(pvac => pvac.BasePriceAmount).HasPrecision(18, 4);
 
-            HasRequired(pvac => pvac.Product)
+            builder.HasOne(pvac => pvac.Product)
                 .WithMany(pvac => pvac.ProductVariantAttributeCombinations)
-                .HasForeignKey(pvac => pvac.ProductId);
+                .HasForeignKey(pvac => pvac.ProductId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            HasOptional(pvac => pvac.DeliveryTime)
+            builder.HasOne(pvac => pvac.DeliveryTime)
                 .WithMany()
                 .HasForeignKey(pvac => pvac.DeliveryTimeId)
-                .WillCascadeOnDelete(false);
-            HasOptional(pvac => pvac.QuantityUnit)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(pvac => pvac.QuantityUnit)
                 .WithMany()
                 .HasForeignKey(pvac => pvac.QuantityUnitId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.Sku, "IX_ProductVariantAttributeCombination_SKU");
         }
     }
 }

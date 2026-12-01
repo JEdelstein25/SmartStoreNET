@@ -1,19 +1,25 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Polls;
 
 namespace SmartStore.Data.Mapping.Polls
 {
-    public partial class PollAnswerMap : EntityTypeConfiguration<PollAnswer>
+    public partial class PollAnswerMap : IEntityTypeConfiguration<PollAnswer>
     {
-        public PollAnswerMap()
+        public void Configure(EntityTypeBuilder<PollAnswer> builder)
         {
-            this.ToTable("PollAnswer");
-            this.HasKey(pa => pa.Id);
-            this.Property(pa => pa.Name).IsRequired();
+            builder.ToTable("PollAnswer");
+            builder.HasKey(pa => pa.Id);
+            builder.Property(pa => pa.Name).IsRequired();
 
-            this.HasRequired(pa => pa.Poll)
+            builder.HasOne(pa => pa.Poll)
                 .WithMany(p => p.PollAnswers)
-                .HasForeignKey(pa => pa.PollId).WillCascadeOnDelete(true);
+                .HasForeignKey(pa => pa.PollId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.PollId, "IX_PollAnswer_PollId");
         }
     }
 }

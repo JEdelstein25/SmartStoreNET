@@ -1,25 +1,34 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductMediaFileMap : EntityTypeConfiguration<ProductMediaFile>
+    public partial class ProductMediaFileMap : IEntityTypeConfiguration<ProductMediaFile>
     {
-        public ProductMediaFileMap()
+        public void Configure(EntityTypeBuilder<ProductMediaFile> builder)
         {
-            ToTable("Product_MediaFile_Mapping");
-            HasKey(pp => pp.Id);
-            Property(pp => pp.MediaFileId).HasColumnName("MediaFileId");
+            builder.ToTable("Product_MediaFile_Mapping");
+            builder.HasKey(pp => pp.Id);
+            builder.Property(pp => pp.MediaFileId).HasColumnName("MediaFileId");
 
-            HasRequired(pp => pp.MediaFile)
+            builder.HasOne(pp => pp.MediaFile)
                 .WithMany(p => p.ProductMediaFiles)
                 .HasForeignKey(pp => pp.MediaFileId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_dbo.Product_Picture_Mapping_dbo.Picture_PictureId")
+                .WithoutLegacyIndex();
 
-            HasRequired(pp => pp.Product)
+            builder.HasOne(pp => pp.Product)
                 .WithMany(p => p.ProductPictures)
                 .HasForeignKey(pp => pp.ProductId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_dbo.Product_Picture_Mapping_dbo.Product_ProductId");
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.MediaFileId, "IX_PictureId");
         }
     }
 }

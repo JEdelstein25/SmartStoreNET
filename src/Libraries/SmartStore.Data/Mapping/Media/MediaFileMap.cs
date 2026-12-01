@@ -1,41 +1,57 @@
-using System.Data.Entity.ModelConfiguration;
+using System;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.Data.Mapping.Media
 {
-    public partial class MediaFileMap : EntityTypeConfiguration<MediaFile>
+    public partial class MediaFileMap : IEntityTypeConfiguration<MediaFile>
     {
-        public MediaFileMap()
+        public void Configure(EntityTypeBuilder<MediaFile> builder)
         {
-            ToTable("MediaFile");
-            HasKey(x => x.Id);
+            builder.ToTable("MediaFile");
+            builder.HasKey(x => x.Id);
 
-            Property(x => x.Name).HasMaxLength(300).HasColumnName("Name");
-            Property(x => x.Extension).HasMaxLength(50);
-            Property(x => x.MimeType).IsRequired().HasMaxLength(100);
-            Property(x => x.MediaType).IsRequired().HasMaxLength(20);
-            Property(x => x.Alt).HasMaxLength(400);
-            Property(x => x.Title).HasMaxLength(400);
-            Property(x => x.Metadata).IsMaxLength();
+            builder.Property(x => x.Name).HasMaxLength(300).HasColumnName("Name");
+            builder.Property(x => x.Extension).HasMaxLength(50);
+            builder.Property(x => x.MimeType).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.MediaType).IsRequired().HasMaxLength(20);
+            builder.Property(x => x.Alt).HasMaxLength(400);
+            builder.Property(x => x.Title).HasMaxLength(400);
+            builder.Property(x => x.Metadata).IsMaxLength();
 
-            HasOptional(x => x.Folder)
+            builder.HasOne(x => x.Folder)
                 .WithMany(x => x.Files)
                 .HasForeignKey(x => x.FolderId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction)
+                .WithoutLegacyIndex();
 
-            HasOptional(x => x.MediaStorage)
+            builder.HasOne(x => x.MediaStorage)
                 .WithMany()
                 .HasForeignKey(x => x.MediaStorageId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("FK_dbo.Picture_dbo.MediaStorage_MediaStorageId");
 
-            HasMany(x => x.Tags)
+            builder.HasMany(x => x.Tags)
                 .WithMany(t => t.MediaFiles)
-                .Map(m => m.ToTable("MediaFile_Tag_Mapping"));
+                .UsingJoinTable("MediaFile_Tag_Mapping", "MediaFile_Id", "MediaTag_Id");
 
-            HasMany(x => x.Tracks)
-                .WithRequired(x => x.MediaFile)
+            builder.HasMany(x => x.Tracks)
+                .WithOne(x => x.MediaFile)
                 .HasForeignKey(x => x.MediaFileId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade)
+                .WithoutLegacyIndex();
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.MediaType).HasLegacyDefaultValue("");
+            builder.Property(x => x.Size).HasLegacyDefaultValue(0);
+            builder.Property(x => x.CreatedOnUtc).HasLegacyDefaultValue(new DateTime(1900, 1, 1));
+            builder.Property(x => x.Deleted).HasLegacyDefaultValue(false);
+            builder.Property(x => x.Hidden).HasLegacyDefaultValue(false);
+            builder.Property(x => x.Version).HasLegacyDefaultValue(0);
         }
     }
 }

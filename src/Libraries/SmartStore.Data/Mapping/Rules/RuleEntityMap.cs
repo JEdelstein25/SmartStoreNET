@@ -1,21 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Rules.Domain;
 
 namespace SmartStore.Data.Mapping.Rules
 {
-    public class RuleSetMap : EntityTypeConfiguration<RuleSetEntity>
+    public class RuleSetMap : IEntityTypeConfiguration<RuleSetEntity>
     {
-        public RuleSetMap()
+        public void Configure(EntityTypeBuilder<RuleSetEntity> builder)
         {
-            this.ToTable("RuleSet");
+            builder.ToTable("RuleSet");
         }
     }
 
-    public class RuleMap : EntityTypeConfiguration<RuleEntity>
+    public class RuleMap : IEntityTypeConfiguration<RuleEntity>
     {
-        public RuleMap()
+        public void Configure(EntityTypeBuilder<RuleEntity> builder)
         {
-            this.ToTable("Rule");
+            builder.ToTable("Rule");
         }
     }
 }

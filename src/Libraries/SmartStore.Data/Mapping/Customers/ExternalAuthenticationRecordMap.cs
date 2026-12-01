@@ -1,19 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Data.Mapping.Customers
 {
-    public partial class ExternalAuthenticationRecordMap : EntityTypeConfiguration<ExternalAuthenticationRecord>
+    public partial class ExternalAuthenticationRecordMap : IEntityTypeConfiguration<ExternalAuthenticationRecord>
     {
-        public ExternalAuthenticationRecordMap()
+        public void Configure(EntityTypeBuilder<ExternalAuthenticationRecord> builder)
         {
-            this.ToTable("ExternalAuthenticationRecord");
+            builder.ToTable("ExternalAuthenticationRecord");
 
-            this.HasKey(ear => ear.Id);
+            builder.HasKey(ear => ear.Id);
 
-            this.HasRequired(ear => ear.Customer)
+            builder.HasOne(ear => ear.Customer)
                 .WithMany(c => c.ExternalAuthenticationRecords)
-                .HasForeignKey(ear => ear.CustomerId);
+                .HasForeignKey(ear => ear.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
         }
     }

@@ -1,21 +1,25 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Tasks;
 
 namespace SmartStore.Data.Mapping.Tasks
 {
-    public partial class ScheduleTaskHistoryMap : EntityTypeConfiguration<ScheduleTaskHistory>
+    public partial class ScheduleTaskHistoryMap : IEntityTypeConfiguration<ScheduleTaskHistory>
     {
-        public ScheduleTaskHistoryMap()
+        public void Configure(EntityTypeBuilder<ScheduleTaskHistory> builder)
         {
-            ToTable("ScheduleTaskHistory");
-            HasKey(x => x.Id);
-            Property(x => x.MachineName).IsRequired().HasMaxLength(400);
-            Property(x => x.Error);
-            Property(x => x.ProgressMessage).HasMaxLength(1000);
+            builder.ToTable("ScheduleTaskHistory");
+            builder.Property(x => x.Error).IsMaxLength();
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.MachineName).IsRequired().HasMaxLength(400);
+            builder.Property(x => x.Error);
+            builder.Property(x => x.ProgressMessage).HasMaxLength(1000);
 
-            HasRequired(x => x.ScheduleTask)
+            builder.HasOne(x => x.ScheduleTask)
                 .WithMany(x => x.ScheduleTaskHistory)
-                .HasForeignKey(x => x.ScheduleTaskId);
+                .HasForeignKey(x => x.ScheduleTaskId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

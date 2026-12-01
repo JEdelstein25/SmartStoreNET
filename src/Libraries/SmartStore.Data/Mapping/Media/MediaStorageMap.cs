@@ -1,15 +1,16 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.Data.Mapping.Media
 {
-    public partial class MediaStorageMap : EntityTypeConfiguration<MediaStorage>
+    public partial class MediaStorageMap : IEntityTypeConfiguration<MediaStorage>
     {
-        public MediaStorageMap()
+        public void Configure(EntityTypeBuilder<MediaStorage> builder)
         {
-            ToTable("MediaStorage");
-            HasKey(x => x.Id);
-            Property(x => x.Data).IsRequired().IsMaxLength();
+            builder.ToTable("MediaStorage");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Data).IsRequired().IsMaxLength();
         }
     }
 }

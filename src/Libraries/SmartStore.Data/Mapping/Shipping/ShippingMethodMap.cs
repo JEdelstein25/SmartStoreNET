@@ -1,20 +1,24 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Shipping;
 
 namespace SmartStore.Data.Mapping.Shipping
 {
-    public class ShippingMethodMap : EntityTypeConfiguration<ShippingMethod>
+    public class ShippingMethodMap : IEntityTypeConfiguration<ShippingMethod>
     {
-        public ShippingMethodMap()
+        public void Configure(EntityTypeBuilder<ShippingMethod> builder)
         {
-            ToTable("ShippingMethod");
-            HasKey(sm => sm.Id);
+            builder.ToTable("ShippingMethod");
+            builder.HasKey(sm => sm.Id);
 
-            Property(sm => sm.Name).IsRequired().HasMaxLength(400);
+            builder.Property(sm => sm.Name).IsRequired().HasMaxLength(400);
 
-            HasMany(sm => sm.RuleSets)
+            builder.HasMany(sm => sm.RuleSets)
                 .WithMany(rs => rs.ShippingMethods)
-                .Map(m => m.ToTable("RuleSet_ShippingMethod_Mapping"));
+                .UsingJoinTable("RuleSet_ShippingMethod_Mapping", "ShippingMethod_Id", "RuleSetEntity_Id");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.LimitedToStores).HasLegacyDefaultValue(false);
         }
     }
 }

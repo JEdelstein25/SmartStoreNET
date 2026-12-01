@@ -1,20 +1,21 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.DataExchange;
 
 namespace SmartStore.Data.Mapping.DataExchange
 {
-    public partial class SyncMappingMap : EntityTypeConfiguration<SyncMapping>
+    public partial class SyncMappingMap : IEntityTypeConfiguration<SyncMapping>
     {
-        public SyncMappingMap()
+        public void Configure(EntityTypeBuilder<SyncMapping> builder)
         {
-            this.ToTable("SyncMapping");
-            this.HasKey(x => x.Id);
+            builder.ToTable("SyncMapping");
+            builder.HasKey(x => x.Id);
 
-            this.Property(x => x.EntityName).IsRequired().HasMaxLength(100);
-            this.Property(x => x.ContextName).IsRequired().HasMaxLength(100);
-            this.Property(x => x.SourceKey).IsRequired().HasMaxLength(150);
-            this.Property(x => x.SourceHash).HasMaxLength(40);
-            this.Property(x => x.CustomString).IsMaxLength();
+            builder.Property(x => x.EntityName).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.ContextName).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.SourceKey).IsRequired().HasMaxLength(150);
+            builder.Property(x => x.SourceHash).HasMaxLength(40);
+            builder.Property(x => x.CustomString).IsMaxLength();
         }
     }
 }

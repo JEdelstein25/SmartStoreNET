@@ -1,24 +1,29 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class GiftCardUsageHistoryMap : EntityTypeConfiguration<GiftCardUsageHistory>
+    public partial class GiftCardUsageHistoryMap : IEntityTypeConfiguration<GiftCardUsageHistory>
     {
-        public GiftCardUsageHistoryMap()
+        public void Configure(EntityTypeBuilder<GiftCardUsageHistory> builder)
         {
-            this.ToTable("GiftCardUsageHistory");
-            this.HasKey(gcuh => gcuh.Id);
-            this.Property(gcuh => gcuh.UsedValue).HasPrecision(18, 4);
-            //this.Property(gcuh => gcuh.UsedValueInCustomerCurrency).HasPrecision(18, 4);
+            builder.ToTable("GiftCardUsageHistory");
+            builder.HasKey(gcuh => gcuh.Id);
+            builder.Property(gcuh => gcuh.UsedValue).HasPrecision(18, 4);
+            //builder.Property(gcuh => gcuh.UsedValueInCustomerCurrency).HasPrecision(18, 4);
 
-            this.HasRequired(gcuh => gcuh.GiftCard)
+            builder.HasOne(gcuh => gcuh.GiftCard)
                 .WithMany(gc => gc.GiftCardUsageHistory)
-                .HasForeignKey(gcuh => gcuh.GiftCardId);
+                .HasForeignKey(gcuh => gcuh.GiftCardId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(gcuh => gcuh.UsedWithOrder)
+            builder.HasOne(gcuh => gcuh.UsedWithOrder)
                 .WithMany(o => o.GiftCardUsageHistory)
-                .HasForeignKey(gcuh => gcuh.UsedWithOrderId);
+                .HasForeignKey(gcuh => gcuh.UsedWithOrderId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

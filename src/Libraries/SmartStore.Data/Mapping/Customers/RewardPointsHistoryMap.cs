@@ -1,25 +1,30 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Data.Mapping.Customers
 {
-    public partial class RewardPointsHistoryMap : EntityTypeConfiguration<RewardPointsHistory>
+    public partial class RewardPointsHistoryMap : IEntityTypeConfiguration<RewardPointsHistory>
     {
-        public RewardPointsHistoryMap()
+        public void Configure(EntityTypeBuilder<RewardPointsHistory> builder)
         {
-            this.ToTable("RewardPointsHistory");
-            this.HasKey(rph => rph.Id);
+            builder.ToTable("RewardPointsHistory");
+            builder.HasKey(rph => rph.Id);
 
-            this.Property(rph => rph.UsedAmount).HasPrecision(18, 4);
-            //this.Property(rph => rph.UsedAmountInCustomerCurrency).HasPrecision(18, 4);
+            builder.Property(rph => rph.UsedAmount).HasPrecision(18, 4);
+            //builder.Property(rph => rph.UsedAmountInCustomerCurrency).HasPrecision(18, 4);
 
-            this.HasRequired(rph => rph.Customer)
+            builder.HasOne(rph => rph.Customer)
                 .WithMany(c => c.RewardPointsHistory)
-                .HasForeignKey(rph => rph.CustomerId);
+                .HasForeignKey(rph => rph.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasOptional(rph => rph.UsedWithOrder)
-                .WithOptionalDependent(o => o.RedeemedRewardPointsEntry)
-                .WillCascadeOnDelete(false);
+            builder.HasOne(rph => rph.UsedWithOrder)
+                .WithOne(o => o.RedeemedRewardPointsEntry)
+                .HasForeignKey<RewardPointsHistory>("UsedWithOrder_Id")
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

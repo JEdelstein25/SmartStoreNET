@@ -1,19 +1,20 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Configuration;
 
 namespace SmartStore.Data.Mapping.Configuration
 {
-    public partial class SettingMap : EntityTypeConfiguration<Setting>
+    public partial class SettingMap : IEntityTypeConfiguration<Setting>
     {
-        public SettingMap()
+        public void Configure(EntityTypeBuilder<Setting> builder)
         {
-            ToTable("Setting");
-            HasKey(x => x.Id);
-            Property(x => x.Name).IsRequired().HasMaxLength(400);
-            Property(x => x.Value).IsRequired().IsMaxLength(); //.HasMaxLength(2000);
+            builder.ToTable("Setting");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Name).IsRequired().HasMaxLength(400);
+            builder.Property(x => x.Value).IsRequired().IsMaxLength(); //.HasMaxLength(2000);
 
-            HasIndex(x => x.Name).HasName("IX_Setting_Name");
-            HasIndex(x => x.StoreId).HasName("IX_Setting_StoreId");
+            builder.HasIndex(x => x.Name).HasDatabaseName("IX_Setting_Name");
+            builder.HasIndex(x => x.StoreId).HasDatabaseName("IX_Setting_StoreId");
         }
     }
 }

@@ -1,19 +1,23 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductReviewHelpfulnessMap : EntityTypeConfiguration<ProductReviewHelpfulness>
+    public partial class ProductReviewHelpfulnessMap : IEntityTypeConfiguration<ProductReviewHelpfulness>
     {
-        public ProductReviewHelpfulnessMap()
+        public void Configure(EntityTypeBuilder<ProductReviewHelpfulness> builder)
         {
-            this.ToTable("ProductReviewHelpfulness");
+            builder.ToTable("ProductReviewHelpfulness");
             //commented because it's already configured by CustomerContentMap class
-            //this.HasKey(pr => pr.Id);
+            //builder.HasKey(pr => pr.Id);
 
-            this.HasRequired(prh => prh.ProductReview)
+            builder.HasOne(prh => prh.ProductReview)
                 .WithMany(pr => pr.ProductReviewHelpfulnessEntries)
-                .HasForeignKey(prh => prh.ProductReviewId).WillCascadeOnDelete(true);
+                .HasForeignKey(prh => prh.ProductReviewId)
+                .IsRequired()
+                // The 4.2 database has NO ACTION, although the EF6 map asked for cascade.
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

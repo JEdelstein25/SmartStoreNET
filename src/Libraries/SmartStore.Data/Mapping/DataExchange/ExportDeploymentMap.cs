@@ -1,31 +1,33 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain;
 
 namespace SmartStore.Data.Mapping.DataExchange
 {
-    public class ExportDeploymentMap : EntityTypeConfiguration<ExportDeployment>
+    public class ExportDeploymentMap : IEntityTypeConfiguration<ExportDeployment>
     {
-        public ExportDeploymentMap()
+        public void Configure(EntityTypeBuilder<ExportDeployment> builder)
         {
-            this.ToTable("ExportDeployment");
-            this.HasKey(x => x.Id);
+            builder.ToTable("ExportDeployment");
+            builder.HasKey(x => x.Id);
 
-            this.Property(x => x.Name).IsRequired().HasMaxLength(100);
-            this.Property(x => x.ResultInfo).IsMaxLength();
-            this.Property(x => x.Username).HasMaxLength(400);
-            this.Property(x => x.Password).HasMaxLength(400);
-            this.Property(x => x.Url).HasMaxLength(4000);
-            this.Property(x => x.FileSystemPath).HasMaxLength(400);
-            this.Property(x => x.SubFolder).HasMaxLength(400);
-            this.Property(x => x.EmailAddresses).HasMaxLength(4000);
-            this.Property(x => x.EmailSubject).HasMaxLength(400);
+            builder.Property(x => x.Name).IsRequired().HasMaxLength(100);
+            builder.Property(x => x.ResultInfo).IsMaxLength();
+            builder.Property(x => x.Username).HasMaxLength(400);
+            builder.Property(x => x.Password).HasMaxLength(400);
+            builder.Property(x => x.Url).HasMaxLength(4000);
+            builder.Property(x => x.FileSystemPath).HasMaxLength(400);
+            builder.Property(x => x.SubFolder).HasMaxLength(400);
+            builder.Property(x => x.EmailAddresses).HasMaxLength(4000);
+            builder.Property(x => x.EmailSubject).HasMaxLength(400);
 
-            this.Ignore(x => x.DeploymentType);
+            builder.Ignore(x => x.DeploymentType);
 
-            this.HasRequired(x => x.Profile)
+            builder.HasOne(x => x.Profile)
                 .WithMany(x => x.Deployments)
                 .HasForeignKey(x => x.ProfileId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
