@@ -1,5 +1,4 @@
 ﻿@model SmartStore.GoogleAnalytics.Models.ConfigurationModel
-@using SmartStore.Web.Framework;
 @{
 	Layout = "";
 }
@@ -7,7 +6,7 @@
     @Html.Raw(@T("Plugins.Widgets.GoogleAnalytics.AdminInstruction"))
 </div>
 
-@{ Html.RenderAction("StoreScopeConfiguration", "Setting", new { area = "Admin" }); }
+@await Html.ActionAsync("StoreScopeConfiguration", "Setting", new { area = "Admin" })
 
 <div class="plugin-actions">
 	<button type="submit" name="save" value="save" class="btn btn-warning">
