@@ -31,7 +31,7 @@
 				c.Bound(x => x.Id);
 				c.Bound(x => x.Username);
 				c.Bound(x => x.Email)
-					.ClientTemplate("<div><a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#= Email #></a></div><div class='mt-1'><#= AdminComment #></div>");
+					.ClientTemplate("<div><a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#: Id #>\"><#: Email #></a></div><div class='mt-1'><#: AdminComment #></div>");
 				c.Template()
 					.ClientTemplate(Html.GridApiInfo())
 					.Title(T("Plugins.Api.WebApi.ApiAccess"))

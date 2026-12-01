@@ -214,6 +214,10 @@ namespace SmartStore.WebApi.Tests
                 Assert.That(html, Does.Contain("http://localhost/odata/v1/$metadata"));
                 Assert.That(html, Does.Match("name=\"ValidMinutePeriod\"[^>]*value=\"17\"|value=\"17\"[^>]*name=\"ValidMinutePeriod\""));
                 Assert.That(html, Does.Contain("data('smartGrid')"));
+                // The client templates encode every value (<#: #>): customer emails and comments must not inject markup.
+                var templates = WebUtility.HtmlDecode(html);
+                Assert.That(templates, Does.Not.Contain("<#="));
+                Assert.That(templates, Does.Contain("<#: Email #>").And.Contain("<#: AdminComment #>").And.Contain("data-id='<#: Id #>'"));
             });
         }
 

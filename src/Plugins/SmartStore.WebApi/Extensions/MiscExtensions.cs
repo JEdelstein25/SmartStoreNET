@@ -17,21 +17,21 @@ namespace SmartStore.WebApi
             // API infos.
             var rowTemplate = "<div style='display:table-row'><div style='display:table-cell'>{0}:&nbsp;</div><div style='display:table-cell'>{1}</div></div>";
 
-            sb.Append("<div style='display:<#= DisplayApiInfo #>; padding:1px 3px;'>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.PublicKey"), "<#= PublicKey #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.SecretKey"), "<#= SecretKey #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.ApiEnabled"), "<#= EnabledFriendly #>");
-            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.LastRequest"), "<#= LastRequestDateFriendly #>");
+            sb.Append("<div style='display:<#: DisplayApiInfo #>; padding:1px 3px;'>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.PublicKey"), "<#: PublicKey #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.SecretKey"), "<#: SecretKey #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.ApiEnabled"), "<#: EnabledFriendly #>");
+            sb.AppendFormat(rowTemplate, localize.GetResource("Plugins.Api.WebApi.LastRequest"), "<#: LastRequestDateFriendly #>");
             sb.Append("</div>");
 
             // Command buttons.
             var buttonTemplate = "<button name='{0}' class='btn {1} api-grid-button mr-1' style='display: {2};'><i class='{3}'></i><span>{4}</span></button>";
 
-            sb.Append("<div data-id='<#= Id #>' class='mt-2'>");
-            sb.AppendFormat(buttonTemplate, "ApiButtonRemoveKeys", "btn-danger", "<#= ButtonDisplayRemoveKeys #>", "far fa-trash-alt", localize.GetResource("Plugins.Api.WebApi.RemoveKeys"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonCreateKeys", "btn-info", "<#= ButtonDisplayCreateKeys #>", "fa fa-check", localize.GetResource("Plugins.Api.WebApi.CreateKeys"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonEnable", "", "<#= ButtonDisplayEnable #>", "fa fa-unlock", localize.GetResource("Plugins.Api.WebApi.Activate"));
-            sb.AppendFormat(buttonTemplate, "ApiButtonDisable", "", "<#= ButtonDisplayDisable #>", "fa fa-lock", localize.GetResource("Plugins.Api.WebApi.Deactivate"));
+            sb.Append("<div data-id='<#: Id #>' class='mt-2'>");
+            sb.AppendFormat(buttonTemplate, "ApiButtonRemoveKeys", "btn-danger", "<#: ButtonDisplayRemoveKeys #>", "far fa-trash-alt", localize.GetResource("Plugins.Api.WebApi.RemoveKeys"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonCreateKeys", "btn-info", "<#: ButtonDisplayCreateKeys #>", "fa fa-check", localize.GetResource("Plugins.Api.WebApi.CreateKeys"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonEnable", "", "<#: ButtonDisplayEnable #>", "fa fa-unlock", localize.GetResource("Plugins.Api.WebApi.Activate"));
+            sb.AppendFormat(buttonTemplate, "ApiButtonDisable", "", "<#: ButtonDisplayDisable #>", "fa fa-lock", localize.GetResource("Plugins.Api.WebApi.Deactivate"));
             sb.Append("</div>");
 
             return sb.ToString();
