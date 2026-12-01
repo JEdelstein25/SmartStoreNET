@@ -132,6 +132,7 @@
     <Compile Include="FileSystemStorageProviderTests.cs" />
     <Compile Include="Infrastructure\SingletonTests.cs" />
     <Compile Include="Infrastructure\TypeFinderTests.cs" />
+    <Compile Include="Packaging\AppUpdaterTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Domain\Configuration\SettingTestFixture.cs" />
     <Compile Include="TypeFindingBase.cs" />
