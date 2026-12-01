@@ -63,6 +63,7 @@ namespace SmartStore.WebApi.Tests
         private const int ExistingPictureId = 55;
 
         private int _nextFileId;
+        private ImportProfile _importProfile;
         private IHost _host;
         private HttpClient _client;
         private string _tempDir;
@@ -117,9 +118,8 @@ namespace SmartStore.WebApi.Tests
             workContext.SetupGet(x => x.CurrentCustomer).Returns(customer);
 
             var importProfileService = new Mock<IImportProfileService>();
-            importProfileService
-                .Setup(x => x.GetImportProfileByName("Products"))
-                .Returns(new ImportProfile { Id = 4, Name = "Products", FolderName = "products-" + Guid.NewGuid().ToString("N"), FileType = ImportFileType.CSV });
+            _importProfile = new ImportProfile { Id = 4, Name = "Products", FolderName = "products-" + Guid.NewGuid().ToString("N"), FileType = ImportFileType.CSV };
+            importProfileService.Setup(x => x.GetImportProfileByName("Products")).Returns(_importProfile);
 
             var mediaFiles = Enumerable.Range(1, 5).Select(i => new MediaFile { Id = i, Name = $"file-{i}.jpg", MimeType = "image/jpeg", MediaType = "image" }).ToList();
             var mediaFileRepository = new Mock<IRepository<MediaFile>>();
@@ -232,6 +232,13 @@ namespace SmartStore.WebApi.Tests
             await _host.StopAsync();
             _host.Dispose();
             Directory.Delete(_tempDir, true);
+
+            // Outside a host, the tenant folder resolves to SmartStore.Web's App_Data.
+            var importFolder = _importProfile.GetImportFolder();
+            if (Directory.Exists(importFolder))
+            {
+                Directory.Delete(importFolder, true);
+            }
         }
 
         [SetUp]
