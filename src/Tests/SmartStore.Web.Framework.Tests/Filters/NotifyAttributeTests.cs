@@ -40,12 +40,43 @@ namespace SmartStore.Web.Framework.Tests.Filters
             return Content("added");
         }
 
+        public IActionResult Delete(string message)
+        {
+            NotifySuccess(message);
+            return RedirectToAction("Page");
+        }
+
         /// <summary>Lists the notifications as the page layout's notification partial reads them.</summary>
         public IActionResult Show()
         {
+            return Content(string.Join("|", ResolveNotifications(CreateViewContext())));
+        }
+
+        /// <summary>A page whose layout runs a child action (such as the admin navbar) before it reads the notifications.</summary>
+        public async Task<IActionResult> Page()
+        {
+            var viewContext = CreateViewContext();
+            var navbar = await viewContext.InvokeChildActionAsync("Navbar");
+            using var writer = new StringWriter();
+            navbar.WriteTo(writer, System.Text.Encodings.Web.HtmlEncoder.Default);
+            return Content(writer + ":" + string.Join("|", ResolveNotifications(viewContext)));
+        }
+
+        public IActionResult Navbar()
+        {
+            return Content("navbar");
+        }
+
+        private ViewContext CreateViewContext()
+        {
+            return new ViewContext(ControllerContext, new Mock<IView>().Object, ViewData, TempData, TextWriter.Null, new HtmlHelperOptions());
+        }
+
+        private static IEnumerable<string> ResolveNotifications(ViewContext viewContext)
+        {
             var helper = new WebViewPageHelper();
-            helper.Initialize(new ViewContext(ControllerContext, new Mock<IView>().Object, ViewData, TempData, TextWriter.Null, new HtmlHelperOptions()));
-            return Content(string.Join("|", helper.ResolveNotifications(NotifyType.Success)));
+            helper.Initialize(viewContext);
+            return helper.ResolveNotifications(NotifyType.Success).Select(x => x.Text);
         }
     }
 
@@ -104,43 +135,73 @@ namespace SmartStore.Web.Framework.Tests.Filters
             DataSettings.Reload();
         }
 
-        [Test]
-        public async Task Durable_notification_survives_cookie_tempdata_and_stays_deduplicated()
+        /// <summary>A browser: sends the cookies the earlier responses set.</summary>
+        private class Browser
         {
-            var client = _app.GetTestClient();
-            var cookies = new Dictionary<string, string>();
+            private readonly HttpClient _client;
+            private readonly Dictionary<string, string> _cookies = new();
 
-            async Task<string> Get(string url)
+            public Browser(HttpClient client)
+            {
+                _client = client;
+            }
+
+            public IReadOnlyDictionary<string, string> Cookies => _cookies;
+
+            public async Task<HttpResponseMessage> Send(string url, HttpStatusCode expectedStatus = HttpStatusCode.OK)
             {
                 var request = new HttpRequestMessage(HttpMethod.Get, url);
-                if (cookies.Count > 0)
-                    request.Headers.Add("Cookie", string.Join("; ", cookies.Select(x => x.Key + "=" + x.Value)));
+                if (_cookies.Count > 0)
+                    request.Headers.Add("Cookie", string.Join("; ", _cookies.Select(x => x.Key + "=" + x.Value)));
 
-                var response = await client.SendAsync(request);
-                var body = await response.Content.ReadAsStringAsync();
-                Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), url + ": " + body);
+                var response = await _client.SendAsync(request);
+                Assert.That(response.StatusCode, Is.EqualTo(expectedStatus), url + ": " + await response.Content.ReadAsStringAsync());
 
                 foreach (var header in response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [])
                 {
                     var pair = header.Split(';')[0].Split('=', 2);
                     if (pair[1].Length == 0)
-                        cookies.Remove(pair[0]);
+                        _cookies.Remove(pair[0]);
                     else
-                        cookies[pair[0]] = pair[1];
+                        _cookies[pair[0]] = pair[1];
                 }
 
-                return body;
+                return response;
             }
 
-            await Get("/NotifyTest/Add?message=Saved");
-            Assert.That(cookies, Is.Not.Empty, "TempData cookie written");
+            public async Task<string> Get(string url)
+            {
+                return await (await Send(url)).Content.ReadAsStringAsync();
+            }
+        }
+
+        [Test]
+        public async Task Durable_notification_survives_cookie_tempdata_and_stays_deduplicated()
+        {
+            var browser = new Browser(_app.GetTestClient());
+
+            await browser.Get("/NotifyTest/Add?message=Saved");
+            Assert.That(browser.Cookies, Is.Not.Empty, "TempData cookie written");
 
             // The same message again, before any page showed it, plus another one.
-            await Get("/NotifyTest/Add?message=Saved");
-            await Get("/NotifyTest/Add?message=Other");
+            await browser.Get("/NotifyTest/Add?message=Saved");
+            await browser.Get("/NotifyTest/Add?message=Other");
 
-            Assert.That(await Get("/NotifyTest/Show"), Is.EqualTo("Saved|Other"));
-            Assert.That(await Get("/NotifyTest/Show"), Is.Empty, "shown once, then gone");
+            Assert.That(await browser.Get("/NotifyTest/Show"), Is.EqualTo("Saved|Other"));
+            Assert.That(await browser.Get("/NotifyTest/Show"), Is.Empty, "shown once, then gone");
+        }
+
+        [Test]
+        public async Task Notification_before_a_redirect_shows_on_the_redirected_page_only()
+        {
+            var browser = new Browser(_app.GetTestClient());
+
+            var redirect = await browser.Send("/NotifyTest/Delete?message=Deleted", HttpStatusCode.Redirect);
+            var page = redirect.Headers.Location.OriginalString;
+
+            Assert.That(await browser.Get(page), Is.EqualTo("navbar:Deleted"), "the redirected page shows it");
+            Assert.That(await browser.Get(page), Is.EqualTo("navbar:"), "the next page does not");
+            Assert.That(browser.Cookies, Is.Empty, "TempData cookie removed");
         }
     }
 }
