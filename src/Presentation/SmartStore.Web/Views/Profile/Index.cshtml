@@ -1,9 +1,15 @@
-﻿@using SmartStore.Web.Models.Profile;
+@using SmartStore.Web.Models.Profile;
 @using SmartStore.Web.Framework.UI;
 @model ProfileIndexModel
 @{
     Layout = "_Layout";
     Html.AddTitleParts(T("PageTitle.Profile").Text);
+
+    // Formerly @helper TabContentHeader(), which ASP.NET Core Razor does not support.
+    Func<dynamic, Microsoft.AspNetCore.Mvc.Razor.HelperResult> tabContentHeader = @<a href="javascript:void()" class="btn btn-secondary btn-no-border btn-flat offcanvas-closer rounded-0" title="@T("Common.Close")">
+        <i class="fa fa-chevron-left"></i>
+        <span>@T("Common.Close")</span>
+    </a>;
 }
 
 <div class="page profile-page">
@@ -15,22 +21,15 @@
         {
             x.Add().Text(T("Profile.PersonalInfo").Text)
                 .Selected(!Model.PagingPosts)
-                .Content(Html.Action("info", new { id = Model.Id }).ToString());
+                .Content(Html.Action("info", new { id = Model.Id }));
 
             if (Model.ForumsEnabled)
             {
                 x.Add().Text(T("Profile.LatestPosts").Text)
                     .Selected(Model.PagingPosts)
-                    .Content(Html.Action("posts", new { id = Model.Id, page = Model.PostsPage }).ToString());
+                    .Content(Html.Action("posts", new { id = Model.Id, page = Model.PostsPage }));
             }
-        }).TabContentHeaderContent(TabContentHeader()).Fade(false)
+        }).TabContentHeaderContent(tabContentHeader).Fade(false)
     </div>
 </div>
 
-@helper TabContentHeader()
-{
-    <a href="javascript:void()" class="btn btn-secondary btn-no-border btn-flat offcanvas-closer rounded-0" title="@T("Common.Close")">
-        <i class="fa fa-chevron-left"></i>
-        <span>@T("Common.Close")</span>
-    </a>
-}

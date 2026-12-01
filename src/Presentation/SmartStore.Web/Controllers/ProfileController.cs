@@ -1,6 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Domain.Media;
@@ -60,7 +62,7 @@ namespace SmartStore.Web.Controllers
             var customer = _customerService.GetCustomerById(id ?? 0);
             if (!_customerSettings.AllowViewingProfiles || (customer == null || customer.IsGuest()))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var name = customer.FormatUserName(_customerSettings, T, true);
@@ -84,7 +86,7 @@ namespace SmartStore.Web.Controllers
             var customer = _customerService.GetCustomerById(id);
             if (customer == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ProfileInfoModel
@@ -144,7 +146,7 @@ namespace SmartStore.Web.Controllers
             var customer = _customerService.GetCustomerById(id);
             if (customer == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (page > 0)

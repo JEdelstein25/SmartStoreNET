@@ -1,6 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
@@ -71,12 +73,12 @@ namespace SmartStore.Web.Controllers
         {
             if (!AllowPrivateMessages())
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_workContext.CurrentCustomer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             int inboxPage = 0;
@@ -195,9 +197,9 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, FormValueRequired("delete-inbox"), ActionName("InboxUpdate")]
-        public ActionResult DeleteInboxPM(FormCollection formCollection)
+        public ActionResult DeleteInboxPM(IFormCollection formCollection)
         {
-            foreach (var key in formCollection.AllKeys)
+            foreach (var key in formCollection.Keys)
             {
                 var value = formCollection[key];
 
@@ -224,9 +226,9 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, FormValueRequired("mark-unread"), ActionName("InboxUpdate")]
-        public ActionResult MarkUnread(FormCollection formCollection)
+        public ActionResult MarkUnread(IFormCollection formCollection)
         {
-            foreach (var key in formCollection.AllKeys)
+            foreach (var key in formCollection.Keys)
             {
                 var value = formCollection[key];
 
@@ -254,9 +256,9 @@ namespace SmartStore.Web.Controllers
 
         //updates sent items (deletes PrivateMessages)
         [HttpPost, FormValueRequired("delete-sent"), ActionName("SentUpdate")]
-        public ActionResult DeleteSentPM(FormCollection formCollection)
+        public ActionResult DeleteSentPM(IFormCollection formCollection)
         {
-            foreach (var key in formCollection.AllKeys)
+            foreach (var key in formCollection.Keys)
             {
                 var value = formCollection[key];
 
@@ -287,12 +289,12 @@ namespace SmartStore.Web.Controllers
         {
             if (!AllowPrivateMessages())
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_workContext.CurrentCustomer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var customerTo = _customerService.GetCustomerById(id);
@@ -333,12 +335,12 @@ namespace SmartStore.Web.Controllers
         {
             if (!AllowPrivateMessages())
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_workContext.CurrentCustomer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             Customer toCustomer = null;
@@ -418,12 +420,12 @@ namespace SmartStore.Web.Controllers
         {
             if (!AllowPrivateMessages())
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_workContext.CurrentCustomer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var pm = _forumService.GetPrivateMessageById(id);
@@ -467,12 +469,12 @@ namespace SmartStore.Web.Controllers
         {
             if (!AllowPrivateMessages())
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_workContext.CurrentCustomer.IsGuest())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var pm = _forumService.GetPrivateMessageById(id);
