@@ -112,6 +112,41 @@ namespace SmartStore.Web.Tests.Public.Infrastructure
         }
 
         [Test]
+        public void Cart_routes()
+        {
+            Route("~/cart/").ShouldMapTo<ShoppingCartController>(c => c.Cart(null));
+            Route("~/wishlist").ShouldMapTo<ShoppingCartController>(c => c.Wishlist(null));
+            Route("~/wishlist/aa74c80f-1edd-43f7-85df-a3cccc1b47b9").ShouldMapTo<ShoppingCartController>(c => c.Wishlist(new Guid("aa74c80f-1edd-43f7-85df-a3cccc1b47b9")));
+            Route("~/shoppingcart/emailwishlist").ShouldMapTo<ShoppingCartController>(c => c.EmailWishlist());
+        }
+
+        [Test]
+        public void Checkout_routes()
+        {
+            Route("~/checkout").ShouldMapTo<CheckoutController>(c => c.Index());
+            Route("~/checkout/shippingaddress").ShouldMapTo<CheckoutController>(c => c.ShippingAddress());
+            Route("~/checkout/billingaddress").ShouldMapTo<CheckoutController>(c => c.BillingAddress());
+            Route("~/checkout/shippingmethod").ShouldMapTo<CheckoutController>(c => c.ShippingMethod());
+            Route("~/checkout/paymentmethod").ShouldMapTo<CheckoutController>(c => c.PaymentMethod());
+            Route("~/checkout/confirm").ShouldMapTo<CheckoutController>(c => c.Confirm());
+            Route("~/checkout/completed").ShouldMapTo<CheckoutController>(c => c.Completed());
+        }
+
+        [Test]
+        public void Order_routes()
+        {
+            Route("~/order/details/1").ShouldMapTo<OrderController>(c => c.Details(1));
+            Route("~/order/reorder/3").ShouldMapTo<OrderController>(c => c.ReOrder(3));
+            Route("~/order/print/5").ShouldMapTo<OrderController>(c => c.Print(5, false));
+        }
+
+        [Test]
+        public void ReturnRequest_routes()
+        {
+            Route("~/returnrequest/returnrequest/2").ShouldMapTo<ReturnRequestController>(c => c.ReturnRequest(2));
+        }
+
+        [Test]
         public void Common_routes()
         {
             Route("~/contactus").ShouldMapTo<HomeController>(c => c.ContactUs());
