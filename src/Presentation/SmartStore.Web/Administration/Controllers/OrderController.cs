@@ -2751,7 +2751,8 @@ namespace SmartStore.Admin.Controllers
                     Id = orderNote.Id,
                     OrderId = orderNote.OrderId,
                     DisplayToCustomer = orderNote.DisplayToCustomer,
-                    Note = orderNote.FormatOrderNoteText(),
+                    // The grid writes the note as HTML: encode its text (notes can hold payment provider data), then keep its line breaks.
+                    Note = HtmlUtils.ConvertPlainTextToHtml(System.Net.WebUtility.HtmlEncode(orderNote.Note.EmptyNull())),
                     CreatedOn = _dateTimeHelper.ConvertToUserTime(orderNote.CreatedOnUtc, DateTimeKind.Utc)
                 });
             }
