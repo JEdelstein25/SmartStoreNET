@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests DatabaseMediaStorageProvider on SQL Server and PostgreSQL (task #198). SmartStore.Services does not
+    build yet, so this project compiles the media storage sources directly and uses SmartStore.Data.Tests'
+    TestDatabase. Once SmartStore.Services builds (#94) and SmartStore.Services.Tests is ported (#96),
+    move these tests there and delete this project.
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Services.Tests.Media.Storage</RootNamespace>
+    <AssemblyName>SmartStore.Services.MediaStorage.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Storage\DatabaseMediaStorageProvider.cs" Link="Linked\DatabaseMediaStorageProvider.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Storage\IMediaStorageProvider.cs" Link="Linked\IMediaStorageProvider.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Storage\ISupportsMediaMoving.cs" Link="Linked\ISupportsMediaMoving.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Storage\MediaMoverContext.cs" Link="Linked\MediaMoverContext.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Storage\MediaStorageItem.cs" Link="Linked\MediaStorageItem.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Extensions\MediaFileExtensions.cs" Link="Linked\MediaFileExtensions.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\IImage.cs" Link="Linked\IImage.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\IImageInfo.cs" Link="Linked\IImageInfo.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\IImageFormat.cs" Link="Linked\IImageFormat.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\BitDepth.cs" Link="Linked\BitDepth.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\IImageTransformer.cs" Link="Linked\IImageTransformer.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\Imaging\ResizeOptions.cs" Link="Linked\ResizeOptions.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Media\MediaTypes\MediaType.cs" Link="Linked\MediaType.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
+    <ProjectReference Include="..\SmartStore.Data.Tests\SmartStore.Data.Tests.csproj" />
+  </ItemGroup>
+
+</Project>

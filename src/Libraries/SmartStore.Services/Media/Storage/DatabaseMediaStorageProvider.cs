@@ -1,10 +1,11 @@
 ﻿using System;
+using System.Data;
 using System.Data.Common;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Plugins;
@@ -21,10 +22,10 @@ namespace SmartStore.Services.Media.Storage
         class MediaStorageBlobStream : SqlBlobStream
         {
             public MediaStorageBlobStream(
-                IDbConnectionFactory connectionFactory,
+                IEfDataProvider dataProvider,
                 string connectionString,
                 int mediaStorageId)
-                : base(connectionFactory, connectionString, "MediaStorage", "Data", "Id", mediaStorageId)
+                : base(dataProvider, connectionString, "MediaStorage", "Data", "Id", mediaStorageId)
             {
             }
         }
@@ -33,8 +34,6 @@ namespace SmartStore.Services.Media.Storage
         private readonly IRepository<MediaStorage> _mediaStorageRepo;
         private readonly IRepository<MediaFile> _mediaFileRepo;
         private readonly Lazy<IEfDataProvider> _dataProvider;
-
-        private readonly bool _isSqlServer;
 
         public DatabaseMediaStorageProvider(
             IDbContext dbContext,
@@ -46,14 +45,13 @@ namespace SmartStore.Services.Media.Storage
             _mediaStorageRepo = mediaStorageRepo;
             _mediaFileRepo = mediaFileRepo;
             _dataProvider = dataProvider;
-            _isSqlServer = DataSettings.Current.IsSqlServer;
         }
 
         public static string SystemName => "MediaStorage.SmartStoreDatabase";
 
         private Stream CreateBlobStream(int mediaStorageId)
         {
-            return new MediaStorageBlobStream(_dataProvider.Value.GetConnectionFactory(), DataSettings.Current.DataConnectionString, mediaStorageId);
+            return new MediaStorageBlobStream(_dataProvider.Value, DataSettings.Current.DataConnectionString, mediaStorageId);
         }
 
         public bool IsCloudStorage { get; } = false;
@@ -73,16 +71,9 @@ namespace SmartStore.Services.Media.Storage
                 return 0;
             }
 
-            if (_isSqlServer)
+            using (var stream = CreateBlobStream(id))
             {
-                using (var stream = CreateBlobStream(id))
-                {
-                    return stream.Length;
-                }
-            }
-            else
-            {
-                return mediaFile.MediaStorage?.Data?.LongLength ?? 0;
+                return stream.Length;
             }
         }
 
@@ -90,19 +81,12 @@ namespace SmartStore.Services.Media.Storage
         {
             Guard.NotNull(mediaFile, nameof(mediaFile));
 
-            if (_isSqlServer)
+            if (mediaFile.MediaStorageId > 0)
             {
-                if (mediaFile.MediaStorageId > 0)
-                {
-                    return CreateBlobStream(mediaFile.MediaStorageId.Value);
-                }
+                return CreateBlobStream(mediaFile.MediaStorageId.Value);
+            }
 
-                return null;
-            }
-            else
-            {
-                return mediaFile.MediaStorage?.Data?.ToStream();
-            }
+            return null;
         }
 
         public byte[] Load(MediaFile mediaFile)
@@ -155,75 +139,71 @@ namespace SmartStore.Services.Media.Storage
         {
             using (item)
             {
-                if (_isSqlServer)
-                {
-                    SaveFast(mediaFile, item);
-                }
-                else
-                {
-                    var buffer = item.SourceStream.ToByteArray();
-                    mediaFile.ApplyBlob(buffer);
-                    mediaFile.Size = buffer.Length;
-                }
+                SaveFast(mediaFile, item);
             }
 
             _mediaFileRepo.Update(mediaFile);
         }
 
-        public async Task SaveAsync(MediaFile mediaFile, MediaStorageItem item)
+        public Task SaveAsync(MediaFile mediaFile, MediaStorageItem item)
         {
-            Guard.NotNull(mediaFile, nameof(mediaFile));
-
-            if (item == null)
-            {
-                mediaFile.ApplyBlob(null);
-            }
-            else
-            {
-                await SaveInternalAsync(mediaFile, item);
-            }
-
-            _mediaFileRepo.Update(mediaFile);
+            // SaveFast streams the source synchronously, as before for SQL Server.
+            Save(mediaFile, item);
+            return Task.CompletedTask;
         }
 
-        private async Task SaveInternalAsync(MediaFile mediaFile, MediaStorageItem item)
-        {
-            using (item)
-            {
-                if (_isSqlServer)
-                {
-                    SaveFast(mediaFile, item);
-                }
-                else
-                {
-                    var buffer = await item.SourceStream.ToByteArrayAsync();
-                    mediaFile.ApplyBlob(buffer);
-                    mediaFile.Size = buffer.Length;
-                }
-            }
-
-            _mediaFileRepo.Update(mediaFile);
-        }
-
+        /// <summary>
+        /// Streams the blob into MediaStorage.Data (varbinary(max) on SQL Server, bytea on PostgreSQL) without
+        /// buffering it, on the context's connection and inside its current transaction.
+        /// </summary>
         private int SaveFast(MediaFile mediaFile, MediaStorageItem item)
         {
-            var sourceStream = item.SourceStream;
-            mediaFile.Size = (int)sourceStream.Length;
+            var db = ((DbContext)_dbContext).Database;
+            var data = CreateDataParameter(mediaFile, item);
 
             if (mediaFile.MediaStorageId == null)
             {
                 // Insert new blob
-                var sql = "INSERT INTO [MediaStorage] (Data) Values(@p0)";
-                mediaFile.MediaStorageId = ((DbContext)_dbContext).InsertInto(sql, sourceStream);
-                return mediaFile.MediaStorageId.Value;
+                mediaFile.MediaStorageId = db.SqlQueryRaw<int>(GetInsertSql(db), data).AsEnumerable().First();
             }
             else
             {
                 // Update existing blob
-                var sql = "UPDATE [MediaStorage] SET [Data] = @p0 WHERE Id = @p1";
-                _dbContext.ExecuteSqlCommand(sql, false, null, sourceStream, mediaFile.MediaStorageId.Value);
-                return mediaFile.MediaStorageId.Value;
+                db.ExecuteSqlRaw(UpdateSql, data, CreateIdParameter(mediaFile.MediaStorageId.Value));
             }
+
+            return mediaFile.MediaStorageId.Value;
+        }
+
+        // Double-quoted identifiers work on both providers (SQL Server with QUOTED_IDENTIFIER ON, which SqlClient sets).
+        // The scalar column must be named "Value" for SqlQueryRaw<int>.
+        private static string GetInsertSql(DatabaseFacade db) => db.IsNpgsql()
+            ? "INSERT INTO \"MediaStorage\" (\"Data\") VALUES (@data) RETURNING \"Id\" AS \"Value\""
+            : "INSERT INTO \"MediaStorage\" (\"Data\") VALUES (@data); SELECT CAST(SCOPE_IDENTITY() AS int) AS \"Value\"";
+
+        private const string UpdateSql = "UPDATE \"MediaStorage\" SET \"Data\" = @data WHERE \"Id\" = @id";
+
+        private DbParameter CreateDataParameter(MediaFile mediaFile, MediaStorageItem item)
+        {
+            var sourceStream = item.SourceStream;
+            mediaFile.Size = (int)sourceStream.Length;
+
+            // A Stream value is sent in chunks by both SqlClient and Npgsql. Size -1 makes it varbinary(max) on SQL Server.
+            var p = _dataProvider.Value.GetParameter();
+            p.ParameterName = "data";
+            p.DbType = DbType.Binary;
+            p.Size = -1;
+            p.Value = sourceStream;
+            return p;
+        }
+
+        private DbParameter CreateIdParameter(int id)
+        {
+            var p = _dataProvider.Value.GetParameter();
+            p.ParameterName = "id";
+            p.DbType = DbType.Int32;
+            p.Value = id;
+            return p;
         }
 
         public void Remove(params MediaFile[] mediaFiles)
