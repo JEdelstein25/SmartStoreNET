@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web;
 
 namespace SmartStore.WebApi.Client
 {
@@ -94,7 +94,7 @@ namespace SmartStore.WebApi.Client
 
                 if (uri.Query != null && uri.Query.Length > 0)
                 {
-                    url = string.Concat(uri.GetLeftPart(UriPartial.Path), HttpUtility.UrlDecode(uri.Query));
+                    url = string.Concat(uri.GetLeftPart(UriPartial.Path), WebUtility.UrlDecode(uri.Query));
                 }
             }
 

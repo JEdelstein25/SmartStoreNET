@@ -2,7 +2,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+#if WINDOWS
 using System.Windows.Forms;
+#endif
 
 namespace SmartStore.WebApi.Client
 {
@@ -26,6 +28,7 @@ namespace SmartStore.WebApi.Client
             catch { }
         }
 
+#if WINDOWS
         public static DialogResult Box(this string message, MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.Information)
         {
             return MessageBox.Show(message, Program.AppName, buttons, icon);
@@ -82,6 +85,7 @@ namespace SmartStore.WebApi.Client
             combo.Items.Remove(combo.Text);
             combo.ResetText();
         }
+#endif
 
         public static int ToInt(this string value, int defaultValue = 0)
         {
