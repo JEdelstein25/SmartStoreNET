@@ -16,12 +16,8 @@
     <!-- Extensions that wait on other tasks: HtmlHelper (#156), session (#183), Telerik (#120). -->
     <Compile Remove="Extensions/HtmlExtensions.cs" />
     <Compile Remove="Extensions/TelerikExtensions.cs" />
-    <!-- Localized routes and the language SEO code filter: routing (#151). Telerik localization: grid (#120). -->
-    <Compile Remove="Localization/LanguageSeoCodeAttribute.cs" />
-    <Compile Remove="Localization/LocalizedRoute*.cs" />
+    <!-- Telerik localization: grid (#120). -->
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
-    <Compile Remove="Routing/**" />
-    <Compile Remove="Seo/**" />
     <!-- Theming: assets and CSS handler (#155), HTML helpers (#156), and the virtual files the assets use (#155). -->
     <Compile Remove="Theming/Assets/**" />
     <Compile Remove="Theming/CssHttpHandler.cs" />
@@ -29,7 +25,6 @@
     <Compile Remove="Theming/ThemeVarsVirtualFile.cs" />
     <Compile Remove="Theming/IFileDependencyProvider.cs" />
     <Compile Remove="UI/**" />
-    <Compile Remove="SmartUrlRoutingModule.cs" />
     <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />

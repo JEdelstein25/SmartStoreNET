@@ -1,5 +1,8 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
@@ -11,40 +14,36 @@ namespace SmartStore.Web.Framework.Localization
     /// <summary>
     /// Attribute which ensures that store URL contains a language SEO code if "SEO friendly URLs with multiple languages" setting is enabled
     /// </summary>
-    public class LanguageSeoCodeAttribute : FilterAttribute, IAuthorizationFilter
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+    public class LanguageSeoCodeAttribute : Attribute, IAuthorizationFilter, IOrderedFilter
     {
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<ILanguageService> LanguageService { get; set; }
-        public Lazy<LocalizationSettings> LocalizationSettings { get; set; }
+        public int Order { get; set; }
 
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
             var request = filterContext?.HttpContext?.Request;
             if (request == null)
                 return;
 
-            // Don't apply filter to child methods
-            if (filterContext.IsChildAction)
-                return;
-
             //only GET requests
-            if (!string.Equals(request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+            if (!HttpMethods.IsGet(request.Method))
                 return;
 
-            // ensure that this route is registered and localizable (LocalizedRoute in RouteProvider.cs)
-            if (!(filterContext.RouteData?.Route is LocalizedRoute))
+            // ensure that this route is registered and localizable (MapLocalizedRoute or the SEO slug route)
+            if (!LocalizedRoute.IsLocalizedRequest(filterContext.HttpContext))
                 return;
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            var localizationSettings = LocalizationSettings.Value;
+            var services = filterContext.HttpContext.RequestServices;
+            var localizationSettings = services.GetRequiredService<LocalizationSettings>();
             if (!localizationSettings.SeoFriendlyUrlsForLanguagesEnabled)
                 return;
 
             // Process current URL
-            var workContext = WorkContext.Value;
-            var languageService = LanguageService.Value;
+            var workContext = services.GetRequiredService<IWorkContext>();
+            var languageService = services.GetRequiredService<ILanguageService>();
             var workingLanguage = workContext.WorkingLanguage;
             var helper = new LocalizedUrlHelper(request, true);
             var defaultSeoCode = languageService.GetDefaultLanguageSeoCode();
@@ -62,12 +61,13 @@ namespace SmartStore.Web.Framework.Localization
                             ? workingLanguage.GetTwoLetterISOLanguageName()
                             : string.Empty;
 
-                        filterContext.RequestContext.RouteData.DataTokens["SeoCodeReplacement"] = seoCodeReplacement;
+                        // Links in the NotFound page use it instead of the invalid code (LocalizedLinkGenerator).
+                        filterContext.HttpContext.Items[LocalizedRoute.SeoCodeReplacementKey] = seoCodeReplacement;
                     }
                     else if (localizationSettings.InvalidLanguageRedirectBehaviour == InvalidLanguageRedirectBehaviour.FallbackToWorkingLanguage)
                     {
                         helper.StripSeoCode();
-                        filterContext.Result = new RedirectResult(helper.GetAbsolutePath(), !request.IsLocal);
+                        filterContext.Result = new RedirectResult(helper.GetAbsolutePath(), !request.IsLocal());
                     }
                 }
                 else
@@ -76,7 +76,7 @@ namespace SmartStore.Web.Framework.Localization
                     if (seoCode == defaultSeoCode && localizationSettings.DefaultLanguageRedirectBehaviour == DefaultLanguageRedirectBehaviour.StripSeoCode)
                     {
                         helper.StripSeoCode();
-                        filterContext.Result = new RedirectResult(helper.GetAbsolutePath(), !request.IsLocal);
+                        filterContext.Result = new RedirectResult(helper.GetAbsolutePath(), !request.IsLocal());
                     }
                 }
 

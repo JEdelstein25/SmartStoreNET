@@ -1,7 +1,9 @@
-﻿using System;
-using System.Web.Hosting;
-using System.Web.Mvc;
-using System.Web.Routing;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Security;
@@ -10,16 +12,19 @@ using SmartStore.Core.Domain.Stores;
 
 namespace SmartStore.Web.Framework.Seo
 {
-    public class RewriteUrlAttribute : FilterAttribute, IAuthorizationFilter
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+    public class RewriteUrlAttribute : Attribute, IAuthorizationFilter, IOrderedFilter
     {
         public RewriteUrlAttribute(SslRequirement sslRequirement)
         {
             SslRequirement = sslRequirement;
-            AppendTrailingSlash = RouteTable.Routes.AppendTrailingSlash;
-            LowercaseUrls = RouteTable.Routes.LowercaseUrls;
+            // As the MVC 5 route table (RouteTable.Routes) was configured: lowercase URLs, no trailing slash.
+            AppendTrailingSlash = false;
+            LowercaseUrls = true;
             Order = 100;
         }
 
+        // Taken from the request services when not set.
         public Lazy<SeoSettings> SeoSettings { get; set; }
         public Lazy<SecuritySettings> SecuritySettings { get; set; }
         public Lazy<IStoreContext> StoreContext { get; set; }
@@ -29,33 +34,36 @@ namespace SmartStore.Web.Framework.Seo
         public SslRequirement SslRequirement { get; set; }
         public bool AppendTrailingSlash { get; set; }
         public bool LowercaseUrls { get; set; }
+        public int Order { get; set; }
 
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
-            // don't apply filter to child methods
-            if (filterContext.IsChildAction)
-                return;
+            var request = filterContext.HttpContext.Request;
 
             // only redirect for GET requests, 
             // otherwise the browser might not propagate the verb and request body correctly.
-            if (!string.Equals(filterContext.HttpContext.Request.HttpMethod, "GET", StringComparison.OrdinalIgnoreCase))
+            if (!HttpMethods.IsGet(request.Method))
                 return;
 
-            if (HostingEnvironment.IsHosted && !DataSettings.DatabaseIsInstalled())
+            if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            var currentStore = StoreContext.Value.CurrentStore;
-            var uri = filterContext.HttpContext.Request.Url;
-            var originalUrl = new Uri(uri.GetLeftPart(UriPartial.Authority) + filterContext.HttpContext.Request.RawUrl);
+            // The attribute instance is shared by all requests: request services go into the rewrite context, not into properties.
+            var services = filterContext.HttpContext.RequestServices;
+            var currentStore = (StoreContext?.Value ?? services.GetRequiredService<IStoreContext>()).CurrentStore;
+            var originalUrl = new Uri(request.GetEncodedUrl());
 
             var rewriteContext = new RewriteContext
             {
-                ControllerContext = filterContext,
+                Request = request,
                 OriginalUrl = originalUrl,
-                IsLoopback = uri.IsLoopback || filterContext.HttpContext.Request.IsLocal,
+                IsLoopback = originalUrl.IsLoopback || request.IsLocal(),
                 CurrentStore = currentStore,
                 SecurityMode = currentStore.GetSecurityMode(),
-                IsAdmin = WorkContext.Value.IsAdmin
+                IsAdmin = (WorkContext?.Value ?? services.GetRequiredService<IWorkContext>()).IsAdmin,
+                SeoSettings = SeoSettings?.Value ?? services.GetRequiredService<SeoSettings>(),
+                SecuritySettings = SecuritySettings?.Value ?? services.GetRequiredService<SecuritySettings>(),
+                WebHelper = WebHelper?.Value ?? services.GetRequiredService<IWebHelper>()
             };
 
             // Applies HTTP protocol rule
@@ -78,21 +86,18 @@ namespace SmartStore.Web.Framework.Seo
         /// </summary>
         private bool TryRewriteScheme(RewriteContext context)
         {
-            if (context.IsLoopback && !SecuritySettings.Value.UseSslOnLocalhost)
+            if (context.IsLoopback && !context.SecuritySettings.UseSslOnLocalhost)
                 return false;
 
-            var webHelper = WebHelper.Value;
+            var webHelper = context.WebHelper;
 
             var currentConnectionSecured = webHelper.IsCurrentConnectionSecured();
             var currentStore = context.CurrentStore;
 
-            if (currentStore.ForceSslForAllPages)
-            {
-                // all pages are forced to be SSL no matter of the specified value
-                this.SslRequirement = SslRequirement.Yes;
-            }
+            // all pages are forced to be SSL no matter of the specified value
+            var sslRequirement = currentStore.ForceSslForAllPages ? SslRequirement.Yes : this.SslRequirement;
 
-            switch (this.SslRequirement)
+            switch (sslRequirement)
             {
                 case SslRequirement.Yes:
                     {
@@ -126,7 +131,7 @@ namespace SmartStore.Web.Framework.Seo
         /// </summary>
         private bool TryRewriteHostName(RewriteContext context)
         {
-            var rule = SeoSettings.Value.CanonicalHostNameRule;
+            var rule = context.SeoSettings.CanonicalHostNameRule;
             if (rule == CanonicalHostNameRule.NoRule)
                 return false;
 
@@ -178,7 +183,7 @@ namespace SmartStore.Web.Framework.Seo
                 return false;
 
             // Don't try to fix root path
-            if (context.ControllerContext.HttpContext.Request.Path == "/")
+            if (context.Request.Path.Value.IsEmpty() || context.Request.Path.Value == "/")
                 return false;
 
             bool rewritten = false;
@@ -267,7 +272,10 @@ namespace SmartStore.Web.Framework.Seo
             public Uri OriginalUrl { get; set; }
             public bool IsLoopback { get; set; }
             public HttpSecurityMode SecurityMode { get; set; }
-            public ControllerContext ControllerContext { get; set; }
+            public HttpRequest Request { get; set; }
+            public SeoSettings SeoSettings { get; set; }
+            public SecuritySettings SecuritySettings { get; set; }
+            public IWebHelper WebHelper { get; set; }
             public Store CurrentStore { get; set; }
             public bool IsAdmin { get; set; }
 

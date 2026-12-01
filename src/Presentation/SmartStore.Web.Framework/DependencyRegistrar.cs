@@ -89,6 +89,7 @@ using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
+using SmartStore.Web.Framework.Routing;
 using SmartStore.Web.Framework.Theming;
 using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
@@ -717,7 +718,7 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<Localization.SetWorkingCultureAttribute>().InstancePerLifetimeScope();
 
             // The MVC 5 model binders are replaced by SmartModelBinderProvider (AddSmartModelBinding on the MVC builder).
-            // #151: builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
+            builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
             // #155: builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
             // #155: builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();
             builder.RegisterType<FileDownloadManager>().InstancePerLifetimeScope();

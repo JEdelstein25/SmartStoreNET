@@ -1,72 +1,50 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using System;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 
 namespace SmartStore.Web.Framework.Localization
 {
     public static class LocalizedRouteExtensions
     {
-        #region RouteCollection extensions
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url)
-        {
-            return MapLocalizedRoute(routes, name, url, null /* defaults */, (object)null /* constraints */);
-        }
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url, object defaults)
-        {
-            return MapLocalizedRoute(routes, name, url, defaults, (object)null /* constraints */);
-        }
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url, object defaults, object constraints)
-        {
-            return MapLocalizedRoute(routes, name, url, defaults, constraints, null /* namespaces */);
-        }
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url, string[] namespaces)
-        {
-            return MapLocalizedRoute(routes, name, url, null /* defaults */, null /* constraints */, namespaces);
-        }
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url, object defaults, string[] namespaces)
-        {
-            return MapLocalizedRoute(routes, name, url, defaults, null /* constraints */, namespaces);
-        }
-
-        public static Route CreateLocalizedRoute(this RouteCollection routes, string url, object defaults, string[] namespaces)
-        {
-            return MapLocalizedRouteInternal(routes, null /* name */, url, defaults, null /* constraints */, namespaces, false);
-        }
-
-        public static Route MapLocalizedRoute(this RouteCollection routes, string name, string url, object defaults, object constraints, string[] namespaces)
-        {
-            return MapLocalizedRouteInternal(routes, name, url, defaults, constraints, namespaces, true);
-        }
-
-        private static Route MapLocalizedRouteInternal(this RouteCollection routes, string name, string url, object defaults, object constraints, string[] namespaces, bool add)
+        /// <summary>
+        /// Maps a conventional controller route that also matches with a language SEO code in front, e.g. "/de/cart" and "/cart".
+        /// Both variants share <paramref name="name"/>; generated links carry the SEO code of the current request.
+        /// </summary>
+        public static IEndpointConventionBuilder MapLocalizedRoute(this IEndpointRouteBuilder routes, string name, string pattern, object defaults = null, object constraints = null)
         {
             Guard.NotNull(routes, nameof(routes));
-            Guard.NotNull(url, nameof(url));
+            Guard.NotNull(pattern, nameof(pattern));
 
-            var route = new LocalizedRoute(url, new MvcRouteHandler())
-            {
-                Defaults = new RouteValueDictionary(defaults),
-                Constraints = new RouteValueDictionary(constraints),
-                DataTokens = new RouteValueDictionary()
-            };
+            LocalizedRoute.AddRouteName(name);
 
-            if ((namespaces != null) && (namespaces.Length > 0))
-            {
-                route.DataTokens["Namespaces"] = namespaces;
-            }
+            pattern = pattern.Trim('/');
+            var localizedPattern = "{" + LocalizedRoute.CultureKey + ":" + LocalizedRoute.SeoCodeConstraintName + "}" + (pattern.Length > 0 ? "/" + pattern : string.Empty);
 
-            if (add)
-            {
-                routes.Add(name, route);
-            }
+            // Mapped first, so it matches and generates before the variant without the SEO code.
+            var localized = routes.MapControllerRoute(name, localizedPattern, defaults, constraints);
+            var neutral = routes.MapControllerRoute(name, pattern, defaults, constraints);
 
-            return route;
+            var builder = new CompositeConventionBuilder(localized, neutral);
+            builder.WithMetadata(LocalizedRouteMetadata.Instance);
+            return builder;
         }
 
-        #endregion
+        private class CompositeConventionBuilder : IEndpointConventionBuilder
+        {
+            private readonly IEndpointConventionBuilder[] _builders;
+
+            public CompositeConventionBuilder(params IEndpointConventionBuilder[] builders)
+            {
+                _builders = builders;
+            }
+
+            public void Add(Action<EndpointBuilder> convention)
+            {
+                foreach (var builder in _builders)
+                {
+                    builder.Add(convention);
+                }
+            }
+        }
     }
 }

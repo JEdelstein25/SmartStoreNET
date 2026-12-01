@@ -1,81 +1,37 @@
-﻿using System;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using SmartStore.Web.Framework.Localization;
 
 namespace SmartStore.Web.Framework.Seo
 {
     public static class GenericPathRouteExtensions
     {
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url)
-        {
-            return MapGenericPathRoute(routes, name, url, null /* defaults */, (object)null /* constraints */);
-        }
-
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url, object defaults)
-        {
-            return MapGenericPathRoute(routes, name, url, defaults, (object)null /* constraints */);
-        }
-
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url, object defaults, object constraints)
-        {
-            return MapGenericPathRoute(routes, name, url, defaults, constraints, null /* namespaces */);
-        }
-
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url, string[] namespaces)
-        {
-            return MapGenericPathRoute(routes, name, url, null /* defaults */, null /* constraints */, namespaces);
-        }
-
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url, object defaults, string[] namespaces)
-        {
-            return MapGenericPathRoute(routes, name, url, defaults, null /* constraints */, namespaces);
-        }
-
-        public static Route MapGenericPathRoute(this RouteCollection routes, string name, string url, object defaults, object constraints, string[] namespaces)
+        /// <summary>
+        /// Maps the catch-all SEO slug route, with and without a language SEO code: "/some-slug" and "/de/some-slug".
+        /// Map it after the other routes, as it matches any path.
+        /// </summary>
+        public static void MapGenericPathRoute(this IEndpointRouteBuilder routes)
         {
             Guard.NotNull(routes, nameof(routes));
-            Guard.NotNull(url, nameof(url));
 
-            var route = new GenericPathRoute(url, new MvcRouteHandler())
-            {
-                Defaults = new RouteValueDictionary(defaults),
-                Constraints = new RouteValueDictionary(constraints),
-                DataTokens = new RouteValueDictionary()
-            };
-
-            if ((namespaces != null) && (namespaces.Length > 0))
-            {
-                route.DataTokens["Namespaces"] = namespaces;
-            }
-
-            routes.Add(name, route);
-
-            return route;
+            var slug = "{**" + GenericPathRoute.SlugKey + "}";
+            routes.MapDynamicControllerRoute<GenericPathRouteTransformer>("{" + LocalizedRoute.CultureKey + ":" + LocalizedRoute.SeoCodeConstraintName + "}/" + slug);
+            routes.MapDynamicControllerRoute<GenericPathRouteTransformer>(slug);
         }
 
         /// <summary>
-        /// Changes the url pattern of an existing named route.
+        /// Maps a localized route per registered <see cref="GenericPath"/>, named after its entity, that only generates links
+        /// (e.g. <c>Url.RouteUrl("Product", new { SeName })</c>); the slug route matches them.
         /// </summary>
-        /// <param name="routes">Route collection</param>
-        /// <param name="name">Name of the route</param>
-        /// <param name="url">The new url pattern</param>
-        /// <returns>The route instance</returns>
-        public static Route ChangeRouteUrl(this RouteCollection routes, string name, string url)
+        public static void MapGenericPathUrls(this IEndpointRouteBuilder routes)
         {
             Guard.NotNull(routes, nameof(routes));
-            Guard.NotEmpty(name, nameof(name));
-            Guard.NotEmpty(url, nameof(url));
 
-            var route = routes[name] as Route;
-
-            if (route == null)
+            foreach (var path in GenericPathRoute.Paths)
             {
-                throw new ArgumentException("The route '{0}' does not exist or is not assignable from 'Route'.".FormatInvariant(name), nameof(name));
+                routes.MapLocalizedRoute(path.EntityName, path.Pattern ?? "{SeName}", new { controller = path.Controller, action = path.Action })
+                    .WithMetadata(new SuppressMatchingMetadata());
             }
-
-            route.Url = url;
-
-            return route;
         }
     }
 }
