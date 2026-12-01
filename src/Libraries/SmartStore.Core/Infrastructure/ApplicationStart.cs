@@ -1,9 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Mvc.Filters;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Logging;
 
 namespace SmartStore.Core.Infrastructure
@@ -18,7 +17,7 @@ namespace SmartStore.Core.Infrastructure
     }
 
     /// <summary>
-    /// Activated and executed DURING Application_Start. Don't use request scoped dependencies here, because <see cref="HttpContext.Current"/> is still <c>null</c> at this stage.
+    /// Activated and executed DURING Application_Start. Don't use request scoped dependencies here, because there is no current request at this stage.
     /// </summary>
     public interface IApplicationStart
     {
@@ -32,7 +31,7 @@ namespace SmartStore.Core.Infrastructure
     /// </summary>
     public interface IPostApplicationStart
     {
-        void Start(HttpContextBase httpContext);
+        void Start(HttpContext httpContext);
 
         /// <summary>
         /// Called when an error occurred and <see cref="ThrowOnError"/> is <c>false</c>.
@@ -58,24 +57,30 @@ namespace SmartStore.Core.Infrastructure
         int MaxAttempts { get; }
     }
 
-    public sealed class PostApplicationStartFilter : IAuthenticationFilter
+    /// <summary>
+    /// Global MVC filter that runs the <see cref="IPostApplicationStart"/> modules with the first requests.
+    /// Register it with the highest priority, e.g. <c>filters.Add(new PostApplicationStartFilter(), int.MinValue)</c>.
+    /// </summary>
+    public sealed class PostApplicationStartFilter : IAuthorizationFilter
     {
         private readonly static object _lock = new object();
         private static bool _initializing = false;
+        private static volatile bool _completed = false;
         private static List<StarterModuleInfo> _starterModuleInfos;
 
-        public void OnAuthentication(AuthenticationContext filterContext)
+        public void OnAuthorization(AuthorizationFilterContext filterContext)
         {
+            // ASP.NET Core cannot remove a global filter at runtime, so the filter turns itself off instead.
+            if (_completed)
+                return;
+
             var request = filterContext?.HttpContext?.Request;
             if (request == null)
                 return;
 
-            if (filterContext.IsChildAction)
-                return;
-
             lock (_lock)
             {
-                if (!_initializing)
+                if (!_initializing && !_completed)
                 {
                     _initializing = true;
 
@@ -138,7 +143,7 @@ namespace SmartStore.Core.Infrastructure
                     {
                         // No more pending starter modules anymore.
                         // Don't run this filter from now on.
-                        GlobalFilters.Filters.Remove(this);
+                        _completed = true;
                     }
 
                     _initializing = false;
@@ -158,11 +163,6 @@ namespace SmartStore.Core.Infrastructure
             }
 
             return _starterModuleInfos;
-        }
-
-        public void OnAuthenticationChallenge(AuthenticationChallengeContext filterContext)
-        {
-            // Noop
         }
 
         class StarterModuleInfo

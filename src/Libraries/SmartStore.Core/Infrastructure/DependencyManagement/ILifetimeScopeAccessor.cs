@@ -25,17 +25,16 @@ namespace SmartStore.Core.Infrastructure.DependencyManagement
         ILifetimeScope GetLifetimeScope(Action<ContainerBuilder> configurationAction);
 
         /// <summary>
-        ///		Either creates a new lifetime scope when <c>HttpContext.Current</c> is <c>null</c>,
-        ///		OR returns the current http context scoped lifetime.
+        ///		Either creates a new lifetime scope when there is no current HTTP request,
+        ///		OR returns the current request's lifetime scope.
         /// </summary>
         /// <returns>
         ///		A disposable object which does nothing when internal lifetime scope is bound to the http context,
         ///		OR ends the lifetime scope otherwise.
         /// </returns>
         /// <remarks>
-        ///		This method is intended for usage in background threads or tasks. There may be situations where HttpContext is present,
-        ///		especially when a task was started with <c>TaskScheduler.FromCurrentSynchronizationContext()</c>. In this case it may not be
-        ///		desirable to create a new scope, but use the existing, http context bound scope instead.
+        ///		This method is intended for usage in background threads or tasks. The current HttpContext flows into tasks
+        ///		started during a request. In this case it may not be desirable to create a new scope, but use the existing, request bound scope instead.
         /// </remarks>
         IDisposable BeginContextAwareScope();
 

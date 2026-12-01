@@ -1,12 +1,13 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace SmartStore.Core.Events
 {
     /// <summary>
-    /// to register global filters in Application_Start
+    /// Published while the host configures MVC, so that consumers can add global filters
+    /// (for example from <c>services.AddControllersWithViews(o => publisher.Publish(new AppRegisterGlobalFiltersEvent { Filters = o.Filters }))</c>).
     /// </summary>
     public class AppRegisterGlobalFiltersEvent
     {
-        public GlobalFilterCollection Filters { get; set; }
+        public FilterCollection Filters { get; set; }
     }
 }

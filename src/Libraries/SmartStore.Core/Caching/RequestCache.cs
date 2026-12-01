@@ -1,9 +1,8 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Utilities;
 
 namespace SmartStore.Core.Caching
@@ -12,13 +11,13 @@ namespace SmartStore.Core.Caching
     {
         const string RegionName = "SmartStoreNET:";
 
-        private readonly IDictionary _emptyDictionary = new Dictionary<string, object>();
+        private readonly IDictionary<object, object> _emptyDictionary = new Dictionary<object, object>();
 
-        private readonly HttpContextBase _context;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public RequestCache(HttpContextBase context)
+        public RequestCache(IHttpContextAccessor httpContextAccessor)
         {
-            _context = context;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public T Get<T>(string key)
@@ -32,9 +31,9 @@ namespace SmartStore.Core.Caching
 
             key = BuildKey(key);
 
-            if (items.Contains(key))
+            if (items.TryGetValue(key, out var existing))
             {
-                return (T)items[key];
+                return (T)existing;
             }
 
             if (acquirer != null)
@@ -53,10 +52,7 @@ namespace SmartStore.Core.Caching
 
             key = BuildKey(key);
 
-            if (items.Contains(key))
-                items[key] = value;
-            else
-                items.Add(key, value);
+            items[key] = value;
         }
 
         public void Clear()
@@ -66,7 +62,7 @@ namespace SmartStore.Core.Caching
 
         public bool Contains(string key)
         {
-            return GetItems().Contains(BuildKey(key));
+            return GetItems().ContainsKey(BuildKey(key));
         }
 
         public void Remove(string key)
@@ -86,9 +82,9 @@ namespace SmartStore.Core.Caching
             }
         }
 
-        protected IDictionary GetItems()
+        protected IDictionary<object, object> GetItems()
         {
-            return _context.Items ?? _emptyDictionary;
+            return _httpContextAccessor?.HttpContext?.Items ?? _emptyDictionary;
         }
 
         public IEnumerable<string> Keys(string pattern)
@@ -103,10 +99,9 @@ namespace SmartStore.Core.Caching
             pattern = pattern.NullEmpty() ?? "*";
             var wildcard = new Wildcard(pattern, RegexOptions.IgnoreCase);
 
-            var enumerator = items.GetEnumerator();
-            while (enumerator.MoveNext())
+            foreach (var item in items.ToArray())
             {
-                if (enumerator.Key is string key)
+                if (item.Key is string key)
                 {
                     if (key.StartsWith(RegionName))
                     {

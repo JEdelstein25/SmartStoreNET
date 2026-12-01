@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Utilities.ObjectPools;
 
 namespace SmartStore.Collections
@@ -78,20 +79,14 @@ namespace SmartStore.Collections
         /// <summary>
         /// returns a QueryString object based on the current querystring of the request
         /// </summary>
-		/// <param name="unvalidated"><c>true</c> to get values from the unvalidated query string.</param>
+		/// <param name="unvalidated">Kept for compatibility: ASP.NET Core does not validate requests, so both values return the same query string.</param>
         /// <returns>the QueryString object </returns>
         public QueryString FromCurrent(bool unvalidated = false)
         {
-            if (HttpContext.Current != null)
+            var request = new HttpContextAccessor().HttpContext?.Request;
+            if (request != null)
             {
-                if (unvalidated)
-                {
-                    return FillFromString(HttpContext.Current.Request.Unvalidated.QueryString.ToString(), true);
-                }
-                else
-                {
-                    return FillFromString(HttpContext.Current.Request.QueryString.ToString(), true);
-                }
+                return FillFromString(request.QueryString.Value, true);
             }
             base.Clear();
             return this;
