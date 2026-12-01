@@ -3,7 +3,7 @@
     public interface IForumSearchQueryFactory
     {
         /// <summary>
-        /// Creates a <see cref="ForumSearchQuery"/> instance from the current <see cref="HttpContextBase"/> 
+        /// Creates a <see cref="ForumSearchQuery"/> instance from the current HTTP request 
         /// by looking up corresponding keys in posted form and/or query string
         /// </summary>
         /// <returns>The query object</returns>

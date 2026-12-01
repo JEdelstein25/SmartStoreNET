@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Collections;
+using QueryString = SmartStore.Collections.QueryString;
 using SmartStore.Core;
 using SmartStore.Core.Search;
 using SmartStore.Core.Search.Facets;
@@ -17,7 +18,6 @@ namespace SmartStore.Services.Search.Extensions
         private readonly ICatalogSearchQueryAliasMapper _catalogAliasMapper;
         private readonly IForumSearchQueryAliasMapper _forumAliasMapper;
         private readonly IWorkContext _workContext;
-        private readonly HttpRequestBase _httpRequest;
 
         private readonly int _languageId;
         private readonly string _url;
@@ -44,15 +44,16 @@ namespace SmartStore.Services.Search.Extensions
             ICatalogSearchQueryAliasMapper catalogAliasMapper,
             IForumSearchQueryAliasMapper forumAliasMapper,
             IWorkContext workContext,
-            HttpRequestBase httpRequest)
+            IHttpContextAccessor httpContextAccessor)
         {
             _catalogAliasMapper = catalogAliasMapper;
             _forumAliasMapper = forumAliasMapper;
             _workContext = workContext;
-            _httpRequest = httpRequest;
 
             _languageId = _workContext.WorkingLanguage.Id;
-            _url = _httpRequest.CurrentExecutionFilePath;
+            // The request path including the path base, as HttpRequest.CurrentExecutionFilePath returned it.
+            var request = httpContextAccessor.HttpContext?.Request;
+            _url = request != null ? (request.PathBase + request.Path).Value : string.Empty;
             //_initialQuery = new QueryString().FillFromString(_httpRequest.QueryString.ToString(), false);
             _initialQuery = QueryString.CurrentUnvalidated;
 

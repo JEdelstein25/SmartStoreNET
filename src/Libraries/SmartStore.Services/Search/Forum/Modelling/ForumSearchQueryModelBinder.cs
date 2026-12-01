@@ -1,9 +1,12 @@
-﻿using System.Web.Mvc;
-using Autofac.Integration.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SmartStore.Services.Search.Modelling
 {
-    [ModelBinderType(typeof(ForumSearchQuery))]
+    /// <summary>
+    /// Binds <see cref="ForumSearchQuery"/> from the current request through <see cref="IForumSearchQueryFactory"/>.
+    /// The web framework registers it for <see cref="ForumSearchQuery"/> with a model binder provider.
+    /// </summary>
     public class ForumSearchQueryModelBinder : IModelBinder
     {
         private readonly IForumSearchQueryFactory _factory;
@@ -13,30 +16,24 @@ namespace SmartStore.Services.Search.Modelling
             _factory = factory;
         }
 
-        public object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public Task BindModelAsync(ModelBindingContext bindingContext)
         {
             if (_factory.Current != null)
             {
                 // Don't bind again for current request.
-                return _factory.Current;
-            }
-
-            if (controllerContext.IsChildAction)
-            {
-                // Never attempt to bind in child actions. We require the binding to happen
-                // in a parent action. If the child action is part of a request with an already bound
-                // 'ForumSearchQuery', good for you :-) You'll get an instance, but null otherwise.
-                return _factory.Current;
+                bindingContext.Result = ModelBindingResult.Success(_factory.Current);
+                return Task.CompletedTask;
             }
 
             var modelType = bindingContext.ModelType;
             if (modelType != typeof(ForumSearchQuery))
             {
-                return new ForumSearchQuery();
+                bindingContext.Result = ModelBindingResult.Success(new ForumSearchQuery());
+                return Task.CompletedTask;
             }
 
-            var query = _factory.CreateFromQuery();
-            return query;
+            bindingContext.Result = ModelBindingResult.Success(_factory.CreateFromQuery());
+            return Task.CompletedTask;
         }
     }
 }

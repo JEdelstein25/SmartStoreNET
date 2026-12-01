@@ -13,7 +13,7 @@ using SmartStore.Services.Customers;
 using SmartStore.Services.Seo;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Localization;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using System;
 using SmartStore.Data.Utilities;
 
@@ -33,7 +33,6 @@ namespace SmartStore.Services.Forums
         private readonly IRepository<Customer> _customerRepository;
         private readonly IGenericAttributeService _genericAttributeService;
         private readonly ICustomerService _customerService;
-        private readonly Lazy<UrlHelper> _urlHelper;
         private readonly Lazy<IUrlRecordService> _urlRecordService;
         private readonly ICommonServices _services;
 
@@ -50,7 +49,6 @@ namespace SmartStore.Services.Forums
             IRepository<Customer> customerRepository,
             IGenericAttributeService genericAttributeService,
             ICustomerService customerService,
-            Lazy<UrlHelper> urlHelper,
             Lazy<IUrlRecordService> urlRecordService,
             ICommonServices services)
         {
@@ -66,7 +64,6 @@ namespace SmartStore.Services.Forums
             _customerRepository = customerRepository;
             _genericAttributeService = genericAttributeService;
             _customerService = customerService;
-            _urlHelper = urlHelper;
             _urlRecordService = urlRecordService;
             _services = services;
         }
@@ -1003,14 +1000,13 @@ namespace SmartStore.Services.Forums
             if (!context.LoadSetting<SeoSettings>().XmlSitemapIncludesForum || !context.LoadSetting<ForumSettings>().ForumsEnabled)
                 return null;
 
-            return new ForumXmlSitemapResult(context, this, _urlHelper.Value, _urlRecordService.Value);
+            return new ForumXmlSitemapResult(context, this, _urlRecordService.Value);
         }
 
         class ForumXmlSitemapResult : XmlSitemapProvider
         {
             private readonly IForumService _forumService;
             private readonly XmlSitemapBuildContext _context;
-            private readonly UrlHelper _urlHelper;
             private readonly IUrlRecordService _urlRecordService;
 
             private readonly IList<ForumGroup> _groups;
@@ -1020,12 +1016,10 @@ namespace SmartStore.Services.Forums
             public ForumXmlSitemapResult(
                 XmlSitemapBuildContext context,
                 IForumService forumService,
-                UrlHelper urlHelper,
                 IUrlRecordService urlRecordService)
             {
                 _forumService = forumService;
                 _context = context;
-                _urlHelper = urlHelper;
                 _urlRecordService = urlRecordService;
 
                 _groups = _forumService.GetAllForumGroups(context.RequestStoreId, false);
@@ -1039,7 +1033,7 @@ namespace SmartStore.Services.Forums
                 return _groups.Count + _forums.Count + _topicsQuery.Count();
             }
 
-            public override XmlSitemapNode CreateNode(UrlHelper urlHelper, string baseUrl, NamedEntity entity, UrlRecordCollection slugs, Language language)
+            public override XmlSitemapNode CreateNode(IUrlHelper urlHelper, string baseUrl, NamedEntity entity, UrlRecordCollection slugs, Language language)
             {
                 var path = string.Empty;
 

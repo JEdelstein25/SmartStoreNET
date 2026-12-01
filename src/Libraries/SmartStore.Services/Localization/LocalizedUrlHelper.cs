@@ -1,14 +1,22 @@
-﻿using System.Web;
+﻿using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Localization;
 
 namespace SmartStore.Services.Localization
 {
     public class LocalizedUrlHelper
     {
-        public LocalizedUrlHelper(HttpRequestBase httpRequest, bool rawUrl = false)
-            : this(httpRequest.ApplicationPath, rawUrl ? httpRequest.RawUrl : httpRequest.AppRelativeCurrentExecutionFilePath, rawUrl)
+        /// <param name="rawUrl">
+        /// <c>true</c> to use the request path with its query string (formerly <c>HttpRequest.RawUrl</c>),
+        /// <c>false</c> to use the request path only (formerly <c>AppRelativeCurrentExecutionFilePath</c>).
+        /// </param>
+        public LocalizedUrlHelper(HttpRequest httpRequest, bool rawUrl = false)
+            : this(
+                  GetApplicationPath(httpRequest),
+                  rawUrl
+                    ? GetApplicationPath(httpRequest).TrimEnd('/') + GetPath(httpRequest) + httpRequest.QueryString.Value
+                    : "~" + GetPath(httpRequest),
+                  rawUrl)
         {
-            Guard.NotNull(httpRequest, nameof(httpRequest));
         }
 
         public LocalizedUrlHelper(string applicationPath, string relativePath, bool rawUrl = false)
@@ -113,6 +121,21 @@ namespace SmartStore.Services.Localization
             }
 
             return path;
+        }
+
+        /// <summary>
+        /// Gets the application path of a request like ASP.NET did: the path base, or "/" when the app runs at the root.
+        /// </summary>
+        public static string GetApplicationPath(HttpRequest httpRequest)
+        {
+            Guard.NotNull(httpRequest, nameof(httpRequest));
+
+            return httpRequest.PathBase.Value.NullEmpty() ?? "/";
+        }
+
+        private static string GetPath(HttpRequest httpRequest)
+        {
+            return httpRequest.Path.Value.EmptyNull().EnsureStartsWith("/");
         }
 
         private string RemoveApplicationPathFromRawUrl(string rawUrl)

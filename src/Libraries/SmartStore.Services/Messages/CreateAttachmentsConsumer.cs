@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Messages;
@@ -16,16 +16,19 @@ namespace SmartStore.Services.Messages
     public class CreateAttachmentsConsumer : IConsumer
     {
         private readonly PdfSettings _pdfSettings;
-        private readonly HttpRequestBase _httpRequest;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly Lazy<FileDownloadManager> _fileDownloadManager;
 
         public CreateAttachmentsConsumer(
             PdfSettings pdfSettings,
-            HttpRequestBase httpRequest,
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor,
             Lazy<FileDownloadManager> fileDownloadManager)
         {
             this._pdfSettings = pdfSettings;
-            this._httpRequest = httpRequest;
+            this._linkGenerator = linkGenerator;
+            this._httpContextAccessor = httpContextAccessor;
             this._fileDownloadManager = fileDownloadManager;
 
             Logger = NullLogger.Instance;
@@ -66,8 +69,11 @@ namespace SmartStore.Services.Messages
 
         private QueuedEmailAttachment CreatePdfInvoiceAttachment(int orderId)
         {
-            var urlHelper = new UrlHelper(_httpRequest.RequestContext);
-            var path = urlHelper.Action("Print", "Order", new { id = orderId, pdf = true, area = "" });
+            var httpContext = _httpContextAccessor.HttpContext;
+            var values = new RouteValueDictionary(new { id = orderId, pdf = true, area = "" });
+            var path = httpContext != null
+                ? _linkGenerator.GetPathByAction(httpContext, "Print", "Order", values)
+                : _linkGenerator.GetPathByAction("Print", "Order", values);
 
             var fileResponse = _fileDownloadManager.Value.DownloadFile(path, true, 5000);
 
