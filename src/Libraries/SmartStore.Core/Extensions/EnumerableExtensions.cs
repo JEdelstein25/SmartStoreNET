@@ -5,9 +5,9 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Web;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Utilities.ObjectPools;
@@ -381,23 +381,30 @@ namespace SmartStore
 
                     if (!encode)
                         sb.Append(str);
-                    else if (encoding == null)
-                        sb.Append(HttpUtility.UrlEncode(str));
                     else
-                        sb.Append(HttpUtility.UrlEncode(str, encoding));
+                        sb.Append(UrlEncode(str, encoding));
 
                     sb.Append('=');
 
                     if (!encode)
                         sb.Append(nvc[str]);
-                    else if (encoding == null)
-                        sb.Append(HttpUtility.UrlEncode(nvc[str]));
                     else
-                        sb.Append(HttpUtility.UrlEncode(nvc[str], encoding));
+                        sb.Append(UrlEncode(nvc[str], encoding));
                 }
             }
 
             return psb.ToStringAndReturn();
+        }
+
+        private static string UrlEncode(string value, Encoding encoding)
+        {
+            if (encoding == null || value == null)
+            {
+                return WebUtility.UrlEncode(value);
+            }
+
+            var bytes = encoding.GetBytes(value);
+            return Encoding.ASCII.GetString(WebUtility.UrlEncodeToBytes(bytes, 0, bytes.Length));
         }
 
         #endregion

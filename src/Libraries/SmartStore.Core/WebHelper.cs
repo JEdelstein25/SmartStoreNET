@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Configuration;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
@@ -9,28 +8,28 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
-using System.Web;
-using System.Web.Configuration;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Collections;
+using SmartStore.Core.Async;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Utilities;
+using QueryString = SmartStore.Collections.QueryString;
 
 namespace SmartStore.Core
 {
     public partial class WebHelper : IWebHelper
     {
-        private static readonly object s_lock = new object();
-        private static bool? s_optimizedCompilationsEnabled;
-        private static AspNetHostingPermissionLevel? s_trustLevel;
         private static readonly Regex s_staticExts = new Regex(@"(.*?)\.(css|js|png|jpg|jpeg|gif|webp|liquid|bmp|html|htm|xml|txt|pdf|doc|xls|rar|zip|7z|ico|eot|svg|ttf|woff|woff2|otf|json)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex s_htmlPathPattern = new Regex(@"(?<=(?:href|src)=(?:""|'))(?!https?://)(?<url>[^(?:""|')]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Multiline);
         private static readonly Regex s_cssPathPattern = new Regex(@"url\('(?<url>.+)'\)", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Multiline);
         private static readonly ConcurrentDictionary<int, string> s_safeLocalHostNames = new ConcurrentDictionary<int, string>();
 
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IHostApplicationLifetime _hostApplicationLifetime;
         private bool? _isCurrentConnectionSecured;
         private string _storeHost;
         private string _storeHostSsl;
@@ -40,20 +39,26 @@ namespace SmartStore.Core
 
         private Store _currentStore;
 
-        public WebHelper(HttpContextBase httpContext)
+        public WebHelper(IHttpContextAccessor httpContextAccessor, IHostApplicationLifetime hostApplicationLifetime)
         {
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
+            _hostApplicationLifetime = hostApplicationLifetime;
         }
+
+        private HttpContext HttpContext => _httpContextAccessor?.HttpContext;
 
         public virtual string GetUrlReferrer()
         {
-            return _httpContext.SafeGetHttpRequest()?.UrlReferrer?.ToString() ?? string.Empty;
+            var referrer = HttpContext.SafeGetHttpRequest()?.Headers.Referer.ToString();
+            return referrer.HasValue() && Uri.TryCreate(referrer, UriKind.Absolute, out var uri)
+                ? uri.ToString()
+                : string.Empty;
         }
 
         public virtual string GetClientIdent()
         {
             var ipAddress = this.GetCurrentIpAddress();
-            var userAgent = _httpContext.SafeGetHttpRequest()?.UserAgent.EmptyNull();
+            var userAgent = HttpContext.SafeGetHttpRequest()?.Headers.UserAgent.ToString();
 
             if (ipAddress.HasValue() && userAgent.HasValue())
             {
@@ -70,13 +75,10 @@ namespace SmartStore.Core
                 return _ipAddress;
             }
 
-            var httpRequest = _httpContext.SafeGetHttpRequest();
-            if (httpRequest == null)
+            if (HttpContext.SafeGetHttpRequest() == null)
             {
                 return string.Empty;
             }
-
-            var vars = httpRequest.ServerVariables;
 
             var keysToCheck = new string[]
             {
@@ -95,7 +97,7 @@ namespace SmartStore.Core
 
             foreach (var key in keysToCheck)
             {
-                var ipString = vars[key];
+                var ipString = ServerVariables(key);
 
                 if (!string.IsNullOrEmpty(ipString))
                 {
@@ -146,13 +148,13 @@ namespace SmartStore.Core
         public virtual string GetThisPageUrl(bool includeQueryString, bool useSsl)
         {
             string url = string.Empty;
-            var httpRequest = _httpContext.SafeGetHttpRequest();
+            var httpRequest = HttpContext.SafeGetHttpRequest();
 
             if (httpRequest == null)
                 return url;
 
-            var authority = httpRequest.Url.GetLeftPart(UriPartial.Authority);
-            var path = httpRequest.RawUrl;
+            var authority = httpRequest.Scheme + "://" + httpRequest.Host.ToUriComponent();
+            var path = httpRequest.GetEncodedPathAndQuery();
             var schemeChanges = useSsl != IsCurrentConnectionSecured();
 
             if (!schemeChanges && includeQueryString)
@@ -166,10 +168,10 @@ namespace SmartStore.Core
                 authority = GetStoreHost(useSsl, out bool appPathPossiblyAppended).TrimEnd('/');
                 if (appPathPossiblyAppended)
                 {
-                    path = _httpContext.GetOriginalAppRelativePath().TrimStart('~');
-                    if (includeQueryString && httpRequest.Url?.Query != null)
+                    path = HttpContext.GetOriginalAppRelativePath().TrimStart('~');
+                    if (includeQueryString && httpRequest.QueryString.HasValue)
                     {
-                        path += httpRequest.Url.Query;
+                        path += httpRequest.QueryString.ToUriComponent();
                     }
                 }
             }
@@ -191,7 +193,7 @@ namespace SmartStore.Core
             if (!_isCurrentConnectionSecured.HasValue)
             {
                 _isCurrentConnectionSecured = false;
-                var httpRequest = _httpContext.SafeGetHttpRequest();
+                var httpRequest = HttpContext.SafeGetHttpRequest();
                 if (httpRequest != null)
                 {
                     _isCurrentConnectionSecured = httpRequest.IsHttps();
@@ -203,7 +205,39 @@ namespace SmartStore.Core
 
         public virtual string ServerVariables(string name)
         {
-            return _httpContext.SafeGetHttpRequest()?.ServerVariables[name].EmptyNull();
+            var httpContext = HttpContext;
+            var httpRequest = httpContext.SafeGetHttpRequest();
+            if (httpRequest == null || name.IsEmpty())
+            {
+                return null;
+            }
+
+            // IIS (in-process) provides the real server variables.
+            var value = httpContext.GetServerVariable(name);
+            if (value != null)
+            {
+                return value;
+            }
+
+            // Kestrel has no server variables: derive the common ones from the request.
+            switch (name.ToUpperInvariant())
+            {
+                case "REMOTE_ADDR":
+                    return httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+                case "HTTP_HOST":
+                    return httpRequest.Host.Value.EmptyNull();
+                case "HTTPS":
+                    return httpRequest.IsHttps ? "on" : "off";
+            }
+
+            if (name.StartsWith("HTTP_", StringComparison.OrdinalIgnoreCase))
+            {
+                // HTTP_X_FORWARDED_FOR > X-FORWARDED-FOR
+                var headerName = name.Substring(5).Replace('_', '-');
+                return httpRequest.Headers[headerName].ToString();
+            }
+
+            return string.Empty;
         }
 
         [SuppressMessage("ReSharper", "UnusedMember.Local")]
@@ -338,11 +372,11 @@ namespace SmartStore.Core
                 result = result.Substring(0, result.Length - 1);
             }
 
-            var httpRequest = _httpContext.SafeGetHttpRequest();
+            var httpRequest = HttpContext.SafeGetHttpRequest();
 
             if (httpRequest != null)
             {
-                var appPath = httpRequest.ApplicationPath;
+                var appPath = httpRequest.PathBase.Value.EmptyNull();
                 if (!appPathPossiblyAppended && !result.EndsWith(appPath, StringComparison.OrdinalIgnoreCase))
                 {
                     // in a shared ssl scenario the user defined https url could contain
@@ -361,20 +395,13 @@ namespace SmartStore.Core
 
         public virtual bool IsStaticResource(HttpRequest request)
         {
-            return IsStaticResourceRequested(new HttpRequestWrapper(request));
+            return IsStaticResourceRequested(request);
         }
 
         public static bool IsStaticResourceRequested(HttpRequest request)
         {
             Guard.NotNull(request, nameof(request));
-            return s_staticExts.IsMatch(request.Path);
-        }
-
-        public static bool IsStaticResourceRequested(HttpRequestBase request)
-        {
-            // unit testable
-            Guard.NotNull(request, nameof(request));
-            return s_staticExts.IsMatch(request.Path);
+            return s_staticExts.IsMatch(request.Path.Value.EmptyNull());
         }
 
         public virtual string MapPath(string path)
@@ -431,7 +458,7 @@ namespace SmartStore.Core
 
         public virtual T QueryString<T>(string name)
         {
-            var queryParam = _httpContext.SafeGetHttpRequest()?.QueryString[name];
+            var queryParam = HttpContext.SafeGetHttpRequest()?.Query[name].ToString();
 
             if (!string.IsNullOrEmpty(queryParam))
             {
@@ -443,139 +470,30 @@ namespace SmartStore.Core
 
         public virtual void RestartAppDomain(bool makeRedirect = false, string redirectUrl = "", bool aggressive = false)
         {
-            HttpRuntime.UnloadAppDomain();
+            // The host (IIS, a service manager or a container runtime) starts the application again.
+            _hostApplicationLifetime?.StopApplication();
 
-            if (aggressive)
+            // If setting up plugins requires a restart, it's very unlikely the
+            // current request can be processed correctly. So, we redirect to the same URL, so that the
+            // new request will come to the newly started application.
+            var httpContext = HttpContext;
+            if (httpContext != null && makeRedirect && !httpContext.Response.HasStarted)
             {
-                // When plugins are (un)installed, 'aggressive' is always true.
-                if (OptimizedCompilationsEnabled)
-                {
-                    // Very hackish:
-                    // If optimizedCompilations is on per web.config, touching top-level resources
-                    // like global.asax or bin folder is meaningless, 'cause ASP.NET skips these for
-                    // hash calculation. This way we can throw in plugins like crazy without invalidating
-                    // ASP.NET temp files, which boosts app startup performance dramatically.
-                    // Unfortunately, MVC keeps a controller cache file in the temp files folder, which NEVER
-                    // gets nuked, unless the 'compilation' element in web.config is changed.
-                    // We MUST delete this file in order to ensure that it gets re-created with our new controller types in it.
-                    DeleteMvcTypeCacheFiles();
-                }
-                else
-                {
-                    // Without optimizedCompilations, touching anything in the bin folder nukes ASP.NET temp folder completely,
-                    // including compiled views, MVC cache files etc.
-                    TryWriteBinFolder();
-                }
-            }
-            else
-            {
-                // without this, MVC may fail resolving controllers for newly installed plugins after IIS restart
-                Thread.Sleep(250);
-            }
-
-            // If setting up plugins requires an AppDomain restart, it's very unlikely the
-            // current request can be processed correctly.  So, we redirect to the same URL, so that the
-            // new request will come to the newly started AppDomain.
-            if (_httpContext != null && makeRedirect)
-            {
-                if (_httpContext.Request.RequestType == "GET")
+                if (HttpMethods.IsGet(httpContext.Request.Method))
                 {
                     if (string.IsNullOrEmpty(redirectUrl))
                     {
                         redirectUrl = GetThisPageUrl(true);
                     }
-                    _httpContext.Response.Redirect(redirectUrl, true /*endResponse*/);
+                    httpContext.Response.Redirect(redirectUrl);
                 }
                 else
                 {
                     // Don't redirect posts...
-                    _httpContext.Response.ContentType = "text/html";
-                    _httpContext.Response.WriteFile("~/refresh.html");
-                    _httpContext.Response.End();
+                    httpContext.Response.ContentType = "text/html";
+                    AsyncRunner.RunSync(() => httpContext.Response.SendFileAsync(MapPath("~/refresh.html")));
                 }
             }
-        }
-
-        private void DeleteMvcTypeCacheFiles()
-        {
-            try
-            {
-                var userCacheDir = Path.Combine(HttpRuntime.CodegenDir, "UserCache");
-
-                File.Delete(Path.Combine(userCacheDir, "MVC-ControllerTypeCache.xml"));
-                File.Delete(Path.Combine(userCacheDir, "MVC-AreaRegistrationTypeCache.xml"));
-            }
-            catch { }
-        }
-
-        private bool TryWriteBinFolder()
-        {
-            try
-            {
-                var binMarker = MapPath("~/bin/HostRestart");
-                Directory.CreateDirectory(binMarker);
-
-                using (var stream = File.CreateText(Path.Combine(binMarker, "marker.txt")))
-                {
-                    stream.WriteLine("Restart on '{0}'", DateTime.UtcNow);
-                    stream.Flush();
-                }
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        internal static bool OptimizedCompilationsEnabled
-        {
-            get
-            {
-                if (!s_optimizedCompilationsEnabled.HasValue)
-                {
-                    var section = (CompilationSection)ConfigurationManager.GetSection("system.web/compilation");
-                    s_optimizedCompilationsEnabled = section.OptimizeCompilations;
-                }
-
-                return s_optimizedCompilationsEnabled.Value;
-            }
-        }
-
-        /// <summary>
-        /// Finds the trust level of the running application (http://blogs.msdn.com/dmitryr/archive/2007/01/23/finding-out-the-current-trust-level-in-asp-net.aspx)
-        /// </summary>
-        /// <returns>The current trust level.</returns>
-        public static AspNetHostingPermissionLevel GetTrustLevel()
-        {
-            if (!s_trustLevel.HasValue)
-            {
-                // set minimum
-                s_trustLevel = AspNetHostingPermissionLevel.None;
-
-                // determine maximum
-                foreach (AspNetHostingPermissionLevel trustLevel in
-                        new[] {
-                                AspNetHostingPermissionLevel.Unrestricted,
-                                AspNetHostingPermissionLevel.High,
-                                AspNetHostingPermissionLevel.Medium,
-                                AspNetHostingPermissionLevel.Low,
-                                AspNetHostingPermissionLevel.Minimal
-                            })
-                {
-                    try
-                    {
-                        new AspNetHostingPermission(trustLevel).Demand();
-                        s_trustLevel = trustLevel;
-                        break; //we've set the highest permission we can
-                    }
-                    catch (System.Security.SecurityException)
-                    {
-                        continue;
-                    }
-                }
-            }
-            return s_trustLevel.Value;
         }
 
         /// <summary>
@@ -587,16 +505,16 @@ namespace SmartStore.Core
         /// <remarks>
         /// All html attributed named <c>src</c> and <c>href</c> are affected, also occurences of <c>url('path')</c> within embedded stylesheets.
         /// </remarks>
-        public static string MakeAllUrlsAbsolute(string html, HttpRequestBase request)
+        public static string MakeAllUrlsAbsolute(string html, HttpRequest request)
         {
             Guard.NotNull(request, nameof(request));
 
-            if (request.Url == null)
+            if (!request.Host.HasValue)
             {
                 return html;
             }
 
-            return MakeAllUrlsAbsolute(html, request.Url.Scheme, request.Url.Authority);
+            return MakeAllUrlsAbsolute(html, request.Scheme, request.Host.ToUriComponent());
         }
 
         /// <summary>
@@ -634,12 +552,12 @@ namespace SmartStore.Core
         /// </summary>
         /// <param name="protocol">Changes the protocol if passed.</param>
         [SuppressMessage("ReSharper", "AccessToModifiedClosure")]
-        public static string GetAbsoluteUrl(string url, HttpRequestBase request, bool enforceScheme = false, string protocol = null)
+        public static string GetAbsoluteUrl(string url, HttpRequest request, bool enforceScheme = false, string protocol = null)
         {
             Guard.NotEmpty(url, nameof(url));
             Guard.NotNull(request, nameof(request));
 
-            if (request.Url == null)
+            if (!request.Host.HasValue)
             {
                 return url;
             }
@@ -649,7 +567,7 @@ namespace SmartStore.Core
                 return url;
             }
 
-            protocol = protocol ?? request.Url.Scheme;
+            protocol = protocol ?? request.Scheme;
 
             if (url.StartsWith("//"))
             {
@@ -660,10 +578,11 @@ namespace SmartStore.Core
 
             if (url.StartsWith("~"))
             {
-                url = VirtualPathUtility.ToAbsolute(url);
+                // ~/path > {PathBase}/path
+                url = request.PathBase.Value.EmptyNull() + url.Substring(1);
             }
 
-            url = string.Format("{0}://{1}{2}", protocol, request.Url.Authority, url);
+            url = string.Format("{0}://{1}{2}", protocol, request.Host.ToUriComponent(), url);
             return url;
         }
 

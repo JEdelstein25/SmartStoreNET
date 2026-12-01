@@ -1,29 +1,27 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Net;
 using System.Runtime.CompilerServices;
-using System.Web;
-using System.Web.Caching;
-using System.Web.Mvc;
-using System.Web.Security;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SmartStore.Core;
-using SmartStore.Core.Fakes;
 using SmartStore.Core.Infrastructure;
 
 namespace SmartStore
 {
     public static class HttpExtensions
     {
-        const string CacheRegionName = "SmartStoreNET:";
         const string RememberPathKey = "AppRelativeCurrentExecutionFilePath.Original";
 
         private static readonly List<Tuple<string, string>> _sslHeaders = new List<Tuple<string, string>>
         {
-            new Tuple<string, string>("HTTP_CLUSTER_HTTPS", "on"),
-            new Tuple<string, string>("HTTP_X_FORWARDED_PROTO", "https"),
+            new Tuple<string, string>("Cluster-Https", "on"),
             new Tuple<string, string>("X-Forwarded-Proto", "https"),
             new Tuple<string, string>("x-arr-ssl", null),
             new Tuple<string, string>("X-Forwarded-Protocol", "https"),
@@ -32,45 +30,13 @@ namespace SmartStore
         };
 
         /// <summary>
-        /// Tries to get the <see cref="HttpRequestBase"/> instance without throwing exceptions
+        /// Gets the <see cref="HttpRequest"/> of the given context, or <c>null</c> when there is no context.
         /// </summary>
-        /// <returns>The <see cref="HttpRequestBase"/> instance or <c>null</c>.</returns>
+        /// <returns>The <see cref="HttpRequest"/> instance or <c>null</c>.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static HttpRequestBase SafeGetHttpRequest(this HttpContext httpContext)
+        public static HttpRequest SafeGetHttpRequest(this HttpContext httpContext)
         {
-            if (httpContext == null)
-            {
-                return null;
-            }
-
-            return SafeGetHttpRequest(new HttpContextWrapper(httpContext));
-        }
-
-        /// <summary>
-        /// Tries to get the <see cref="HttpRequestBase"/> instance without throwing exceptions
-        /// </summary>
-        /// <returns>The <see cref="HttpRequestBase"/> instance or <c>null</c>.</returns>
-        public static HttpRequestBase SafeGetHttpRequest(this HttpContextBase httpContext)
-        {
-            if (httpContext == null)
-            {
-                return null;
-            }
-
-            if (httpContext.Handler != null || httpContext is FakeHttpContext)
-            {
-                // Having a handler means we're most likely in the MVC routing pipeline.
-                return httpContext.Request;
-            }
-
-            try
-            {
-                return httpContext.Request;
-            }
-            catch
-            {
-                return null;
-            }
+            return httpContext?.Request;
         }
 
         /// <summary>
@@ -79,7 +45,7 @@ namespace SmartStore
         /// <param name="request"></param>
         /// <param name="url"></param>
         /// <returns></returns>
-        public static bool IsAppLocalUrl(this HttpRequestBase request, string url)
+        public static bool IsAppLocalUrl(this HttpRequest request, string url)
         {
             if (string.IsNullOrWhiteSpace(url))
             {
@@ -114,7 +80,7 @@ namespace SmartStore
                     return false;
                 }
 
-                if (uri.Authority.Equals(request.Headers["Host"], StringComparison.OrdinalIgnoreCase))
+                if (uri.Authority.Equals(request.Host.Value, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -146,29 +112,18 @@ namespace SmartStore
         /// Gets a value which indicates whether the HTTP connection uses secure sockets (HTTPS protocol). 
         /// Works with Cloud's load balancers.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsHttps(this HttpRequest request)
         {
-            return IsHttps(new HttpRequestWrapper(request));
-        }
-
-        /// <summary>
-        /// Gets a value which indicates whether the HTTP connection uses secure sockets (HTTPS protocol). 
-        /// Works with Cloud's load balancers.
-        /// </summary>
-        public static bool IsHttps(this HttpRequestBase request)
-        {
-            if (request.IsSecureConnection)
+            if (request.IsHttps)
             {
                 return true;
             }
 
             foreach (var tuple in _sslHeaders)
             {
-                var serverVar = request.ServerVariables[tuple.Item1];
-                if (serverVar != null)
+                if (request.Headers.TryGetValue(tuple.Item1, out var headerValue))
                 {
-                    return tuple.Item2 == null || tuple.Item2.Equals(serverVar, StringComparison.OrdinalIgnoreCase);
+                    return tuple.Item2 == null || tuple.Item2.Equals(headerValue.ToString(), StringComparison.OrdinalIgnoreCase);
                 }
             }
 
@@ -178,16 +133,7 @@ namespace SmartStore
         /// <summary>
         /// Gets a value which indicates whether the current request requests a static resource, like .txt, .pdf, .js, .css etc.
         /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsStaticResourceRequested(this HttpContext context)
-        {
-            return IsStaticResourceRequested(new HttpContextWrapper(context));
-        }
-
-        /// <summary>
-        /// Gets a value which indicates whether the current request requests a static resource, like .txt, .pdf, .js, .css etc.
-        /// </summary>
-        public static bool IsStaticResourceRequested(this HttpContextBase context)
         {
             if (context?.Request == null)
                 return false;
@@ -198,96 +144,102 @@ namespace SmartStore
                 true);
         }
 
+        /// <summary>
+        /// Copies the authentication cookie of the default authentication scheme (including its chunks) to the web request.
+        /// </summary>
         [SuppressMessage("ReSharper", "PossibleNullReferenceException")]
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetFormsAuthenticationCookie(this HttpWebRequest webRequest, HttpRequestBase httpRequest)
+        public static void SetFormsAuthenticationCookie(this HttpWebRequest webRequest, HttpRequest httpRequest)
         {
-            CopyCookie(webRequest, httpRequest, FormsAuthentication.FormsCookieName);
+            Guard.NotNull(httpRequest, nameof(httpRequest));
+
+            var cookieName = GetAuthenticationCookieName(httpRequest.HttpContext);
+            if (cookieName.HasValue())
+            {
+                CopyCookie(webRequest, httpRequest, cookieName, includeChunks: true);
+            }
         }
 
         [SuppressMessage("ReSharper", "PossibleNullReferenceException")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetAnonymousIdentCookie(this HttpWebRequest webRequest, HttpRequestBase httpRequest)
+        public static void SetAnonymousIdentCookie(this HttpWebRequest webRequest, HttpRequest httpRequest)
         {
             CopyCookie(webRequest, httpRequest, "SMARTSTORE.ANONYMOUS");
         }
 
         [SuppressMessage("ReSharper", "PossibleNullReferenceException")]
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetVisitorCookie(this HttpWebRequest webRequest, HttpRequestBase httpRequest)
+        public static void SetVisitorCookie(this HttpWebRequest webRequest, HttpRequest httpRequest)
         {
             CopyCookie(webRequest, httpRequest, "SMARTSTORE.VISITOR");
         }
 
-        private static void CopyCookie(HttpWebRequest webRequest, HttpRequestBase sourceHttpRequest, string cookieName)
+        private static string GetAuthenticationCookieName(HttpContext httpContext)
+        {
+            var services = httpContext?.RequestServices;
+            var schemeProvider = services?.GetService<IAuthenticationSchemeProvider>();
+            var options = services?.GetService<IOptionsMonitor<CookieAuthenticationOptions>>();
+
+            if (schemeProvider == null || options == null)
+            {
+                return null;
+            }
+
+            var scheme = schemeProvider.GetDefaultAuthenticateSchemeAsync().GetAwaiter().GetResult();
+            if (scheme == null || !typeof(CookieAuthenticationHandler).IsAssignableFrom(scheme.HandlerType))
+            {
+                return null;
+            }
+
+            return options.Get(scheme.Name).Cookie.Name;
+        }
+
+        private static void CopyCookie(HttpWebRequest webRequest, HttpRequest sourceHttpRequest, string cookieName, bool includeChunks = false)
         {
             Guard.NotNull(webRequest, nameof(webRequest));
             Guard.NotNull(sourceHttpRequest, nameof(sourceHttpRequest));
             Guard.NotEmpty(cookieName, nameof(cookieName));
 
-            var sourceCookie = sourceHttpRequest.Cookies[cookieName];
-            if (sourceCookie == null)
-                return;
+            // The cookie authentication handler splits large cookies into "{name}C1", "{name}C2"...
+            var sourceCookies = sourceHttpRequest.Cookies
+                .Where(x => x.Key == cookieName || (includeChunks && x.Key.StartsWith(cookieName + "C", StringComparison.Ordinal)))
+                .ToList();
 
-            var sendCookie = new Cookie(sourceCookie.Name, sourceCookie.Value, sourceCookie.Path, sourceHttpRequest.Url.Host);
+            if (sourceCookies.Count == 0)
+                return;
 
             if (webRequest.CookieContainer == null)
             {
                 webRequest.CookieContainer = new CookieContainer();
             }
 
-            webRequest.CookieContainer.Add(sendCookie);
-        }
-
-        public static string BuildScopedKey(this Cache cache, string key)
-        {
-            return key.HasValue() ? CacheRegionName + key : null;
-        }
-
-        public static T GetOrAdd<T>(this Cache cache, string key, Func<T> acquirer, TimeSpan? duration = null)
-        {
-            Guard.NotEmpty(key, nameof(key));
-            Guard.NotNull(acquirer, nameof(acquirer));
-
-            object obj = cache.Get(key);
-
-            if (obj != null)
+            foreach (var sourceCookie in sourceCookies)
             {
-                return (T)obj;
+                var sendCookie = new Cookie(sourceCookie.Key, sourceCookie.Value, "/", sourceHttpRequest.Host.Host);
+                webRequest.CookieContainer.Add(sendCookie);
             }
-
-            var value = acquirer();
-
-            var absoluteExpiration = Cache.NoAbsoluteExpiration;
-            if (duration.HasValue)
-            {
-                absoluteExpiration = DateTime.UtcNow + duration.Value;
-            }
-
-            cache.Insert(key, value, null, Cache.NoAbsoluteExpiration, Cache.NoSlidingExpiration);
-
-            return value;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void RememberAppRelativePath(this HttpContextBase httpContext)
+        public static void RememberAppRelativePath(this HttpContext httpContext)
         {
-            httpContext.Items[RememberPathKey] = httpContext.Request.AppRelativeCurrentExecutionFilePath;
+            httpContext.Items[RememberPathKey] = GetAppRelativePath(httpContext.Request);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetOriginalAppRelativePath(this HttpContextBase httpContext)
+        public static string GetOriginalAppRelativePath(this HttpContext httpContext)
         {
-            return GetItem<string>(httpContext, RememberPathKey, forceCreation: false) ?? httpContext.Request.AppRelativeCurrentExecutionFilePath;
+            return GetItem<string>(httpContext, RememberPathKey, forceCreation: false) ?? GetAppRelativePath(httpContext.Request);
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <summary>
+        /// Gets the request path relative to the application root, e.g. "~/en/cart".
+        /// </summary>
+        private static string GetAppRelativePath(HttpRequest request)
+        {
+            return "~" + (request.Path.Value.NullEmpty() ?? "/");
+        }
+
         public static T GetItem<T>(this HttpContext httpContext, string key, Func<T> factory = null, bool forceCreation = true)
-        {
-            return GetItem<T>(new HttpContextWrapper(httpContext), key, factory, forceCreation);
-        }
-
-        public static T GetItem<T>(this HttpContextBase httpContext, string key, Func<T> factory = null, bool forceCreation = true)
         {
             Guard.NotEmpty(key, nameof(key));
 
@@ -297,9 +249,9 @@ namespace SmartStore
                 return default(T);
             }
 
-            if (items.Contains(key))
+            if (items.TryGetValue(key, out var value))
             {
-                return (T)items[key];
+                return (T)value;
             }
             else
             {
@@ -315,56 +267,18 @@ namespace SmartStore
             }
         }
 
-        public static void RemoveByPattern(this Cache cache, string pattern)
+        /// <summary>
+        /// Gets a value indicating whether the view renders a page without layout chrome (popup or framed).
+        /// </summary>
+        public static bool IsBareBonePage(this ViewContext viewContext)
         {
-            var keys = cache.AllKeys(pattern);
-
-            foreach (var key in keys.ToArray())
+            if (viewContext == null)
             {
-                cache.Remove(key);
-            }
-        }
-
-        public static string[] AllKeys(this Cache cache, string pattern)
-        {
-            pattern = pattern == "*" ? CacheRegionName : pattern;
-
-            var keys = from entry in HttpRuntime.Cache.AsParallel().Cast<DictionaryEntry>()
-                       let key = entry.Key.ToString()
-                       where key.StartsWith(pattern, StringComparison.OrdinalIgnoreCase)
-                       select key;
-
-            return keys.ToArray();
-        }
-
-        public static ControllerContext GetRootControllerContext(this ControllerContext controllerContext)
-        {
-            Guard.NotNull(controllerContext, nameof(controllerContext));
-
-            var ctx = controllerContext;
-
-            while (ctx.ParentActionViewContext != null)
-            {
-                ctx = ctx.ParentActionViewContext;
+                return false;
             }
 
-            return ctx;
-        }
-
-        public static bool IsBareBonePage(this ControllerContext controllerContext)
-        {
-            var ctx = controllerContext.GetRootControllerContext();
-
-            if (ctx is ViewContext viewContext)
-            {
-                // IsPopUp or Framed
-                if (viewContext.ViewBag.IsPopup == true || viewContext.ViewBag.Framed == true)
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            // IsPopUp or Framed
+            return viewContext.ViewData["IsPopup"] is true || viewContext.ViewData["Framed"] is true;
         }
     }
 }
