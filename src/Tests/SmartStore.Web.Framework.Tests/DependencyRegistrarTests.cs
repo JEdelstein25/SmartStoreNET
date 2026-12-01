@@ -18,6 +18,7 @@ using SmartStore.Services.Catalog.Modelling;
 using SmartStore.Services.Search.Extensions;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
+using SmartStore.Web.Framework.WebApi.Caching;
 
 namespace SmartStore.Web.Framework.Tests
 {
@@ -80,6 +81,18 @@ namespace SmartStore.Web.Framework.Tests
             // Application-wide: one engine for every request.
             Assert.That(scope1.ServiceProvider.GetRequiredService<ITemplateEngine>(),
                 Is.InstanceOf<LiquidTemplateEngine>().And.SameAs(scope2.ServiceProvider.GetRequiredService<ITemplateEngine>()));
+        }
+
+        [Test]
+        public void Resolves_one_WebApi_cache_for_every_request()
+        {
+            using var scope1 = _app.Services.CreateScope();
+            using var scope2 = _app.Services.CreateScope();
+
+            Assert.That(scope1.ServiceProvider.GetRequiredService<WebApiCachingUserData>(),
+                Is.SameAs(scope2.ServiceProvider.GetRequiredService<WebApiCachingUserData>()));
+            Assert.That(scope1.ServiceProvider.GetRequiredService<WebApiCachingControllingData>(),
+                Is.SameAs(scope2.ServiceProvider.GetRequiredService<WebApiCachingControllingData>()));
         }
 
         [Test]

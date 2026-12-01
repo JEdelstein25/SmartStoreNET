@@ -1,0 +1,246 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security;
+using System.Text.Encodings.Web;
+using System.Threading.Tasks;
+using System.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using SmartStore.Core;
+using SmartStore.Core.Domain.Customers;
+using SmartStore.Core.Logging;
+using SmartStore.Core.Security;
+using SmartStore.Services.Customers;
+using SmartStore.Services.Localization;
+using SmartStore.Web.Framework.WebApi.Caching;
+using SmartLoggerFactory = SmartStore.Core.Logging.ILoggerFactory;
+
+namespace SmartStore.Web.Framework.WebApi.Security
+{
+    /// <summary>
+    /// Authenticates Web API requests signed with HMAC-SHA256 (<see cref="HmacAuthentication"/>) and answers failed ones
+    /// with 401 and the SmartStore-Net-Api-HmacResult* headers. Registered as <see cref="WebApiGlobal.AuthenticationScheme"/>
+    /// by <see cref="WebApiAuthenticationExtensions.AddSmartStoreWebApiAuthentication"/> and applied by <see cref="WebApiAuthenticateAttribute"/>.
+    /// </summary>
+    /// <remarks>
+    /// The signature covers the request URL as the client saw it. Behind a reverse proxy the host must run
+    /// <c>app.UseForwardedHeaders()</c> (X-Forwarded-Proto and X-Forwarded-Host) before the API endpoints.
+    /// The request body is buffered and rewound after hashing, so actions still read it.
+    /// </remarks>
+    public class WebApiAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
+    {
+        internal const string ResultItemKey = "SmartStore.WebApi.HmacResult";
+        internal const string PermissionPropertyKey = "SmartStore.WebApi.Permission";
+
+        private readonly HmacAuthentication _hmac = new HmacAuthentication();
+        private readonly WebApiCachingControllingData _controllingData;
+        private readonly WebApiCachingUserData _userData;
+
+        public WebApiAuthenticationHandler(
+            IOptionsMonitor<AuthenticationSchemeOptions> options,
+            Microsoft.Extensions.Logging.ILoggerFactory logger,
+            UrlEncoder encoder,
+            WebApiCachingControllingData controllingData,
+            WebApiCachingUserData userData)
+            : base(options, logger, encoder)
+        {
+            _controllingData = controllingData;
+            _userData = userData;
+        }
+
+        protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            var controllingData = _controllingData.Data();
+            var utcNow = TimeProvider.GetUtcNow().UtcDateTime;
+            var result = HmacResult.FailedForUnknownReason;
+            Customer customer = null;
+
+            try
+            {
+                (result, customer) = await AuthenticateAsync(controllingData, utcNow);
+            }
+            catch (Exception ex)
+            {
+                ex.Dump();
+            }
+
+            Context.Items[ResultItemKey] = result;
+
+            if (result != HmacResult.Success)
+            {
+                return AuthenticateResult.Fail(result.ToString());
+            }
+
+            var headers = Response.Headers;
+            headers[WebApiGlobal.Header.AppVersion] = SmartStoreVersion.CurrentFullVersion;
+            headers[WebApiGlobal.Header.Version] = controllingData.Version;
+            headers[WebApiGlobal.Header.MaxTop] = controllingData.MaxTop.ToString();
+            headers[WebApiGlobal.Header.Date] = utcNow.ToString("o");
+            headers[WebApiGlobal.Header.CustomerId] = customer.Id.ToString();
+            headers.CacheControl = "no-cache";
+
+            var principal = new SmartStorePrincipal(customer, HmacAuthentication.Scheme1);
+            return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+        }
+
+        protected virtual async Task<(HmacResult, Customer)> AuthenticateAsync(WebApiControllingCacheData controllingData, DateTime utcNow)
+        {
+            if (controllingData.ApiUnavailable)
+                return (HmacResult.ApiUnavailable, null);
+
+            var authorization = Request.Headers.Authorization.ToString().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (authorization.Length != 2)
+                return (HmacResult.InvalidAuthorizationHeader, null);
+
+            var headers = Request.Headers;
+            string headContentMd5 = headers["Content-Md5"].FirstOrDefault();
+            string headTimestamp = headers[WebApiGlobal.Header.Date].FirstOrDefault();
+            string headPublicKey = headers[WebApiGlobal.Header.PublicKey].FirstOrDefault();
+            string signatureConsumer = authorization[1];
+
+            if (string.IsNullOrWhiteSpace(headPublicKey))
+                return (HmacResult.UserInvalid, null);
+
+            if (!_hmac.IsAuthorizationHeaderValid(authorization[0], signatureConsumer))
+                return (HmacResult.InvalidAuthorizationHeader, null);
+
+            if (!_hmac.ParseTimestamp(headTimestamp, out var headDateTime))
+                return (HmacResult.InvalidTimestamp, null);
+
+            int maxMinutes = (controllingData.ValidMinutePeriod <= 0 ? WebApiGlobal.DefaultTimePeriodMinutes : controllingData.ValidMinutePeriod);
+
+            if (Math.Abs((headDateTime - utcNow).TotalMinutes) > maxMinutes)
+                return (HmacResult.TimestampOutOfPeriod, null);
+
+            var apiUser = _userData.Data().FirstOrDefault(x => x.PublicKey == headPublicKey);
+            if (apiUser == null)
+                return (HmacResult.UserUnknown, null);
+
+            if (!apiUser.Enabled)
+                return (HmacResult.UserDisabled, null);
+
+            if (!controllingData.NoRequestTimestampValidation && apiUser.LastRequest.HasValue && headDateTime <= apiUser.LastRequest.Value)
+                return (HmacResult.TimestampOlderThanLastRequest, null);
+
+            var context = new WebApiRequestContext
+            {
+                HttpMethod = Request.Method,
+                HttpAcceptType = headers.Accept.ToString(),
+                PublicKey = headPublicKey,
+                SecretKey = apiUser.SecretKey,
+                // Scheme and host as the client saw them, once UseForwardedHeaders has applied X-Forwarded-Proto/Host.
+                Url = HttpUtility.UrlDecode(Request.GetEncodedUrl().ToLower())
+            };
+
+            var contentMd5 = await CreateContentMd5HashAsync();
+
+            if (headContentMd5.HasValue() && headContentMd5 != contentMd5)
+                return (HmacResult.ContentMd5NotMatching, null);
+
+            var messageRepresentation = _hmac.CreateMessageRepresentation(context, contentMd5, headTimestamp);
+
+            if (string.IsNullOrEmpty(messageRepresentation))
+                return (HmacResult.MissingMessageRepresentationParameter, null);
+
+            var signatureProvider = _hmac.CreateSignature(apiUser.SecretKey, messageRepresentation);
+
+            if (signatureProvider != signatureConsumer)
+            {
+                if (!controllingData.AllowEmptyMd5Hash)
+                    return (HmacResult.InvalidSignature, null);
+
+                messageRepresentation = _hmac.CreateMessageRepresentation(context, null, headTimestamp);
+                signatureProvider = _hmac.CreateSignature(apiUser.SecretKey, messageRepresentation);
+
+                if (signatureProvider != signatureConsumer)
+                    return (HmacResult.InvalidSignature, null);
+            }
+
+            var customer = Context.RequestServices.GetRequiredService<ICustomerService>().GetCustomerById(apiUser.CustomerId);
+            if (customer == null)
+                return (HmacResult.UserUnknown, null);
+
+            if (!customer.Active || customer.Deleted)
+                return (HmacResult.UserIsInactive, null);
+
+            // The permission check is the attribute's, per action. A signed request by an active user moves the replay check forward.
+            apiUser.LastRequest = headDateTime;
+
+            return (HmacResult.Success, customer);
+        }
+
+        /// <summary>
+        /// Hashes the request body and rewinds it, so model binding and the action read it from the start.
+        /// </summary>
+        protected virtual async Task<string> CreateContentMd5HashAsync()
+        {
+            Request.EnableBuffering();
+
+            using var buffer = new MemoryStream();
+            await Request.Body.CopyToAsync(buffer, Context.RequestAborted);
+            Request.Body.Position = 0;
+
+            return buffer.Length > 0 ? _hmac.CreateContentMd5Hash(buffer.ToArray()) : "";
+        }
+
+        protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+        {
+            var controllingData = _controllingData.Data();
+            var result = Context.Items.TryGetValue(ResultItemKey, out var value) ? (HmacResult)value : HmacResult.FailedForUnknownReason;
+            string permission = null;
+            properties?.Items.TryGetValue(PermissionPropertyKey, out permission);
+
+            Response.StatusCode = StatusCodes.Status401Unauthorized;
+
+            var headers = Response.Headers;
+            var consumerScheme = Request.Headers.Authorization.ToString().Split(' ', 2)[0];
+
+            // See RFC-2616
+            headers.WWWAuthenticate = _hmac.GetWwwAuthenticateScheme(consumerScheme);
+            headers[WebApiGlobal.Header.AppVersion] = SmartStoreVersion.CurrentFullVersion;
+            headers[WebApiGlobal.Header.Version] = controllingData.Version;
+            headers[WebApiGlobal.Header.MaxTop] = controllingData.MaxTop.ToString();
+            headers[WebApiGlobal.Header.Date] = TimeProvider.GetUtcNow().UtcDateTime.ToString("o");
+            headers[WebApiGlobal.Header.HmacResultId] = ((int)result).ToString();
+            headers[WebApiGlobal.Header.HmacResultDescription] = result.ToString();
+
+            if (result == HmacResult.UserHasNoPermission && permission.HasValue())
+            {
+                headers[WebApiGlobal.Header.MissingPermission] = permission;
+            }
+
+            if (controllingData.LogUnauthorized)
+            {
+                LogUnauthorized(result);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        protected virtual void LogUnauthorized(HmacResult result)
+        {
+            try
+            {
+                var localization = Context.RequestServices.GetRequiredService<ILocalizationService>();
+                var logger = Context.RequestServices.GetRequiredService<SmartLoggerFactory>().GetLogger(GetType());
+
+                var strResult = result.ToString();
+                var description = localization.GetResource("Admin.WebApi.AuthResult." + strResult, 0, false, strResult);
+                var requestHeaders = string.Join("\r\n", Request.Headers.Select(x => x.Key + ": " + x.Value));
+
+                logger.Warn(
+                    new SecurityException("{0}\r\n{1}".FormatInvariant(description, requestHeaders)),
+                    localization.GetResource("Admin.WebApi.UnauthorizedRequest").FormatInvariant(strResult)
+                );
+            }
+            catch (Exception ex)
+            {
+                ex.Dump();
+            }
+        }
+    }
+}

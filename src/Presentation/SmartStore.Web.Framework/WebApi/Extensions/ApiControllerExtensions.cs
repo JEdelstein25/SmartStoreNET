@@ -1,18 +1,19 @@
-﻿using System;
+using System;
 using System.Globalization;
-using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Threading.Tasks;
-using System.Web.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace SmartStore.Web.Framework.WebApi
 {
+    /// <summary>
+    /// The exceptions these methods throw need <see cref="HttpResponseExceptionFilter"/>.
+    /// </summary>
     public static class ApiControllerExtensions
     {
-        public static HttpResponseException InvalidModelStateException(this ApiController apiController)
+        public static HttpResponseException InvalidModelStateException(this ControllerBase apiController)
         {
-            return new HttpResponseException(apiController.Request.CreateErrorResponse(HttpStatusCode.BadRequest, apiController.ModelState));
+            return WebApiRequestExtensions.ErrorException(HttpStatusCode.BadRequest, "The request is invalid.", new SerializableError(apiController.ModelState));
         }
 
         /// <summary>
@@ -20,7 +21,7 @@ namespace SmartStore.Web.Framework.WebApi
         /// Is mainly used to capture errors of the service project and in that case generate a 422 status code instead of a 500.
         /// </summary>
         /// <param name="process">Action for entity processing.</param>
-        public static void ProcessEntity(this ApiController apiController, Action process)
+        public static void ProcessEntity(this ControllerBase apiController, Action process)
         {
             if (!apiController.ModelState.IsValid)
             {
@@ -31,10 +32,10 @@ namespace SmartStore.Web.Framework.WebApi
             {
                 process();
             }
-            catch (HttpResponseException hrEx)
+            catch (HttpResponseException)
             {
                 // Do not catch exceptions thrown within process action.
-                throw hrEx;
+                throw;
             }
             catch (Exception ex)
             {
@@ -43,7 +44,7 @@ namespace SmartStore.Web.Framework.WebApi
             }
         }
 
-        public static async Task ProcessEntityAsync(this ApiController apiController, Func<Task> process)
+        public static async Task ProcessEntityAsync(this ControllerBase apiController, Func<Task> process)
         {
             if (!apiController.ModelState.IsValid)
             {
@@ -54,9 +55,9 @@ namespace SmartStore.Web.Framework.WebApi
             {
                 await process();
             }
-            catch (HttpResponseException hrEx)
+            catch (HttpResponseException)
             {
-                throw hrEx;
+                throw;
             }
             catch (Exception ex)
             {
@@ -75,15 +76,15 @@ namespace SmartStore.Web.Framework.WebApi
         /// <param name="name">Name of the query string value.</param>
         /// <param name="defaultValue">Default value.</param>
         /// <returns>Query string value.</returns>
-        public static T GetQueryStringValue<T>(this ApiController apiController, string name, T defaultValue = default)
+        public static T GetQueryStringValue<T>(this ControllerBase apiController, string name, T defaultValue = default)
         {
             Guard.NotEmpty(name, nameof(name));
 
-            var queries = apiController?.Request?.RequestUri?.ParseQueryString();
+            var query = apiController?.Request?.Query;
 
-            if (queries?.AllKeys?.Contains(name) ?? false)
+            if (query != null && query.TryGetValue(name, out var value))
             {
-                return queries[name].Convert(defaultValue, CultureInfo.InvariantCulture);
+                return value.ToString().Convert(defaultValue, CultureInfo.InvariantCulture);
             }
 
             return defaultValue;

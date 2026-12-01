@@ -33,12 +33,6 @@
     <Compile Remove="Theming/IFileDependencyProvider.cs" />
     <Compile Remove="UI/**" />
     <Compile Remove="SmartUrlRoutingModule.cs" />
-    <Compile Remove="WebApi/Caching/**" />
-    <Compile Remove="WebApi/Extensions/**" />
-    <Compile Remove="WebApi/Security/**" />
-    <Compile Remove="WebApi/WebApiContractResolver.cs" />
-    <Compile Remove="WebApi/WebApiCore.cs" />
-    <Compile Remove="WebApi/WebApiSettings.cs" />
     <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />
