@@ -1,17 +1,15 @@
-﻿using System.Net.Http;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.OData;
-using System.Web.OData.Builder;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.OData.Formatter;
+using Microsoft.OData.ModelBuilder;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Localization;
-using SmartStore.Utilities;
 
 namespace SmartStore.WebApi
 {
     public static class PublicMiscExtensions
     {
-        public static string GridApiInfo<T>(this HtmlHelper<T> helper)
+        public static string GridApiInfo<T>(this IHtmlHelper<T> helper)
         {
             var sb = new StringBuilder();
             var localize = EngineContext.Current.Resolve<ILocalizationService>();
@@ -65,18 +63,6 @@ namespace SmartStore.WebApi
             return defaultValue;
         }
 
-        public static void DeleteLocalFiles(this MultipartFormDataStreamProvider provider)
-        {
-            try
-            {
-                foreach (var file in provider.FileData)
-                {
-                    FileSystemHelper.DeleteFile(file.LocalFileName);
-                }
-            }
-            catch { }
-        }
-
         /// <summary>
         /// Helper to improve readability.
         /// </summary>
@@ -86,17 +72,12 @@ namespace SmartStore.WebApi
             bool optional = false)
         {
             var parameter = config.Parameter<TParameter>(name);
-            parameter.OptionalParameter = optional;
+            if (optional)
+            {
+                parameter.Optional();
+            }
 
             return config;
-        }
-
-        public static bool IsFileContent(this HttpContent hc)
-        {
-            var mediaType = hc.Headers?.ContentType?.MediaType;
-            var fileName = hc.Headers?.ContentDisposition?.FileName;
-
-            return mediaType.HasValue() || fileName.HasValue();
         }
     }
 }

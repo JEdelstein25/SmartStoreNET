@@ -1,5 +1,6 @@
-﻿using System;
-using System.IO;
+using System;
+using System.Net.Http;
+using Microsoft.OData.ModelBuilder;
 using SmartStore.Core.Domain.Blogs;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -17,13 +18,11 @@ using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Domain.Tax;
-using SmartStore.Core.Plugins;
-using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.Configuration;
+using SmartStore.Services.Media;
+using SmartStore.WebApi.Infrastructure;
+using SmartStore.WebApi.Models.OData;
 using SmartStore.WebApi.Models.OData.Media;
 using SmartStore.WebApi.Services;
-using SmartStore.WebApi.Services.Swagger;
-using Swashbuckle.Application;
 
 namespace SmartStore.WebApi
 {
@@ -95,60 +94,223 @@ namespace SmartStore.WebApi
             m.EntitySet<UrlRecord>("UrlRecords");
             m.EntitySet<SyncMapping>("SyncMappings");
 
-            // Register OData actions and functions.
-            Controllers.OData.DeliveryTimesController.Init(configData);
-            Controllers.OData.OrdersController.Init(configData);
-            Controllers.OData.OrderItemsController.Init(configData);
-            Controllers.OData.ProductsController.Init(configData);
-            Controllers.OData.MediaFilesController.Init(configData);
-            Controllers.OData.MediaFoldersController.Init(configData);
+            // OData actions and functions, formerly registered by the static Init methods of the controllers.
+            RegisterDeliveryTimeOperations(m);
+            RegisterOrderOperations(m);
+            RegisterOrderItemOperations(m);
+            RegisterProductOperations(m);
+            RegisterMediaFileOperations(m);
+            RegisterMediaFolderOperations(m);
 
             // Custom routing convention.
-            configData.RoutingConventions.Insert(0, new CustomRoutingConvention());
+            configData.RoutingConventions.Add(new CustomRoutingConvention());
 
-            // Swagger integration, see http://www.my-store.com/swagger/ui/index
-            var thisAssembly = typeof(WebApiConfigurationProvider).Assembly;
-            var pluginFinder = configData.Configuration.DependencyResolver.GetService(typeof(IPluginFinder)) as IPluginFinder;
-            var pluginDescriptor = pluginFinder.GetPluginDescriptorBySystemName(WebApiGlobal.PluginSystemName);
-            var xmlCommentPath = Path.Combine(pluginDescriptor.PhysicalPath, "SmartStore.WebApi.xml");
+            // Swagger (formerly Swashbuckle on /swagger/ui/index) comes back with #135.
+        }
 
-            try
-            {
-                if (!configData.Configuration.Routes.ContainsKey("swagger_docsswagger/docs/{apiVersion}"))
-                {
-                    configData.Configuration.EnableSwagger(x =>
-                    {
-                        x.SingleApiVersion("v1", pluginDescriptor.Description)
-                            .Description(pluginDescriptor.Description);
+        private static void RegisterDeliveryTimeOperations(ODataConventionModelBuilder m)
+        {
+            var entityConfig = m.EntityType<DeliveryTime>();
 
-                        // Required to display odata endpoints
-                        x.DocumentFilter<SwaggerOdataDocumentFilter>();
-                        //x.SchemaFilter<SwaggerSchemaFilter>();
-                        x.OperationFilter<SwaggerDefaultValueFilter>();
+            entityConfig.Collection
+                .Function("GetDeliveryDate")
+                .Returns<SimpleRange<DateTime?>>()
+                .Parameter<int>("Id");
+        }
 
-                        if (File.Exists(xmlCommentPath))
-                        {
-                            x.IncludeXmlComments(xmlCommentPath);
-                        }
-                    })
-                    .EnableSwaggerUi(x =>
-                    {
-                        // JavaScript required for authentication.
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.CryptoJs.components.core-min.js");
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.CryptoJs.components.enc-base64-min.js");
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.CryptoJs.components.enc-utf16-min.js");
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.CryptoJs.rollups.hmac-md5.js");
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.CryptoJs.rollups.hmac-sha256.js");
+        private static void RegisterOrderOperations(ODataConventionModelBuilder m)
+        {
+            var entityConfig = m.EntityType<Order>();
 
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.smwapi-consumer.js");
-                        x.InjectJavaScript(thisAssembly, "SmartStore.WebApi.Scripts.swagger-auth.js");
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                ex.Dump();
-            }
+            entityConfig
+                .Action("Infos")
+                .Returns<OrderInfo>();
+
+            entityConfig.Action("Pdf");
+
+            entityConfig
+                .Action("PaymentPending")
+                .ReturnsFromEntitySet<Order>("Orders");
+
+            entityConfig
+                .Action("PaymentPaid")
+                .ReturnsFromEntitySet<Order>("Orders")
+                .Parameter<string>("PaymentMethodName");
+
+            entityConfig
+                .Action("PaymentRefund")
+                .ReturnsFromEntitySet<Order>("Orders")
+                .Parameter<bool>("Online");
+
+            entityConfig
+                .Action("Cancel")
+                .ReturnsFromEntitySet<Order>("Orders");
+
+            var addShipment = entityConfig
+                .Action("AddShipment")
+                .ReturnsFromEntitySet<Order>("Orders");
+            addShipment.Parameter<string>("TrackingNumber");
+            addShipment.Parameter<bool?>("SetAsShipped");
+
+            entityConfig
+                .Action("CompleteOrder")
+                .ReturnsFromEntitySet<Order>("Orders");
+        }
+
+        private static void RegisterOrderItemOperations(ODataConventionModelBuilder m)
+        {
+            var entityConfig = m.EntityType<OrderItem>();
+
+            entityConfig.Action("Infos").Returns<OrderItemInfo>();
+        }
+
+        private static void RegisterProductOperations(ODataConventionModelBuilder m)
+        {
+            var entityConfig = m.EntityType<Product>();
+
+            entityConfig.Ignore(x => x.MergedDataValues);
+
+            entityConfig.Collection
+                .Action("Search")
+                .ReturnsCollectionFromEntitySet<Product>("Products");
+
+            entityConfig
+                .Action("FinalPrice")
+                .Returns<decimal>();
+
+            entityConfig
+                .Action("LowestPrice")
+                .Returns<decimal>();
+
+            entityConfig
+                .Action("CreateAttributeCombinations")
+                .ReturnsCollectionFromEntitySet<ProductVariantAttributeCombination>("ProductVariantAttributeCombinations");
+
+            var manageAttributes = entityConfig
+                .Action("ManageAttributes")
+                .ReturnsCollectionFromEntitySet<ProductVariantAttribute>("ProductVariantAttributes");
+            manageAttributes.Parameter<bool>("Synchronize");
+            manageAttributes.CollectionParameter<ManageAttributeType>("Attributes");
+        }
+
+        private static void RegisterMediaFileOperations(ODataConventionModelBuilder m)
+        {
+            const string infoSetName = "FileItemInfos";
+            m.EntitySet<FileItemInfo>(infoSetName);
+
+            var entityConfig = m.EntityType<MediaFile>();
+
+            entityConfig.Collection
+                .Action("GetFileByPath")
+                .ReturnsFromEntitySet<FileItemInfo>(infoSetName)
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Function("GetFilesByIds")
+                .ReturnsFromEntitySet<FileItemInfo>(infoSetName)
+                .CollectionParameter<int>("Ids");
+
+            entityConfig.Collection
+                .Function("Download")
+                .Returns<StreamContent>()
+                .Parameter<int>("Id");
+
+            entityConfig.Collection
+                .Action("SearchFiles")
+                .ReturnsFromEntitySet<FileItemInfo>(infoSetName)
+                .Parameter<MediaSearchQuery>("Query");
+
+            entityConfig.Collection
+                .Action("FileExists")
+                .Returns<bool>()
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Action("CheckUniqueFileName")
+                .Returns<CheckUniquenessResult>()
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Action("CountFiles")
+                .Returns<int>()
+                .Parameter<MediaSearchQuery>("Query");
+
+            entityConfig.Collection
+                .Action("CountFilesGrouped")
+                .Returns<MediaCountResult>()
+                .Parameter<MediaFilesFilter>("Filter");
+
+            entityConfig
+                .Action("MoveFile")
+                .ReturnsFromEntitySet<FileItemInfo>(infoSetName)
+                .AddParameter<string>("DestinationFileName")
+                .AddParameter<DuplicateFileHandling>("DuplicateFileHandling", true);
+
+            entityConfig
+                .Action("CopyFile")
+                .Returns<MediaFileOperationResult>()
+                .AddParameter<string>("DestinationFileName")
+                .AddParameter<DuplicateFileHandling>("DuplicateFileHandling", true);
+
+            entityConfig
+                .Action("DeleteFile")
+                .AddParameter<bool>("Permanent")
+                .AddParameter<bool>("Force", true);
+
+            entityConfig.Collection
+                .Action("SaveFile")
+                .ReturnsFromEntitySet<FileItemInfo>(infoSetName);
+        }
+
+        private static void RegisterMediaFolderOperations(ODataConventionModelBuilder m)
+        {
+            const string infoSetName = "FolderNodeInfos";
+            m.EntitySet<FolderNodeInfo>(infoSetName);
+
+            var entityConfig = m.EntityType<MediaFolder>();
+
+            entityConfig.Collection
+                .Action("FolderExists")
+                .Returns<bool>()
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Action("CreateFolder")
+                .ReturnsFromEntitySet<FolderNodeInfo>(infoSetName)
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Action("MoveFolder")
+                .ReturnsFromEntitySet<FolderNodeInfo>(infoSetName)
+                .AddParameter<string>("Path")
+                .AddParameter<string>("DestinationPath");
+
+            entityConfig.Collection
+                .Action("CopyFolder")
+                .Returns<MediaFolderOperationResult>()
+                .AddParameter<string>("Path")
+                .AddParameter<string>("DestinationPath")
+                .AddParameter<DuplicateEntryHandling>("DuplicateEntryHandling", true);
+
+            entityConfig.Collection
+                .Action("DeleteFolder")
+                .Returns<MediaFolderDeleteResult>()
+                .AddParameter<string>("Path")
+                .AddParameter<FileHandling>("FileHandling", true);
+
+            entityConfig.Collection
+                .Action("CheckUniqueFolderName")
+                .Returns<CheckUniquenessResult>()
+                .Parameter<string>("Path");
+
+            entityConfig.Collection
+                .Function("GetRootNode")
+                .ReturnsCollectionFromEntitySet<FolderNodeInfo>(infoSetName);
+
+            entityConfig.Collection
+                .Action("GetNodeByPath")
+                .ReturnsCollectionFromEntitySet<FolderNodeInfo>(infoSetName)
+                .Parameter<string>("Path");
         }
     }
 }
