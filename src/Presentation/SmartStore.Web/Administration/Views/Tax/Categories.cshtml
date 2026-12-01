@@ -1,5 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<TaxCategoryModel>
-@using Telerik.Web.Mvc.UI;
+﻿@model GridModel<TaxCategoryModel>
 @{    
     ViewBag.Title = T("Admin.Configuration.Tax.Categories").Text;
 }
@@ -9,7 +8,7 @@
     </div>
 </div>
 <div>
-	@(Html.Telerik().Grid<TaxCategoryModel>(Model.Data)
+	@(Html.SmartStore().Grid<TaxCategoryModel>()
 			.Name("taxcategory-grid")
 			.DataKeys(x =>
 			{
@@ -45,7 +44,7 @@
 
 <script>
 	function grid_onError(e) {
-		alert(e.XMLHttpRequest.responseText);
+		alert(getAjaxErrorText(e.XMLHttpRequest));
 		e.preventDefault();
 	}
 </script>

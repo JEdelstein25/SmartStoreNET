@@ -27,6 +27,6 @@
         </div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdateMethod", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdateMethod", Model);
 }
 @Html.DeleteConfirmation("DeleteMethod", "method-delete")
