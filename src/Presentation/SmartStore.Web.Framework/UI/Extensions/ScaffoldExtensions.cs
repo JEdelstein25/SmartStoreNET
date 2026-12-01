@@ -1,28 +1,26 @@
 ﻿using System;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.WebPages;
-using SmartStore.Core.Infrastructure;
-using SmartStore.Core.Localization;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Services.Localization;
-using Telerik.Web.Mvc.UI.Fluent;
 
 namespace SmartStore.Web.Framework.UI
 {
     public static class ScaffoldExtensions
     {
-        public static string SymbolForBool<T>(this HtmlHelper<T> helper, string boolFieldName)
+        public static string SymbolForBool<T>(this IHtmlHelper<T> helper, string boolFieldName)
         {
             return "<i class='fa fa-fw icon-active-<#= {0} #>'></i>".FormatInvariant(boolFieldName);
         }
 
-        public static HelperResult SymbolForBool<T>(this HtmlHelper<T> helper, bool value)
+        public static HelperResult SymbolForBool<T>(this IHtmlHelper<T> helper, bool value)
         {
-            return new HelperResult(writer => writer.Write("<i class='fa fa-fw icon-active-{0}'></i>".FormatInvariant(value.ToString().ToLower())));
+            return HtmlContentExtensions.CreateHelperResult(writer => writer.Write("<i class='fa fa-fw icon-active-{0}'></i>".FormatInvariant(value.ToString().ToLower())));
         }
 
         public static string LabeledProductName<T>(
-            this HtmlHelper<T> helper,
+            this IHtmlHelper<T> helper,
             string id,
             string name,
             string typeName = "ProductTypeName",
@@ -32,7 +30,7 @@ namespace SmartStore.Web.Framework.UI
             string namePart;
             if (id.HasValue())
             {
-                var url = UrlHelper.GenerateContentUrl("~/Admin/Product/Edit/", helper.ViewContext.RequestContext.HttpContext);
+                var url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Product/Edit/");
                 var targetAttr = target.HasValue() ? $" target=\"{target}\"" : string.Empty;
 
                 namePart = "<a href=\"{0}<#= {1} #>\"{2}><#= {3} #></a>".FormatInvariant(url, id, targetAttr, name);
@@ -47,7 +45,7 @@ namespace SmartStore.Web.Framework.UI
             return "<# if({0} && {0}.length > 0) {{ #>{1}<# }} #>".FormatInvariant(name, result);
         }
 
-        public static HelperResult LabeledProductName<T>(this HtmlHelper<T> helper, int id, string name, string typeName, string typeLabelHint)
+        public static HelperResult LabeledProductName<T>(this IHtmlHelper<T> helper, int id, string name, string typeName, string typeLabelHint)
         {
             if (id == 0 && name.IsEmpty())
                 return null;
@@ -56,7 +54,7 @@ namespace SmartStore.Web.Framework.UI
 
             if (id != 0)
             {
-                string url = UrlHelper.GenerateContentUrl("~/Admin/Product/Edit/", helper.ViewContext.RequestContext.HttpContext);
+                string url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Product/Edit/");
                 namePart = "<a href=\"{0}{1}\" title='{2}'>{2}</a>".FormatInvariant(url, id, name);
             }
             else
@@ -64,13 +62,13 @@ namespace SmartStore.Web.Framework.UI
                 namePart = "<span>{0}</span>".FormatInvariant(helper.Encode(name));
             }
 
-            return new HelperResult(writer => writer.Write("<span class='badge badge-{0} mr-1'>{1}</span>{2}".FormatInvariant(typeLabelHint, typeName, namePart)));
+            return HtmlContentExtensions.CreateHelperResult(writer => writer.Write("<span class='badge badge-{0} mr-1'>{1}</span>{2}".FormatInvariant(typeLabelHint, typeName, namePart)));
         }
 
-        public static string LabeledOrderNumber<T>(this HtmlHelper<T> helper)
+        public static string LabeledOrderNumber<T>(this IHtmlHelper<T> helper)
         {
-            var localize = EngineContext.Current.Resolve<ILocalizationService>();
-            string url = UrlHelper.GenerateContentUrl("~/Admin/Order/Edit/", helper.ViewContext.RequestContext.HttpContext);
+            var localize = helper.ViewContext.HttpContext.RequestServices.GetRequiredService<ILocalizationService>();
+            string url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Order/Edit/");
 
             string link = "<a href=\"{0}<#= Id #>\"><#= OrderNumber #></a>".FormatInvariant(url);
 
@@ -81,9 +79,9 @@ namespace SmartStore.Web.Framework.UI
             return "<# if(HasNewPaymentNotification) {{ #>{0}<# }} #>{1}".FormatInvariant(label, link);
         }
 
-        public static HelperResult LabeledCurrencyName<T>(this HtmlHelper<T> helper, int id, string name, bool isPrimaryStoreCurrency, bool isPrimaryExchangeRateCurrency)
+        public static HelperResult LabeledCurrencyName<T>(this IHtmlHelper<T> helper, int id, string name, bool isPrimaryStoreCurrency, bool isPrimaryExchangeRateCurrency)
         {
-            var localize = EngineContext.Current.Resolve<ILocalizationService>();
+            var localize = helper.ViewContext.HttpContext.RequestServices.GetRequiredService<ILocalizationService>();
             var sb = new StringBuilder();
 
             if (isPrimaryStoreCurrency)
@@ -98,31 +96,20 @@ namespace SmartStore.Web.Framework.UI
                 sb.AppendFormat("<span class='badge badge-info mr-1'>{0}</span>", localize.GetResource("Admin.Configuration.Currencies.Fields.IsPrimaryExchangeRateCurrency"));
             }
 
-            string url = UrlHelper.GenerateContentUrl("~/Admin/Currency/Edit/", helper.ViewContext.RequestContext.HttpContext);
+            string url = helper.ViewContext.GetUrlHelper().Content("~/Admin/Currency/Edit/");
 
             sb.AppendFormat("<a href=\"{0}{1}\" title=\"{2}\">{2}</a>", url, id, helper.Encode(name.NaIfEmpty()));
 
-            return new HelperResult(writer => writer.Write(sb.ToString()));
+            return HtmlContentExtensions.CreateHelperResult(writer => writer.Write(sb.ToString()));
         }
 
         [Obsolete]
-        public static string RichEditorFlavor(this HtmlHelper helper)
+        public static string RichEditorFlavor(this IHtmlHelper helper)
         {
             return "Html";
         }
 
-        public static GridEditActionCommandBuilder Localize(this GridEditActionCommandBuilder builder, Localizer T)
-        {
-            return builder.Text(T("Admin.Common.Edit").Text)
-                          .UpdateText(T("Admin.Common.Save").Text)
-                          .CancelText(T("Admin.Common.Cancel").Text)
-                          .InsertText(T("Admin.Telerik.GridLocalization.Insert").Text);
-        }
-
-        public static GridDeleteActionCommandBuilder Localize(this GridDeleteActionCommandBuilder builder, Localizer T)
-        {
-            return builder.Text(T("Admin.Common.Delete").Text);
-        }
+        // The Localize() extensions of the Telerik grid command builders move to the grid replacement (#120).
     }
 }
 

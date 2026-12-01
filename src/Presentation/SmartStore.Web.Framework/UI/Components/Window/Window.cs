@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
-using System.Web.Routing;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Routing;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -35,11 +35,11 @@ namespace SmartStore.Web.Framework.UI
 
         public string Title { get; set; }
 
-        public HelperResult Content { get; set; }
+        public IHtmlContent Content { get; set; }
 
         public string ContentUrl { get; set; }
 
-        public HelperResult FooterContent { get; set; }
+        public IHtmlContent FooterContent { get; set; }
 
         public bool Fade { get; set; }
 

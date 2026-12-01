@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Mvc.Html;
-using System.Web.Routing;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.UI
@@ -193,7 +193,7 @@ namespace SmartStore.Web.Framework.UI
         where TBuilder : NavigationItemtWithContentBuilder<TItem, TBuilder>
     {
 
-        public NavigationItemtWithContentBuilder(TItem item, HtmlHelper htmlHelper)
+        public NavigationItemtWithContentBuilder(TItem item, IHtmlHelper htmlHelper)
             : base(item)
         {
             Guard.NotNull(htmlHelper, nameof(htmlHelper));
@@ -201,7 +201,7 @@ namespace SmartStore.Web.Framework.UI
             HtmlHelper = htmlHelper;
         }
 
-        protected HtmlHelper HtmlHelper
+        protected IHtmlHelper HtmlHelper
         {
             get;
             private set;
@@ -229,7 +229,7 @@ namespace SmartStore.Web.Framework.UI
                 // do nothing
                 return (this as TBuilder);
             }
-            return this.Content(x => new HelperResult(writer => writer.Write(value)));
+            return this.Content(new HtmlString(value));
         }
 
         public TBuilder Content(Func<dynamic, HelperResult> value)
@@ -237,38 +237,22 @@ namespace SmartStore.Web.Framework.UI
             return this.Content(value(null));
         }
 
-        public TBuilder Content(HelperResult value)
+        public TBuilder Content(IHtmlContent value)
         {
             this.Item.Content = value;
             return (this as TBuilder);
         }
 
         /// <summary>
-        /// Renders child action as content
+        /// Renders a view component as content. Replaces MVC 5's <c>Content(action, controller, routeValues)</c>,
+        /// which rendered a child action.
         /// </summary>
-        /// <param name="action">Action name</param>
-        /// <param name="controller">Controller name</param>
-        /// <param name="routeValues">Route values</param>
+        /// <param name="componentName">View component name</param>
+        /// <param name="arguments">View component arguments</param>
         /// <returns>builder instance</returns>
-        public TBuilder Content(string action, string controller, object routeValues)
+        public TBuilder ViewComponentContent(string componentName, object arguments = null)
         {
-            return Content(action, controller, new RouteValueDictionary(routeValues));
-        }
-
-        /// <summary>
-        /// Renders child action as content
-        /// </summary>
-        /// <param name="action">Action name</param>
-        /// <param name="controller">Controller name</param>
-        /// <param name="routeValues">Route values</param>
-        /// <returns>builder instance</returns>
-        public TBuilder Content(string action, string controller, RouteValueDictionary routeValues)
-        {
-            return this.Content(x => new HelperResult(writer =>
-            {
-                var value = this.HtmlHelper.Action(action, controller, routeValues);
-                writer.Write(value);
-            }));
+            return this.Content(this.HtmlHelper.ViewComponent(componentName, arguments));
         }
 
         public TBuilder ContentHtmlAttributes(object attributes)

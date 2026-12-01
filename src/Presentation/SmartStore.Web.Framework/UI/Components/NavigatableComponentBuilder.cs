@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.UI
@@ -12,7 +13,7 @@ namespace SmartStore.Web.Framework.UI
         where TBuilder : ComponentBuilder<TComponent, TBuilder, TModel>
     {
 
-        public NavigatableComponentBuilder(TComponent component, HtmlHelper<TModel> htmlHelper)
+        public NavigatableComponentBuilder(TComponent component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
         }
@@ -76,14 +77,14 @@ namespace SmartStore.Web.Framework.UI
         where TBuilder : ComponentBuilder<TComponent, TBuilder, TModel>
     {
 
-        public NavigatableComponentWithContentBuilder(TComponent component, HtmlHelper<TModel> htmlHelper)
+        public NavigatableComponentWithContentBuilder(TComponent component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
         }
 
         public TBuilder Content(string value)
         {
-            return this.Content(x => new HelperResult(writer => writer.Write(value)));
+            return this.Content(new HtmlString(value));
         }
 
         public TBuilder Content(Func<dynamic, HelperResult> value)
@@ -91,7 +92,7 @@ namespace SmartStore.Web.Framework.UI
             return this.Content(value(null));
         }
 
-        public TBuilder Content(HelperResult value)
+        public TBuilder Content(IHtmlContent value)
         {
             this.Component.Content = value;
             return (this as TBuilder);

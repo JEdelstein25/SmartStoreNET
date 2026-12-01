@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -25,8 +26,8 @@ namespace SmartStore.Web.Framework.UI
         string GenerateMetaKeywords();
         string GenerateCanonicalUrls();
         string GenerateCustomHead();
-        string GenerateScripts(UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null);
-        string GenerateCssFiles(UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null);
+        string GenerateScripts(IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null);
+        string GenerateCssFiles(IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null);
         string GenerateLinkRels();
         string GenerateMetaRobots();
         string GenerateHtmlId();
@@ -128,7 +129,7 @@ namespace SmartStore.Web.Framework.UI
 
         public static void AddLinkPart(this IPageAssetsBuilder builder, string rel, string href, object htmlAttributes)
         {
-            var attrs = HtmlHelper.AnonymousObjectToHtmlAttributes(htmlAttributes);
+            var attrs = new RouteValueDictionary(HtmlHelper.AnonymousObjectToHtmlAttributes(htmlAttributes));
             builder.AddLinkPart(rel, href, attrs);
         }
 

@@ -5,16 +5,18 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Net;
+using System.Text.Encodings.Web;
 using System.Threading;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Mvc.Html;
-using System.Web.Routing;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Localization;
-using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Localization;
 using SmartStore.Services.Media;
 using SmartStore.Utilities;
@@ -37,11 +39,26 @@ namespace SmartStore.Web.Framework
 
     public static class HtmlExtensions
     {
-        public static MvcHtmlString Hint(this HtmlHelper helper, string value)
+        private static T Resolve<T>(this IHtmlHelper helper)
+        {
+            return helper.ViewContext.HttpContext.RequestServices.GetRequiredService<T>();
+        }
+
+        private static ModelExpression GetModelExpression<TModel, TValue>(IHtmlHelper<TModel> helper, Expression<Func<TModel, TValue>> expression)
+        {
+            return helper.Resolve<ModelExpressionProvider>().CreateModelExpression(helper.ViewData, expression);
+        }
+
+        private static string GetExpressionText<TModel, TValue>(IHtmlHelper<TModel> helper, Expression<Func<TModel, TValue>> expression)
+        {
+            return helper.Resolve<ModelExpressionProvider>().GetExpressionText(expression);
+        }
+
+        public static IHtmlContent Hint(this IHtmlHelper helper, string value)
         {
             if (String.IsNullOrEmpty(value))
             {
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
             }
 
             // create a
@@ -57,21 +74,21 @@ namespace SmartStore.Web.Framework
             var img = new TagBuilder("i");
             img.AddCssClass("fa fa-question-circle");
 
-            a.InnerHtml = img.ToString();
+            a.InnerHtml.AppendHtml(img);
 
             // Render tag
-            return MvcHtmlString.Create(a.ToString());
+            return a;
         }
 
-        public static HelperResult LocalizedEditor<T, TLocalizedModelLocal>(this HtmlHelper<T> helper, string name, Func<int, HelperResult> localizedTemplate, Func<T, HelperResult> standardTemplate)
+        public static HelperResult LocalizedEditor<T, TLocalizedModelLocal>(this IHtmlHelper<T> helper, string name, Func<int, HelperResult> localizedTemplate, Func<T, HelperResult> standardTemplate)
             where T : ILocalizedModel<TLocalizedModelLocal>
             where TLocalizedModelLocal : ILocalizedModelLocal
         {
-            return new HelperResult(writer =>
+            return HtmlContentExtensions.CreateHelperResult(writer =>
             {
                 if (helper.ViewData.Model.Locales.Count > 1)
                 {
-                    var languageService = EngineContext.Current.Resolve<ILanguageService>();
+                    var languageService = helper.Resolve<ILanguageService>();
 
                     writer.Write("<div class='locale-editor'>");
                     var tabStrip = helper.SmartStore().TabStrip().Name(name).SmartTabSelection(false).Style(TabsStyle.Tabs).AddCssClass("nav-locales").Items(x =>
@@ -79,9 +96,9 @@ namespace SmartStore.Web.Framework
                         if (standardTemplate != null)
                         {
                             var masterLanguage = languageService.GetLanguageById(languageService.GetDefaultLanguageId());
-                            x.Add().Text(EngineContext.Current.Resolve<ILocalizationService>().GetResource("Admin.Common.Standard"))
+                            x.Add().Text(helper.Resolve<ILocalizationService>().GetResource("Admin.Common.Standard"))
                                 .ContentHtmlAttributes(new { @class = "locale-editor-content", data_lang = masterLanguage.LanguageCulture, data_rtl = masterLanguage.Rtl.ToString().ToLower() })
-                                .Content(standardTemplate(helper.ViewData.Model).ToHtmlString())
+                                .Content(standardTemplate(helper.ViewData.Model))
                                 .Selected(true);
                         }
 
@@ -103,13 +120,13 @@ namespace SmartStore.Web.Framework
                 }
                 else if (standardTemplate != null)
                 {
-                    standardTemplate(helper.ViewData.Model).WriteTo(writer);
+                    standardTemplate(helper.ViewData.Model).WriteTo(writer, HtmlEncoder.Default);
                 }
             });
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString DeleteConfirmation<T>(this HtmlHelper<T> helper, string buttonsSelector = null) where T : EntityModelBase
+        public static IHtmlContent DeleteConfirmation<T>(this IHtmlHelper<T> helper, string buttonsSelector = null) where T : EntityModelBase
         {
             return DeleteConfirmation<T>(helper, "", buttonsSelector);
         }
@@ -122,17 +139,17 @@ namespace SmartStore.Web.Framework
         /// <param name="actionName"></param>
         /// <param name="buttonsSelector"></param>
         /// <returns></returns>
-        public static MvcHtmlString DeleteConfirmation<T>(this HtmlHelper<T> helper, string actionName, string buttonsSelector = null) where T : EntityModelBase
+        public static IHtmlContent DeleteConfirmation<T>(this IHtmlHelper<T> helper, string actionName, string buttonsSelector = null) where T : EntityModelBase
         {
             if (String.IsNullOrEmpty(actionName))
                 actionName = "Delete";
 
-            var modalId = MvcHtmlString.Create(helper.ViewData.ModelMetadata.ModelType.Name.ToLower() + "-delete-confirmation").ToHtmlString();
+            var modalId = helper.ViewData.ModelMetadata.ModelType.Name.ToLower() + "-delete-confirmation";
 
             var deleteConfirmationModel = new DeleteConfirmationModel
             {
                 Id = helper.ViewData.Model.Id,
-                ControllerName = helper.ViewContext.RouteData.GetRequiredString("controller"),
+                ControllerName = (string)helper.ViewContext.RouteData.Values["controller"],
                 ActionName = actionName,
                 ButtonSelector = buttonsSelector,
                 // TODO: (MC) this is really awkward, but sufficient for the moment
@@ -146,17 +163,17 @@ namespace SmartStore.Web.Framework
             }
 
             helper.SmartStore().Window().Name(modalId)
-                .Title(EngineContext.Current.Resolve<ILocalizationService>().GetResource("Admin.Common.AreYouSure"))
+                .Title(helper.Resolve<ILocalizationService>().GetResource("Admin.Common.AreYouSure"))
                 .AddCssClass("modal-confirm-delete")
                 .BodyHtmlAttributes(new { @class = "pt-0" })
-                .Content(helper.Partial("Delete", deleteConfirmationModel).ToHtmlString())
+                .Content(helper.PartialAsync("Delete", deleteConfirmationModel).GetAwaiter().GetResult())
                 .Show(false)
                 .Render();
 
-            return new MvcHtmlString(script);
+            return new HtmlString(script);
         }
 
-        public static MvcHtmlString SmartLabel(this HtmlHelper helper, string expression, string labelText, string hint = null, object htmlAttributes = null)
+        public static IHtmlContent SmartLabel(this IHtmlHelper helper, string expression, string labelText, string hint = null, object htmlAttributes = null)
         {
             var result = PooledStringBuilder.Rent();
 
@@ -181,23 +198,23 @@ namespace SmartStore.Web.Framework
 
             result.Append("</div>");
 
-            return MvcHtmlString.Create(result.ToStringAndReturn());
+            return new HtmlString(result.ToStringAndReturn());
         }
 
-        public static MvcHtmlString SmartLabelFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent SmartLabelFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             bool displayHint = true,
             object htmlAttributes = null)
         {
-            var metadata = ModelMetadata.FromLambdaExpression(expression, helper.ViewData);
+            var metadata = GetModelExpression(helper, expression).Metadata;
             metadata.AdditionalValues.TryGetValue("SmartResourceDisplayName", out object resourceDisplayName);
 
             return SmartLabelFor(helper, expression, resourceDisplayName as SmartResourceDisplayName, metadata, displayHint, htmlAttributes);
         }
 
-        public static MvcHtmlString SmartLabelFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent SmartLabelFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             string resourceKey,
             bool displayHint = true,
@@ -205,17 +222,17 @@ namespace SmartStore.Web.Framework
         {
             Guard.NotEmpty(resourceKey, nameof(resourceKey));
 
-            var metadata = ModelMetadata.FromLambdaExpression(expression, helper.ViewData);
+            var metadata = GetModelExpression(helper, expression).Metadata;
             var resourceDisplayName = new SmartResourceDisplayName(resourceKey, metadata.PropertyName);
 
             return SmartLabelFor(helper, expression, resourceDisplayName, metadata, displayHint, htmlAttributes);
         }
 
-        private static MvcHtmlString SmartLabelFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        private static IHtmlContent SmartLabelFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             SmartResourceDisplayName resourceDisplayName,
-            ModelMetadata metadata,
+            Microsoft.AspNetCore.Mvc.ModelBinding.ModelMetadata metadata,
             bool displayHint = true,
             object htmlAttributes = null)
         {
@@ -236,8 +253,8 @@ namespace SmartStore.Web.Framework
                 // resolve hint
                 if (displayHint)
                 {
-                    var langId = EngineContext.Current.Resolve<IWorkContext>().WorkingLanguage.Id;
-                    hint = EngineContext.Current.Resolve<ILocalizationService>().GetResource(resourceDisplayName.ResourceKey + ".Hint", langId, false, "", true);
+                    var langId = helper.Resolve<IWorkContext>().WorkingLanguage.Id;
+                    hint = helper.Resolve<ILocalizationService>().GetResource(resourceDisplayName.ResourceKey + ".Hint", langId, false, "", true);
                 }
             }
 
@@ -255,7 +272,7 @@ namespace SmartStore.Web.Framework
             {
                 result.Append("<div class='ctl-label'>");
                 {
-                    result.Append(label);
+                    result.Append(label.ToHtmlString());
                     if (hint.HasValue())
                     {
                         result.Append(helper.Hint(hint).ToHtmlString());
@@ -265,23 +282,21 @@ namespace SmartStore.Web.Framework
             }
             else
             {
-                result.Append(label);
+                result.Append(label.ToHtmlString());
             }
 
-            return MvcHtmlString.Create(result.ToStringAndReturn());
+            return new HtmlString(result.ToStringAndReturn());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string FieldNameFor<T, TResult>(this HtmlHelper<T> html, Expression<Func<T, TResult>> expression)
+        public static string FieldNameFor<T, TResult>(this IHtmlHelper<T> html, Expression<Func<T, TResult>> expression)
         {
-            return html.ViewData.TemplateInfo.GetFullHtmlFieldName(ExpressionHelper.GetExpressionText(expression));
+            return html.NameFor(expression);
         }
 
-        public static string FieldIdFor<T, TResult>(this HtmlHelper<T> html, Expression<Func<T, TResult>> expression)
+        public static string FieldIdFor<T, TResult>(this IHtmlHelper<T> html, Expression<Func<T, TResult>> expression)
         {
-            var id = html.ViewData.TemplateInfo.GetFullHtmlFieldId(ExpressionHelper.GetExpressionText(expression));
-            // because "[" and "]" aren't replaced with "_" in GetFullHtmlFieldId
-            return id.Replace('[', '_').Replace(']', '_');
+            return html.IdFor(expression);
         }
 
         /// <summary>
@@ -299,7 +314,7 @@ namespace SmartStore.Web.Framework
         /// <param name="selectedYear">Selected year</param>
         /// <param name="localizeLabels">Localize labels</param>
         /// <returns></returns>
-        public static MvcHtmlString DatePickerDropDowns(this HtmlHelper html,
+        public static IHtmlContent DatePickerDropDowns(this IHtmlHelper html,
             string dayName, string monthName, string yearName,
             int? beginYear = null, int? endYear = null,
             int? selectedDay = null, int? selectedMonth = null, int? selectedYear = null, bool localizeLabels = true, bool disabled = false)
@@ -354,7 +369,7 @@ namespace SmartStore.Web.Framework
             string dayLocale, monthLocale, yearLocale;
             if (localizeLabels)
             {
-                var locService = EngineContext.Current.Resolve<ILocalizationService>();
+                var locService = html.Resolve<ILocalizationService>();
                 dayLocale = locService.GetResource("Common.Day");
                 monthLocale = locService.GetResource("Common.Month");
                 yearLocale = locService.GetResource("Common.Year");
@@ -393,33 +408,33 @@ namespace SmartStore.Web.Framework
                 years.AppendFormat("<option value='{0}'{1}>{0}</option>", i,
                     (selectedYear.HasValue && selectedYear.Value == i) ? " selected=\"selected\"" : null);
 
-            daysList.InnerHtml = days.ToString();
-            monthsList.InnerHtml = months.ToString();
-            yearsList.InnerHtml = years.ToString();
+            daysList.InnerHtml.AppendHtml(days.ToString());
+            monthsList.InnerHtml.AppendHtml(months.ToString());
+            yearsList.InnerHtml.AppendHtml(years.ToString());
 
-            daysCol.InnerHtml = daysList.ToString();
-            monthsCol.InnerHtml = monthsList.ToString();
-            yearsCol.InnerHtml = yearsList.ToString();
+            daysCol.InnerHtml.AppendHtml(daysList);
+            monthsCol.InnerHtml.AppendHtml(monthsList);
+            yearsCol.InnerHtml.AppendHtml(yearsList);
 
-            row.InnerHtml = string.Concat(daysCol, monthsCol, yearsCol);
+            row.InnerHtml.AppendHtml(daysCol).AppendHtml(monthsCol).AppendHtml(yearsCol);
 
-            return MvcHtmlString.Create(row.ToString());
+            return row;
         }
 
         #region DropDownList Extensions
 
         private static readonly SelectListItem[] _singleEmptyItem = new[] { new SelectListItem { Text = "", Value = "" } };
 
-        public static MvcHtmlString DropDownListForEnum<TModel, TEnum>(
-            this HtmlHelper<TModel> htmlHelper,
+        public static IHtmlContent DropDownListForEnum<TModel, TEnum>(
+            this IHtmlHelper<TModel> htmlHelper,
             Expression<Func<TModel, TEnum>> expression,
             string optionLabel = null) where TEnum : struct
         {
             return htmlHelper.DropDownListForEnum(expression, null, optionLabel);
         }
 
-        public static MvcHtmlString DropDownListForEnum<TModel, TEnum>(
-            this HtmlHelper<TModel> htmlHelper,
+        public static IHtmlContent DropDownListForEnum<TModel, TEnum>(
+            this IHtmlHelper<TModel> htmlHelper,
             Expression<Func<TModel, TEnum>> expression,
             object htmlAttributes,
             string optionLabel = null) where TEnum : struct
@@ -433,8 +448,8 @@ namespace SmartStore.Web.Framework
             return htmlHelper.DropDownListForEnum(expression, attrs, optionLabel);
         }
 
-        public static MvcHtmlString DropDownListForEnum<TModel, TEnum>(
-            this HtmlHelper<TModel> htmlHelper,
+        public static IHtmlContent DropDownListForEnum<TModel, TEnum>(
+            this IHtmlHelper<TModel> htmlHelper,
             Expression<Func<TModel, TEnum>> expression,
             IDictionary<string, object> htmlAttributes,
             string optionLabel = null) where TEnum : struct
@@ -442,10 +457,11 @@ namespace SmartStore.Web.Framework
             if (!typeof(TEnum).IsEnum)
                 throw new ArgumentException("An Enumeration type is required.", "expression");
 
-            var localizationService = EngineContext.Current.Resolve<ILocalizationService>();
-            var workContext = EngineContext.Current.Resolve<IWorkContext>();
+            var localizationService = htmlHelper.Resolve<ILocalizationService>();
+            var workContext = htmlHelper.Resolve<IWorkContext>();
 
-            ModelMetadata metadata = ModelMetadata.FromLambdaExpression(expression, htmlHelper.ViewData);
+            var modelExpression = GetModelExpression(htmlHelper, expression);
+            var metadata = modelExpression.Metadata;
             Type enumType = metadata.ModelType.GetNonNullableType();
             IEnumerable<TEnum> values = Enum.GetValues(enumType).Cast<TEnum>();
 
@@ -454,7 +470,7 @@ namespace SmartStore.Web.Framework
                 {
                     Text = value.GetLocalizedEnum(localizationService, workContext),
                     Value = Enum.GetName(enumType, value),
-                    Selected = value.Equals(metadata.Model.Convert(enumType))
+                    Selected = value.Equals(modelExpression.Model.Convert(enumType))
                 });
 
             if (metadata.IsNullableValueType)
@@ -468,76 +484,73 @@ namespace SmartStore.Web.Framework
         #endregion
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString Widget(this HtmlHelper helper, string widgetZone)
+        public static IHtmlContent Widget(this IHtmlHelper helper, string widgetZone)
         {
             return helper.Widget(widgetZone, null);
         }
 
-        public static MvcHtmlString Widget(this HtmlHelper helper, string widgetZone, object model)
+        public static IHtmlContent Widget(this IHtmlHelper helper, string widgetZone, object model)
         {
-            var routeValues = GetWidgetsByZoneRouteValues(helper, widgetZone, model);
-            if (routeValues != null)
+            var arguments = GetWidgetsByZoneArguments(helper, widgetZone, model);
+            if (arguments != null)
             {
-                return helper.Action("WidgetsByZone", "Widget", routeValues);
+                // The "WidgetsByZone" view component replaces the WidgetController.WidgetsByZone child action (#157).
+                return helper.ViewComponent("WidgetsByZone", arguments);
             }
 
-            return MvcHtmlString.Empty;
+            return HtmlString.Empty;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void RenderWidget(this HtmlHelper helper, string widgetZone)
+        public static void RenderWidget(this IHtmlHelper helper, string widgetZone)
         {
             helper.RenderWidget(widgetZone, null);
         }
 
-        public static void RenderWidget(this HtmlHelper helper, string widgetZone, object model)
+        public static void RenderWidget(this IHtmlHelper helper, string widgetZone, object model)
         {
-            var routeValues = GetWidgetsByZoneRouteValues(helper, widgetZone, model);
-            if (routeValues != null)
-            {
-                helper.RenderAction("WidgetsByZone", "Widget", routeValues);
-            }
+            helper.Widget(widgetZone, model).WriteTo(helper.ViewContext.Writer, HtmlEncoder.Default);
         }
 
-        private static object GetWidgetsByZoneRouteValues(HtmlHelper helper, string widgetZone, object model)
+        private static object GetWidgetsByZoneArguments(IHtmlHelper helper, string widgetZone, object model)
         {
             if (widgetZone.HasValue())
             {
                 model = model ?? helper.ViewData.Model;
-                var widgetSelector = EngineContext.Current.Resolve<IWidgetSelector>();
+                var widgetSelector = helper.Resolve<IWidgetSelector>();
                 var widgets = widgetSelector.GetWidgets(widgetZone, model).ToList();
                 if (widgets.Any())
                 {
                     var zoneModel = new WidgetZoneModel { Widgets = widgets, WidgetZone = widgetZone, Model = model };
-                    return new { zoneModel = zoneModel, model = model, area = "" };
+                    return new { zoneModel = zoneModel, model = model };
                 }
             }
 
             return null;
         }
 
-        public static IHtmlString MetaAcceptLanguage(this HtmlHelper html)
+        public static IHtmlContent MetaAcceptLanguage(this IHtmlHelper html)
         {
-            var acceptLang = HttpUtility.HtmlAttributeEncode(Thread.CurrentThread.CurrentUICulture.ToString());
-            return new MvcHtmlString(string.Format("<meta name=\"accept-language\" content=\"{0}\"/>", acceptLang));
+            var acceptLang = WebUtility.HtmlEncode(Thread.CurrentThread.CurrentUICulture.ToString());
+            return new HtmlString(string.Format("<meta name=\"accept-language\" content=\"{0}\"/>", acceptLang));
         }
 
-        public static IHtmlString LanguageAttributes(this HtmlHelper html, bool omitLTR = false)
+        public static IHtmlContent LanguageAttributes(this IHtmlHelper html, bool omitLTR = false)
         {
-            return LanguageAttributes(html, EngineContext.Current.Resolve<IWorkContext>().WorkingLanguage, omitLTR);
+            return LanguageAttributes(html, html.Resolve<IWorkContext>().WorkingLanguage, omitLTR);
         }
 
-        public static IHtmlString LanguageAttributes<T>(this HtmlHelper html, LocalizedValue<T> localizedValue)
+        public static IHtmlContent LanguageAttributes<T>(this IHtmlHelper html, LocalizedValue<T> localizedValue)
         {
             if (localizedValue == null || !localizedValue.BidiOverride)
             {
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
             }
 
             return LanguageAttributes(html, localizedValue.CurrentLanguage, false);
         }
 
-        public static IHtmlString LanguageAttributes(this HtmlHelper html, Language currentLanguage, bool omitLTR = false)
+        public static IHtmlContent LanguageAttributes(this IHtmlHelper html, Language currentLanguage, bool omitLTR = false)
         {
             Guard.NotNull(currentLanguage, nameof(currentLanguage));
 
@@ -550,24 +563,24 @@ namespace SmartStore.Web.Framework
                 result += " dir=\"" + (rtl ? "rtl" : "ltr") + "\"";
             }
 
-            return new MvcHtmlString(result);
+            return new HtmlString(result);
         }
 
-        public static IHtmlString LanguageAttributes(this HtmlHelper html, bool currentRtl, Language pageLanguage)
+        public static IHtmlContent LanguageAttributes(this IHtmlHelper html, bool currentRtl, Language pageLanguage)
         {
             Guard.NotNull(pageLanguage, nameof(pageLanguage));
 
             if (currentRtl == pageLanguage.Rtl)
             {
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
             }
 
             var result = "dir=\"" + (currentRtl ? "rtl" : "ltr") + "\"";
-            return new MvcHtmlString(result);
+            return new HtmlString(result);
         }
 
-        public static MvcHtmlString ControlGroupFor<TModel, TValue>(
-            this HtmlHelper<TModel> html,
+        public static IHtmlContent ControlGroupFor<TModel, TValue>(
+            this IHtmlHelper<TModel> html,
             Expression<Func<TModel, TValue>> expression,
             InputEditorType editorType = InputEditorType.TextBox,
             bool required = false,
@@ -582,7 +595,8 @@ namespace SmartStore.Web.Framework
 
             string inputHtml = "";
             var htmlAttributes = new RouteValueDictionary();
-            var metadata = ModelMetadata.FromLambdaExpression(expression, html.ViewData);
+            var modelExpression = GetModelExpression(html, expression);
+            var metadata = modelExpression.Metadata;
             var dataTypeName = metadata.DataTypeName.EmptyNull();
             var groupClass = "form-group row";
             var labelClass = "col-{0}-3 col-form-label".FormatInvariant(breakpoint.NullEmpty() ?? "md");
@@ -592,15 +606,15 @@ namespace SmartStore.Web.Framework
             if (editorType != InputEditorType.Checkbox)
             {
                 var className = labelClass + (required ? " required" : "");
-                var fieldId = html.IdFor(expression).ToString();
-                sb.AppendLine(html.LabelFor(expression, new { @class = className, @for = fieldId }).ToString());
+                var fieldId = html.IdFor(expression);
+                sb.AppendLine(html.LabelFor(expression, new { @class = className, @for = fieldId }).ToHtmlString());
             }
 
             sb.AppendLine("<div class='{0}'>".FormatWith(controlsClass));
 
             if (!required && (editorType == InputEditorType.TextBox || editorType == InputEditorType.Password))
             {
-                htmlAttributes.Add("placeholder", EngineContext.Current.Resolve<ILocalizationService>().GetResource("Common.Optional"));
+                htmlAttributes.Add("placeholder", html.Resolve<ILocalizationService>().GetResource("Common.Optional"));
             }
 
             switch (dataTypeName)
@@ -618,22 +632,22 @@ namespace SmartStore.Web.Framework
             switch (editorType)
             {
                 case InputEditorType.Checkbox:
-                    CommonHelper.TryConvert<bool>(metadata.Model, out var isChecked);
+                    CommonHelper.TryConvert<bool>(modelExpression.Model, out var isChecked);
                     inputHtml = string.Format("<div class='form-check'>{0}<label class='form-check-label' for='{1}'>{2}</label></div>",
-                        html.CheckBox(ExpressionHelper.GetExpressionText(expression), isChecked, new { @class = "form-check-input" }).ToString(),
+                        html.CheckBox(GetExpressionText(html, expression), isChecked, new { @class = "form-check-input" }).ToHtmlString(),
                         html.IdFor(expression),
-                        metadata.DisplayName);
+                        metadata.GetDisplayName());
                     break;
                 case InputEditorType.Password:
-                    inputHtml = html.PasswordFor(expression, htmlAttributes).ToString();
+                    inputHtml = html.PasswordFor(expression, htmlAttributes).ToHtmlString();
                     break;
                 default:
-                    inputHtml = html.TextBoxFor(expression, htmlAttributes).ToString();
+                    inputHtml = html.TextBoxFor(expression, htmlAttributes).ToHtmlString();
                     break;
             }
 
             sb.AppendLine(inputHtml);
-            sb.AppendLine(html.ValidationMessageFor(expression).ToString());
+            sb.AppendLine(html.ValidationMessageFor(expression).ToHtmlString());
             if (helpHint.HasValue())
             {
                 sb.AppendLine(string.Format("<div class='form-text text-muted'>{0}</div>", helpHint));
@@ -642,16 +656,16 @@ namespace SmartStore.Web.Framework
 
             sb.AppendLine("</div>"); // div.control-group
 
-            return MvcHtmlString.Create(sb.ToString());
+            return new HtmlString(sb.ToString());
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString ColorBox(this HtmlHelper html, string name, string color)
+        public static IHtmlContent ColorBox(this IHtmlHelper html, string name, string color)
         {
             return ColorBox(html, name, color, null);
         }
 
-        public static MvcHtmlString ColorBox(this HtmlHelper html, string name, string color, string defaultColor)
+        public static IHtmlContent ColorBox(this IHtmlHelper html, string name, string color, string defaultColor)
         {
             var sb = PooledStringBuilder.Rent();
 
@@ -660,22 +674,22 @@ namespace SmartStore.Web.Framework
 
             sb.Append("<div class='input-group colorpicker-component sm-colorbox' data-fallback-color='{0}'>".FormatInvariant(defaultColor));
 
-            sb.AppendFormat(html.TextBox(name, isDefault ? "" : color, new { @class = "form-control colorval", placeholder = defaultColor }).ToHtmlString());
+            sb.Append(html.TextBox(name, isDefault ? "" : color, new { @class = "form-control colorval", placeholder = defaultColor }).ToHtmlString());
             sb.AppendFormat("<div class='input-group-append input-group-addon'><div class='input-group-text'><i class='thecolor' style='{0}'>&nbsp;</i></div></div>", defaultColor.HasValue() ? "background-color: " + defaultColor : "");
 
             sb.Append("</div>");
 
-            return MvcHtmlString.Create(sb.ToStringAndReturn());
+            return new HtmlString(sb.ToStringAndReturn());
         }
 
-        public static MvcHtmlString TableFormattedVariantAttributes(this HtmlHelper helper, string formattedVariantAttributes, string separatorLines = "<br />", string separatorValues = ": ")
+        public static IHtmlContent TableFormattedVariantAttributes(this IHtmlHelper helper, string formattedVariantAttributes, string separatorLines = "<br />", string separatorValues = ": ")
         {
             var sb = new StringBuilder();
             string name, value;
             string[] lines = formattedVariantAttributes.SplitSafe(separatorLines);
 
             if (lines.Length <= 0)
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
 
             sb.Append("<table class=\"product-attribute-table\">");
 
@@ -695,11 +709,11 @@ namespace SmartStore.Web.Framework
             }
 
             sb.Append("</table>");
-            return MvcHtmlString.Create(sb.ToString());
+            return new HtmlString(sb.ToString());
         }
 
-        public static MvcHtmlString SettingEditorFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent SettingEditorFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             string parentSelector = null,
             object additionalViewData = null)
@@ -711,8 +725,8 @@ namespace SmartStore.Web.Framework
                 parentSelector);
         }
 
-        public static MvcHtmlString SettingEditorFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent SettingEditorFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             Func<TModel, HelperResult> editor,
             string parentSelector = null)
@@ -720,12 +734,12 @@ namespace SmartStore.Web.Framework
             return SettingEditorFor(
                 helper,
                 expression,
-                new MvcHtmlString(editor(helper.ViewData.Model).ToHtmlString()),
+                editor(helper.ViewData.Model),
                 parentSelector);
         }
 
-        public static MvcHtmlString EnumSettingEditorFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent EnumSettingEditorFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             string parentSelector = null,
             object htmlAttributes = null,
@@ -738,10 +752,10 @@ namespace SmartStore.Web.Framework
                 parentSelector);
         }
 
-        public static MvcHtmlString SettingEditorFor<TModel, TValue>(
-            this HtmlHelper<TModel> helper,
+        public static IHtmlContent SettingEditorFor<TModel, TValue>(
+            this IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
-            MvcHtmlString editor,
+            IHtmlContent editor,
             string parentSelector = null)
         {
             Guard.NotNull(expression, nameof(expression));
@@ -753,24 +767,24 @@ namespace SmartStore.Web.Framework
 
             var sb = PooledStringBuilder.Rent("<div class='form-row flex-nowrap multi-store-setting-group'>");
             sb.Append("<div class='col-auto'>");
-            sb.Append(SettingOverrideCheckboxInternal(helper, expression, data, parentSelector)); // CHECK
+            sb.Append(SettingOverrideCheckboxInternal(helper, expression, data, parentSelector).ToHtmlString()); // CHECK
             sb.Append("</div>");
             sb.Append("<div class='col multi-store-setting-control'>");
             sb.Append(editor.ToHtmlString()); // CONTROL
             sb.Append("</div></div>");
 
-            return MvcHtmlString.Create(sb.ToStringAndReturn());
+            return new HtmlString(sb.ToStringAndReturn());
         }
 
-        private static MvcHtmlString SettingOverrideCheckboxInternal<TModel, TValue>(
-            HtmlHelper<TModel> helper,
+        private static IHtmlContent SettingOverrideCheckboxInternal<TModel, TValue>(
+            IHtmlHelper<TModel> helper,
             Expression<Func<TModel, TValue>> expression,
             StoreDependingSettingData data,
             string parentSelector = null)
         {
             var fieldPrefix = helper.ViewData.TemplateInfo.HtmlFieldPrefix;
-            var settingKey = ExpressionHelper.GetExpressionText(expression);
-            var localizeService = EngineContext.Current.Resolve<ILocalizationService>();
+            var settingKey = GetExpressionText(helper, expression);
+            var localizeService = helper.Resolve<ILocalizationService>();
 
             if (fieldPrefix.HasValue())
             {
@@ -798,33 +812,33 @@ namespace SmartStore.Web.Framework
             // Controls are not floating, so line-break prevents different distances between them.
             sb.Append("</label>\r\n");
 
-            return MvcHtmlString.Create(sb.ToStringAndReturn());
+            return new HtmlString(sb.ToStringAndReturn());
         }
 
-        public static MvcHtmlString CollapsedText(this HtmlHelper helper, string text)
+        public static IHtmlContent CollapsedText(this IHtmlHelper helper, string text)
         {
             if (text.IsEmpty())
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
 
-            var catalogSettings = EngineContext.Current.Resolve<CatalogSettings>();
+            var catalogSettings = helper.Resolve<CatalogSettings>();
 
             if (!catalogSettings.EnableHtmlTextCollapser)
-                return MvcHtmlString.Create(text);
+                return new HtmlString(text);
 
             string result = "<div class='more-less' data-max-height='{0}'><div class='more-block'>{1}</div></div>".FormatWith(
                 catalogSettings.HtmlTextCollapsedHeight, text
             );
 
-            return MvcHtmlString.Create(result);
+            return new HtmlString(result);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString IconForFileExtension(this HtmlHelper helper, string fileExtension, bool renderLabel = false)
+        public static IHtmlContent IconForFileExtension(this IHtmlHelper helper, string fileExtension, bool renderLabel = false)
         {
             return IconForFileExtension(helper, fileExtension, null, renderLabel);
         }
 
-        public static MvcHtmlString IconForFileExtension(this HtmlHelper helper, string fileExtension, string extraCssClasses = null, bool renderLabel = false)
+        public static IHtmlContent IconForFileExtension(this IHtmlHelper helper, string fileExtension, string extraCssClasses = null, bool renderLabel = false)
         {
             Guard.NotNull(helper, nameof(helper));
             Guard.NotEmpty(fileExtension, nameof(fileExtension));
@@ -936,37 +950,37 @@ namespace SmartStore.Web.Framework
                 }
             }
 
-            return MvcHtmlString.Create(result);
+            return new HtmlString(result);
         }
 
         #region Media
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString MediaViewer(this HtmlHelper helper, MediaFileInfo file, object htmlAttributes = null)
+        public static IHtmlContent MediaViewer(this IHtmlHelper helper, MediaFileInfo file, object htmlAttributes = null)
         {
             return MediaInternal(helper, file, true, 0, CommonHelper.ObjectToDictionary(htmlAttributes));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString MediaViewer(this HtmlHelper helper, MediaFileInfo file, IDictionary<string, object> htmlAttributes)
+        public static IHtmlContent MediaViewer(this IHtmlHelper helper, MediaFileInfo file, IDictionary<string, object> htmlAttributes)
         {
             return MediaInternal(helper, file, true, 0, htmlAttributes);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString MediaThumbnail(this HtmlHelper helper, MediaFileInfo file, int size, object htmlAttributes = null)
+        public static IHtmlContent MediaThumbnail(this IHtmlHelper helper, MediaFileInfo file, int size, object htmlAttributes = null)
         {
             return MediaInternal(helper, file, false, size, CommonHelper.ObjectToDictionary(htmlAttributes));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static MvcHtmlString MediaThumbnail(this HtmlHelper helper, MediaFileInfo file, int size, IDictionary<string, object> htmlAttributes)
+        public static IHtmlContent MediaThumbnail(this IHtmlHelper helper, MediaFileInfo file, int size, IDictionary<string, object> htmlAttributes)
         {
             return MediaInternal(helper, file, false, size, htmlAttributes);
         }
 
-        private static MvcHtmlString MediaInternal(
-            HtmlHelper helper,
+        private static IHtmlContent MediaInternal(
+            IHtmlHelper helper,
             MediaFileInfo file,
             bool renderViewer,
             int size,
@@ -974,7 +988,7 @@ namespace SmartStore.Web.Framework
         {
             if (file?.File == null)
             {
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
             }
 
             var mediaType = file.MediaType.NullEmpty() ?? "image";
@@ -1008,7 +1022,7 @@ namespace SmartStore.Web.Framework
             model.Alt = (string)(alt ?? f?.GetLocalized(x => x.Alt).Value);
             model.Title = (string)(title ?? f?.GetLocalized(x => x.Title).Value);
 
-            return helper.Partial("MediaTemplates/" + mediaType, model);
+            return helper.PartialAsync("MediaTemplates/" + mediaType, model).GetAwaiter().GetResult();
         }
 
         #endregion

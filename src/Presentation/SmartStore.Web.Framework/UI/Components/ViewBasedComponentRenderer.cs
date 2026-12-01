@@ -1,4 +1,6 @@
-﻿using System.Web.Mvc.Html;
+﻿using System.IO;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -25,12 +27,12 @@ namespace SmartStore.Web.Framework.UI
 
         public override void Render()
         {
-            HtmlHelper.RenderPartial(GetViewName(), Component);
+            HtmlHelper.RenderPartialAsync(GetViewName(), Component).GetAwaiter().GetResult();
         }
 
-        public override string ToHtmlString()
+        public override void WriteTo(TextWriter writer, HtmlEncoder encoder)
         {
-            return HtmlHelper.Partial(GetViewName(), Component).ToString();
+            HtmlHelper.PartialAsync(GetViewName(), Component).GetAwaiter().GetResult().WriteTo(writer, encoder);
         }
     }
 }

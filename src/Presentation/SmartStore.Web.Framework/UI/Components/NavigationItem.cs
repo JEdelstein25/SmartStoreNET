@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Routing;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Routing;
 using Newtonsoft.Json;
 
 namespace SmartStore.Web.Framework.UI
@@ -204,7 +204,7 @@ namespace SmartStore.Web.Framework.UI
 
         public IDictionary<string, object> ContentHtmlAttributes { get; set; }
 
-        public HelperResult Content { get; set; }
+        public IHtmlContent Content { get; set; }
     }
 
 }

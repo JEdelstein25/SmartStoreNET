@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Web.Framework.Modelling;
 
@@ -84,7 +84,7 @@ namespace SmartStore.Web.Framework.UI.Choices
             return null;
         }
 
-        public virtual string GetFileUploadUrl(UrlHelper url)
+        public virtual string GetFileUploadUrl(IUrlHelper url)
         {
             return null;
         }

@@ -2,11 +2,13 @@
  * Source: http://stackoverflow.com/questions/3800473/how-to-concisely-create-optional-html-attributes-with-razor-view-engine/4232630#4232630
 */
 using System;
-using System.Web;
+using System.IO;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
 
 namespace SmartStore.Web.Framework
 {
-    public class HtmlAttribute : IHtmlString
+    public class HtmlAttribute : IHtmlContent
     {
         private string _internalValue = String.Empty;
         private string _seperator;
@@ -50,6 +52,11 @@ namespace SmartStore.Web.Framework
         public string ToHtmlString()
         {
             return this.ToString();
+        }
+
+        public void WriteTo(TextWriter writer, HtmlEncoder encoder)
+        {
+            writer.Write(this.ToString());
         }
     }
 }

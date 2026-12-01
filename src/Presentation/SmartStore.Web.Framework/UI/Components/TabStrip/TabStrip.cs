@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -52,7 +52,7 @@ namespace SmartStore.Web.Framework.UI
             set;
         }
 
-        public HelperResult TabContentHeaderContent
+        public IHtmlContent TabContentHeaderContent
         {
             get;
             set;

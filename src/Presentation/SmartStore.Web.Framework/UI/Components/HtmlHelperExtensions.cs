@@ -1,20 +1,21 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using System.Net;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Utilities.ObjectPools;
 
 namespace SmartStore.Web.Framework.UI
 {
     public static class HtmlHelperExtensions
     {
-        public static ComponentFactory<TModel> SmartStore<TModel>(this HtmlHelper<TModel> helper)
+        public static ComponentFactory<TModel> SmartStore<TModel>(this IHtmlHelper<TModel> helper)
         {
             return new ComponentFactory<TModel>(helper);
         }
 
-        public static IHtmlString Attrs(this HtmlHelper html, IDictionary<string, object> attrs, params string[] exclude)
+        public static IHtmlContent Attrs(this IHtmlHelper html, IDictionary<string, object> attrs, params string[] exclude)
         {
             var sb = PooledStringBuilder.Rent();
 
@@ -23,10 +24,10 @@ namespace SmartStore.Web.Framework.UI
                 RenderAttrs(attrs, writer, exclude);
             }
 
-            return MvcHtmlString.Create(sb.ToStringAndReturn());
+            return new HtmlString(sb.ToStringAndReturn());
         }
 
-        public static void RenderAttrs(this HtmlHelper html, IDictionary<string, object> attrs, params string[] exclude)
+        public static void RenderAttrs(this IHtmlHelper html, IDictionary<string, object> attrs, params string[] exclude)
         {
             RenderAttrs(attrs, html.ViewContext.Writer, exclude);
         }
@@ -59,7 +60,7 @@ namespace SmartStore.Web.Framework.UI
                 if (kvp.Value != null)
                 {
                     output.Write("=\"");
-                    HttpUtility.HtmlAttributeEncode(kvp.Value.ToString(), output);
+                    output.Write(WebUtility.HtmlEncode(kvp.Value.ToString()));
                     output.Write("\"");
                 }
             }

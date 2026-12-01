@@ -11,20 +11,24 @@
   -->
   <ItemGroup>
     <Compile Remove="Bundling/**" />
-    <!-- Events/TabStripCreated.cs needs TabFactory (UI components, #156). -->
-    <Compile Remove="Events/**" />
-    <!-- Extensions that wait on other tasks: HtmlHelper (#156), session (#183), Telerik (#120). -->
-    <Compile Remove="Extensions/HtmlExtensions.cs" />
+    <!-- Extensions that wait on other tasks: session (#183), Telerik (#120). -->
     <Compile Remove="Extensions/TelerikExtensions.cs" />
     <!-- Telerik localization: grid (#120). -->
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
-    <!-- Theming: assets and CSS handler (#155), HTML helpers (#156), and the virtual files the assets use (#155). -->
+    <!-- Theming: assets and CSS handler (#155), and the virtual files the assets use (#155). -->
     <Compile Remove="Theming/Assets/**" />
     <Compile Remove="Theming/CssHttpHandler.cs" />
-    <Compile Remove="Theming/ThemeHtmlExtensions.cs" />
     <Compile Remove="Theming/ThemeVarsVirtualFile.cs" />
     <Compile Remove="Theming/IFileDependencyProvider.cs" />
-    <Compile Remove="UI/**" />
+    <!-- UI: page assets and bundles (#155); menus, widgets and the menu publisher as view components (#157). -->
+    <Compile Remove="UI/PageAssetsBuilder.cs" />
+    <Compile Remove="UI/BundleBuilder.cs" />
+    <Compile Remove="UI/Menus/**" />
+    <Compile Remove="UI/WidgetProvider.cs" />
+    <Compile Remove="UI/Components/Menu/MenuBuilder.cs" />
+    <Compile Remove="UI/Components/Menu/MenuExtensions.cs" />
+    <Compile Remove="UI/Components/Menu/MenuPublisher.cs" />
+    <Compile Remove="UI/Components/Menu/MenuRenderer.cs" />
     <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />

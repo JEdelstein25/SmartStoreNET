@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
-using SmartStore.Core.Infrastructure;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.UI;
 
@@ -13,7 +13,7 @@ namespace SmartStore.Web.Framework.Events
     {
         private IList<RouteInfo> _widgets;
 
-        public TabStripCreated(TabFactory itemFactory, string tabStripName, HtmlHelper html, object model = null)
+        public TabStripCreated(TabFactory itemFactory, string tabStripName, IHtmlHelper html, object model = null)
         {
             this.TabStripName = tabStripName;
             this.Html = html;
@@ -22,12 +22,12 @@ namespace SmartStore.Web.Framework.Events
         }
 
         public string TabStripName { get; private set; }
-        public HtmlHelper Html { get; private set; }
+        public IHtmlHelper Html { get; private set; }
         public object Model { get; private set; }
         public TabFactory ItemFactory { get; private set; }
 
         /// <summary>
-        /// Renders a child action into a dynamically created special tab called 'Plugins' 
+        /// Renders a widget into a dynamically created special tab called 'Plugins' 
         /// </summary>
         /// <param name="routeInfo"></param>
         /// <remarks>Should only be called for admin tabstrips</remarks>
@@ -49,11 +49,12 @@ namespace SmartStore.Web.Framework.Events
         private Tab CreateWidgetsTab()
         {
             return ItemFactory.Add()
-                .Text(EngineContext.Current.Resolve<IText>().Get("Admin.Plugins"))
+                .Text(Html.ViewContext.HttpContext.RequestServices.GetRequiredService<IText>().Get("Admin.Plugins"))
                 .Name("tab-special-plugin-widgets")
                 .Icon("fa fa-puzzle-piece fa-lg fa-fw")
                 .LinkHtmlAttributes(new { data_tab_name = "PLUGIN_WIDGETS" })
-                .Content("TabWidgets", "Widget", new { area = "", model = this.Model, viewDataKey = "Tab.{0}.Widgets".FormatInvariant(this.TabStripName) })
+                // The "TabWidgets" view component replaces the WidgetController.TabWidgets child action (#157).
+                .ViewComponentContent("TabWidgets", new { model = this.Model, viewDataKey = "Tab.{0}.Widgets".FormatInvariant(this.TabStripName) })
                 .Ajax(false)
                 .Item;
         }
