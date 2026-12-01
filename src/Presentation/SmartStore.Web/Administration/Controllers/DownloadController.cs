@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Security;
 using SmartStore.Services.Media;
@@ -58,7 +58,6 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [ValidateInput(false)]
         [Permission(Permissions.Media.Download.Create)]
         public ActionResult SaveDownloadUrl(string downloadUrl, bool minimalMode = false, string fieldName = null, int entityId = 0, string entityName = "")
         {
@@ -80,11 +79,10 @@ namespace SmartStore.Admin.Controllers
                 success = true,
                 downloadId = download.Id,
                 html = this.RenderPartialViewToString(DOWNLOAD_TEMPLATE, download.Id, new { minimalMode = minimalMode, fieldName = fieldName })
-            }, JsonRequestBehavior.AllowGet);
+            });
         }
 
         [HttpPost]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Media.Download.Create)]
         public ActionResult CreateDownloadFromMediaFile(int mediaFileId, int entityId = 0, string entityName = "")
@@ -106,7 +104,7 @@ namespace SmartStore.Admin.Controllers
             {
                 success = true,
                 downloadId = download.Id,
-            }, JsonRequestBehavior.AllowGet);
+            });
         }
 
         [HttpPost]
@@ -135,7 +133,6 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Media.Download.Update)]
         public ActionResult AddChangelog(int downloadId, string changelogText)

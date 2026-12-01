@@ -228,7 +228,7 @@
 	</div>
 
 	@Html.SmartScripts(this.Url, ResourceLocation.Foot)
-	@Scripts.Render("~/bundles/roxyfm")
+	<script src="@Url.Content("~/bundles/roxyfm")"></script>
 	@Html.LocalizationScript(WorkContext.WorkingLanguage.UniqueSeoCode, "~/Administration/Content/filemanager/lang/", "*.js", null)
 </body>
 </html>

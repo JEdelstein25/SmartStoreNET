@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Security;
@@ -41,7 +41,8 @@ namespace SmartStore.Admin.Controllers
         public async Task<ActionResult> Upload(string path, string[] typeFilter = null, bool isTransient = false, 
             DuplicateFileHandling duplicateFileHandling = DuplicateFileHandling.ThrowError, string directory = "")
         {
-            var len = Request.Files.Count;
+            var files = Request.Form.Files;
+            var len = files.Count;
             var result = new List<object>(len);
 
             for (var i = 0; i < len; ++i)
@@ -56,7 +57,7 @@ namespace SmartStore.Admin.Controllers
                     }
                 }
 
-                var uploadedFile = Request.Files[i];
+                var uploadedFile = files[i];
                 var fileName = uploadedFile.FileName;
                 var filePath = _mediaService.CombinePaths(path, fileName);
 
@@ -81,7 +82,7 @@ namespace SmartStore.Admin.Controllers
                         }
                     }
 
-                    var mediaFile = await _mediaService.SaveFileAsync(filePath, uploadedFile.InputStream, isTransient, duplicateFileHandling);
+                    var mediaFile = await _mediaService.SaveFileAsync(filePath, uploadedFile.OpenReadStream(), isTransient, duplicateFileHandling);
 
                     dynamic o = JObject.FromObject(mediaFile);
                     o.success = true;

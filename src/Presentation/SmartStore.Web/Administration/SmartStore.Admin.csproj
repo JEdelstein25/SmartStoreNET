@@ -33,16 +33,11 @@
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/MediaController.cs" />
-    <Compile Remove="Controllers/DownloadController.cs" />
-    <Compile Remove="Controllers/RoxyFileManagerController.cs" />
     <Compile Remove="Controllers/ImportController.cs" />
     <Compile Remove="Controllers/ExportController.cs" />
     <Compile Remove="Controllers/RuleController.cs" />
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
-    <Content Remove="Views/Media/**" />
-    <Content Remove="Views/RoxyFileManager/**" />
     <Content Remove="Views/Import/**" />
     <Content Remove="Views/Export/**" />
     <Content Remove="Views/Rule/**" />

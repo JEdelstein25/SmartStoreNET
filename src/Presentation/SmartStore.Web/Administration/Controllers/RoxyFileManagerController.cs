@@ -7,7 +7,10 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Web.Mvc;
+using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using SmartStore.Core.IO;
 using SmartStore.Core.Localization;
@@ -23,7 +26,6 @@ namespace SmartStore.Admin.Controllers
     [AdminAuthorize]
     public class RoxyFileManagerController : AdminControllerBase
     {
-        private const int BUFFER_SIZE = 32768;
         private const string CONFIG_FILE = "~/Administration/Content/filemanager/conf.json";
 
         private string _fileRoot = null;
@@ -36,6 +38,11 @@ namespace SmartStore.Admin.Controllers
         private readonly ILocalizationFileResolver _locFileResolver;
 
         private readonly AlbumInfo _album;
+
+        // Handlers write their JSON or script output here, or set a file result; ProcessRequest returns either.
+        private readonly StringBuilder _output = new StringBuilder();
+        private string _contentType = "text/html; charset=utf-8";
+        private IActionResult _fileResult;
 
         public RoxyFileManagerController(
             IMediaService mediaService,
@@ -64,7 +71,7 @@ namespace SmartStore.Admin.Controllers
         private void Write(object obj)
         {
             var json = JsonConvert.SerializeObject(obj);
-            Response.Write(json);
+            _output.Append(json);
         }
 
         private Dictionary<string, string> ParseJson(string path)
@@ -157,7 +164,19 @@ namespace SmartStore.Admin.Controllers
 
         private bool IsAjaxUpload()
         {
-            return Request.IsAjaxRequest() || (Request["method"] != null && Request["method"].ToString() == "ajax");
+            return Request.IsAjaxRequest() || Param("method") == "ajax";
+        }
+
+        /// <summary>Reads a value from the query string or the posted form, as MVC 5's Request[name] did.</summary>
+        private string Param(string name)
+        {
+            string value = Request.Query[name];
+            if (value == null && Request.HasFormContentType)
+            {
+                value = Request.Form[name];
+            }
+
+            return value;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -196,8 +215,11 @@ namespace SmartStore.Admin.Controllers
 
                     var sessionPathKey = GetSetting("SESSION_PATH_KEY");
 
-                    if (sessionPathKey.HasValue() && Session[sessionPathKey] != null)
-                        _fileRoot = (string)Session[GetSetting("SESSION_PATH_KEY")];
+                    var sessionPath = sessionPathKey.HasValue()
+                        ? HttpContext.Features.Get<ISessionFeature>()?.Session?.GetString(sessionPathKey)
+                        : null;
+                    if (sessionPath != null)
+                        _fileRoot = sessionPath;
 
                     if (_fileRoot.IsEmpty())
                         _fileRoot = _album.Name;
@@ -333,28 +355,11 @@ namespace SmartStore.Admin.Controllers
             if (!_fileSystem.FileExists(path))
                 return;
 
-            var len = 0;
-            var buffer = new byte[BUFFER_SIZE];
             var file = _fileSystem.GetFile(path);
 
             try
             {
-                using (var stream = file.OpenRead())
-                {
-                    Response.Clear();
-                    Response.Headers.Add("Content-Disposition", "attachment; filename=\"" + file.Name + "\"");
-                    Response.ContentType = GetMimeType(file);
-
-                    while (Response.IsClientConnected && (len = stream.Read(buffer, 0, BUFFER_SIZE)) > 0)
-                    {
-                        Response.OutputStream.Write(buffer, 0, len);
-                        Response.Flush();
-
-                        Array.Clear(buffer, 0, BUFFER_SIZE);
-                    }
-
-                    Response.End();
-                }
+                _fileResult = File(file.OpenRead(), GetMimeType(file), file.Name);
             }
             catch (IOException)
             {
@@ -402,15 +407,9 @@ namespace SmartStore.Admin.Controllers
                 }
             }
 
-            Response.Clear();
-            Response.Headers.Add("Content-Disposition", "attachment; filename=\"" + folder.Name + "-media.zip\"");
-            Response.ContentType = "application/zip";
-            Response.TransmitFile(zipFilePath);
-            Response.Flush();
-
-            FileSystemHelper.DeleteFile(zipFilePath);
-
-            Response.End();
+            // The temp file is deleted once the response has sent it.
+            var zipStream = new FileStream(zipFilePath, FileMode.Open, FileAccess.Read, FileShare.None, 4096, FileOptions.DeleteOnClose);
+            _fileResult = File(zipStream, "application/zip", folder.Name + "-media.zip");
         }
 
         private void RenameDir(string path, string name)
@@ -420,7 +419,7 @@ namespace SmartStore.Admin.Controllers
                 path = GetRelativePath(path);
                 var newPath = _fileSystem.Combine(Path.GetDirectoryName(path), name);
                 _fileSystem.RenameFolder(path, newPath);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -433,7 +432,7 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 _fileSystem.RenameFile(GetRelativePath(path), GetRelativePath(newPath));
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -457,7 +456,7 @@ namespace SmartStore.Admin.Controllers
                 var newPath = _fileSystem.Combine(folder.Path, newName);
 
                 _fileSystem.RenameFile(path, newPath);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -471,7 +470,7 @@ namespace SmartStore.Admin.Controllers
             {
                 newPath = _fileSystem.Combine(GetRelativePath(newPath), Path.GetFileName(path));
                 _fileSystem.RenameFolder(GetRelativePath(path), newPath);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -499,7 +498,7 @@ namespace SmartStore.Admin.Controllers
                 }
 
                 _fileSystem.CopyFile(path, newPath, false);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -519,7 +518,7 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 _fileSystem.DeleteFile(path);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -539,7 +538,7 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 _fileSystem.DeleteFolder(path);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -555,7 +554,7 @@ namespace SmartStore.Admin.Controllers
             {
                 path = _fileSystem.Combine(path, name);
                 _fileSystem.CreateFolder(path);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -571,7 +570,7 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 _fileSystem.CopyFolder(path, targetPath, false);
-                Response.Write(GetResultString());
+                _output.Append(GetResultString());
             }
             catch (Exception ex)
             {
@@ -589,9 +588,10 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 // Copy uploaded files to file storage
-                for (var i = 0; i < Request.Files.Count; ++i)
+                var files = Request.HasFormContentType ? Request.Form.Files : null;
+                for (var i = 0; i < (files?.Count ?? 0); ++i)
                 {
-                    var uploadedFile = Request.Files[i];
+                    var uploadedFile = files[i];
                     var extension = Path.GetExtension(uploadedFile.FileName);
 
                     if (IsAllowedFileType(extension))
@@ -602,7 +602,7 @@ namespace SmartStore.Admin.Controllers
                             path = uniquePath;
                         }
 
-                        await _fileSystem.SaveStreamAsync(path, uploadedFile.InputStream);
+                        await _fileSystem.SaveStreamAsync(path, uploadedFile.OpenReadStream());
                     }
                     else
                     {
@@ -625,90 +625,89 @@ namespace SmartStore.Admin.Controllers
                         Success = !hasError,
                         Message = message
                     };
-                    Response.ContentType = "text/json";
-                    Response.Write(JsonConvert.SerializeObject(result));
+                    _contentType = "text/json";
+                    _output.Append(JsonConvert.SerializeObject(result));
                 }
                 else
                 {
                     if (message.HasValue())
                     {
-                        Response.Write(GetResultString(message, hasError ? "error" : "ok"));
+                        _output.Append(GetResultString(message, hasError ? "error" : "ok"));
                     }
                 }
             }
             else
             {
-                Response.Write("<script>");
-                Response.Write("parent.fileUploaded(" + GetResultString(message, hasError ? "error" : "ok") + ");");
-                Response.Write("</script>");
+                _output.Append("<script>");
+                _output.Append("parent.fileUploaded(" + GetResultString(message, hasError ? "error" : "ok") + ");");
+                _output.Append("</script>");
             }
         }
 
         #endregion
 
-        public async Task ProcessRequest(string a = null, string d = null)
+        public async Task<IActionResult> ProcessRequest(string a = null, string d = null)
         {
             if (!Services.Permissions.Authorize(Permissions.Media.Upload))
             {
-                Response.Write(T("Admin.AccessDenied.Description"));
-                return;
+                return Content(T("Admin.AccessDenied.Description"), _contentType);
             }
 
-            var action = Request["a"] ?? a ?? "DIRLIST";
+            var action = Param("a") ?? a ?? "DIRLIST";
 
             try
             {
-                if (a == null && Request["a"] != null)
+                if (a == null && Param("a") != null)
                 {
-                    action = Request["a"];
+                    action = Param("a");
                 }
 
                 switch (action.ToUpper())
                 {
                     case "DIRLIST":
-                        ListDirTree(Request["type"]);
+                        ListDirTree(Param("type"));
                         break;
                     case "FILESLIST":
-                        ListFiles(Request["d"], Request["type"]);
+                        ListFiles(Param("d"), Param("type"));
                         break;
                     case "COPYDIR":
-                        CopyDir(Request["d"], Request["n"]);
+                        CopyDir(Param("d"), Param("n"));
                         break;
                     case "COPYFILE":
-                        CopyFile(Request["f"], Request["n"]);
+                        CopyFile(Param("f"), Param("n"));
                         break;
                     case "CREATEDIR":
-                        CreateDir(Request["d"], Request["n"]);
+                        CreateDir(Param("d"), Param("n"));
                         break;
                     case "DELETEDIR":
-                        DeleteDir(Request["d"]);
+                        DeleteDir(Param("d"));
                         break;
                     case "DELETEFILE":
-                        DeleteFile(Request["f"]);
+                        DeleteFile(Param("f"));
                         break;
                     case "DOWNLOAD":
-                        DownloadFile(Request["f"]);
+                        DownloadFile(Param("f"));
                         break;
                     case "DOWNLOADDIR":
-                        DownloadDir(Request["d"]);
+                        DownloadDir(Param("d"));
                         break;
                     case "MOVEDIR":
-                        MoveDir(Request["d"], Request["n"]);
+                        MoveDir(Param("d"), Param("n"));
                         break;
                     case "MOVEFILE":
-                        MoveFile(Request["f"], Request["n"]);
+                        MoveFile(Param("f"), Param("n"));
                         break;
                     case "RENAMEDIR":
-                        RenameDir(Request["d"], Request["n"]);
+                        RenameDir(Param("d"), Param("n"));
                         break;
                     case "RENAMEFILE":
-                        RenameFile(Request["f"], Request["n"]);
+                        RenameFile(Param("f"), Param("n"));
                         break;
                     case "UPLOAD":
-                        await UploadAsync(Request["d"] ?? d, Request["ext"].ToBool());
+                        await UploadAsync(Param("d") ?? d, Param("ext").ToBool());
                         break;
                     default:
-                        Response.Write(GetResultString("This action is not implemented.", "error"));
+                        _output.Append(GetResultString("This action is not implemented.", "error"));
                         break;
                 }
             }
@@ -718,22 +717,24 @@ namespace SmartStore.Admin.Controllers
                 {
                     if (IsAjaxUpload())
                     {
-                        Response.Write(GetResultString(LangRes("E_UploadNoFiles"), "error"));
+                        _output.Append(GetResultString(LangRes("E_UploadNoFiles"), "error"));
                     }
                     else
                     {
-                        Response.Write("<script>");
-                        Response.Write("parent.fileUploaded(" + GetResultString(LangRes("E_UploadNoFiles"), "error") + ");");
-                        Response.Write("</script>");
+                        _output.Append("<script>");
+                        _output.Append("parent.fileUploaded(" + GetResultString(LangRes("E_UploadNoFiles"), "error") + ");");
+                        _output.Append("</script>");
                     }
                 }
                 else
                 {
-                    Response.Write(GetResultString(ex.Message, "error"));
+                    _output.Append(GetResultString(ex.Message, "error"));
                 }
 
                 Logger.ErrorsAll(ex);
             }
+
+            return _fileResult ?? Content(_output.ToString(), _contentType);
         }
     }
 }
