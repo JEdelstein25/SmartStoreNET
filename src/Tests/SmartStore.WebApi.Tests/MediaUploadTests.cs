@@ -12,6 +12,8 @@ using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -139,6 +141,10 @@ namespace SmartStore.WebApi.Tests
             {
                 container.RegisterInstance(typeFinder.Object).As<ITypeFinder>();
                 new DependencyRegistrar().Register(container, typeFinder.Object, true);
+
+                // As Web.Framework's DependencyRegistrar: controllers come from the container.
+                container.RegisterAssemblyTypes(pluginAssembly).AssignableTo<ControllerBase>().InstancePerDependency();
+                container.RegisterType<ServiceBasedControllerActivator>().As<IControllerActivator>().SingleInstance();
             });
 
             var services = builder.Services;

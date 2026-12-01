@@ -176,7 +176,8 @@ namespace SmartStore.Web
         }
 
         /// <summary>
-        /// Serves /Content, /Scripts and /favicon.ico, and the same of /Administration, from their folders in the content root (not wwwroot), as IIS did.
+        /// Serves /Content, /Scripts and /favicon.ico, and the same of /Administration, from their folders in the content root (not wwwroot), as IIS did,
+        /// and the static error pages; a 404 or 500 without a body for a file request answers with 404.html or 500.html (formerly httpErrors of Web.config).
         /// /Themes is served by <see cref="AssetsApplicationBuilderExtensions.UseSmartStoreAssets"/>.
         /// </summary>
         private static void UseStaticContent(WebApplication app)
@@ -190,10 +191,37 @@ namespace SmartStore.Web
             contentTypes.Mappings[".less"] = "text/css";
 
             var root = app.Environment.ContentRootPath;
+            var rootFiles = new PhysicalFileProvider(root);
+
+            app.UseStatusCodePages(async ctx =>
+            {
+                var http = ctx.HttpContext;
+                var status = http.Response.StatusCode;
+
+                // Only unmanaged (static) resources, such as /Content/missing.png. Pages and APIs answer with their own content.
+                if ((status != StatusCodes.Status404NotFound && status != StatusCodes.Status500InternalServerError) || !Path.HasExtension(http.Request.Path.Value))
+                {
+                    return;
+                }
+
+                var page = rootFiles.GetFileInfo(status + ".html");
+                if (page.Exists)
+                {
+                    http.Response.ContentType = "text/html; charset=utf-8";
+                    await http.Response.SendFileAsync(page);
+                }
+            });
 
             UseFolder("Content");
             UseFolder("Scripts");
             UseFavicon("");
+
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                FileProvider = new RootFilesProvider(rootFiles, "404.html", "500.html", "Refresh.html"),
+                ContentTypeProvider = contentTypes,
+                OnPrepareResponse = SetClientCache
+            });
 
             // The Admin area's own static files, from its project folder.
             UseFolder("Administration/Content");
@@ -215,7 +243,7 @@ namespace SmartStore.Web
             {
                 app.UseStaticFiles(new StaticFileOptions
                 {
-                    FileProvider = new SingleFileProvider(new PhysicalFileProvider(Path.Combine(root, folder)), "favicon.ico"),
+                    FileProvider = new RootFilesProvider(new PhysicalFileProvider(Path.Combine(root, folder)), "favicon.ico"),
                     RequestPath = folder.Length > 0 ? "/" + folder : PathString.Empty,
                     ContentTypeProvider = contentTypes,
                     OnPrepareResponse = SetClientCache
@@ -270,22 +298,22 @@ namespace SmartStore.Web
         }
 
         /// <summary>
-        /// Exposes one file of the content root, such as favicon.ico, and nothing else.
+        /// Exposes the named files of a folder, such as favicon.ico, and nothing else.
         /// </summary>
-        private sealed class SingleFileProvider : IFileProvider
+        private sealed class RootFilesProvider : IFileProvider
         {
             private readonly IFileProvider _inner;
-            private readonly string _path;
+            private readonly HashSet<string> _paths;
 
-            public SingleFileProvider(IFileProvider inner, string fileName)
+            public RootFilesProvider(IFileProvider inner, params string[] fileNames)
             {
                 _inner = inner;
-                _path = "/" + fileName;
+                _paths = new HashSet<string>(fileNames.Select(x => "/" + x), StringComparer.OrdinalIgnoreCase);
             }
 
             public IFileInfo GetFileInfo(string subpath)
             {
-                return string.Equals(subpath, _path, StringComparison.OrdinalIgnoreCase) ? _inner.GetFileInfo(subpath) : new NotFoundFileInfo(subpath);
+                return _paths.Contains(subpath) ? _inner.GetFileInfo(subpath) : new NotFoundFileInfo(subpath);
             }
 
             public IDirectoryContents GetDirectoryContents(string subpath) => NotFoundDirectoryContents.Singleton;

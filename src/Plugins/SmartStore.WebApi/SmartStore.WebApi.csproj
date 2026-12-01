@@ -37,25 +37,22 @@
 
   <!--
     Not ported yet; each task re-includes its files:
-    #131, #132 and #134 the OData and API controllers (and the catalog search binder, the order PDF helper),
+    #132 and #134 the OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #133 media and uploads),
     #135 Swagger, #136 the admin configuration page.
   -->
   <ItemGroup>
     <Compile Remove="Controllers/OData/AddressesController.cs" />
     <Compile Remove="Controllers/OData/BlogCommentsController.cs" />
     <Compile Remove="Controllers/OData/BlogPostsController.cs" />
-    <Compile Remove="Controllers/OData/CategoriesController.cs" />
     <Compile Remove="Controllers/OData/CountriesController.cs" />
     <Compile Remove="Controllers/OData/CurrenciesController.cs" />
     <Compile Remove="Controllers/OData/CustomerRoleMappingsController.cs" />
     <Compile Remove="Controllers/OData/CustomerRolesController.cs" />
     <Compile Remove="Controllers/OData/CustomersController.cs" />
-    <Compile Remove="Controllers/OData/DeliveryTimesController.cs" />
     <Compile Remove="Controllers/OData/DiscountsController.cs" />
     <Compile Remove="Controllers/OData/GenericAttributesController.cs" />
     <Compile Remove="Controllers/OData/LanguagesController.cs" />
     <Compile Remove="Controllers/OData/LocalizedPropertiesController.cs" />
-    <Compile Remove="Controllers/OData/ManufacturersController.cs" />
     <Compile Remove="Controllers/OData/MeasureDimensionsController.cs" />
     <Compile Remove="Controllers/OData/MeasureWeightsController.cs" />
     <Compile Remove="Controllers/OData/NewsLetterSubscriptionsController.cs" />
@@ -63,39 +60,20 @@
     <Compile Remove="Controllers/OData/OrderNotesController.cs" />
     <Compile Remove="Controllers/OData/OrdersController.cs" />
     <Compile Remove="Controllers/OData/PaymentMethodsController.cs" />
-    <Compile Remove="Controllers/OData/ProductAttributeOptionsController.cs" />
-    <Compile Remove="Controllers/OData/ProductAttributeOptionsSetsController.cs" />
-    <Compile Remove="Controllers/OData/ProductAttributesController.cs" />
-    <Compile Remove="Controllers/OData/ProductBundleItemsController.cs" />
-    <Compile Remove="Controllers/OData/ProductCategoriesController.cs" />
-    <Compile Remove="Controllers/OData/ProductManufacturersController.cs" />
-    <Compile Remove="Controllers/OData/ProductPicturesController.cs" />
-    <Compile Remove="Controllers/OData/ProductSpecificationAttributesController.cs" />
-    <Compile Remove="Controllers/OData/ProductVariantAttributeCombinationsController.cs" />
-    <Compile Remove="Controllers/OData/ProductVariantAttributeValuesController.cs" />
-    <Compile Remove="Controllers/OData/ProductVariantAttributesController.cs" />
-    <Compile Remove="Controllers/OData/ProductsController.cs" />
-    <Compile Remove="Controllers/OData/QuantityUnitsController.cs" />
-    <Compile Remove="Controllers/OData/RelatedProductsController.cs" />
     <Compile Remove="Controllers/OData/ReturnRequestsController.cs" />
     <Compile Remove="Controllers/OData/RewardPointsHistoryController.cs" />
     <Compile Remove="Controllers/OData/SettingsController.cs" />
     <Compile Remove="Controllers/OData/ShipmentItemsController.cs" />
     <Compile Remove="Controllers/OData/ShipmentsController.cs" />
     <Compile Remove="Controllers/OData/ShippingMethodsController.cs" />
-    <Compile Remove="Controllers/OData/SpecificationAttributeOptionsController.cs" />
-    <Compile Remove="Controllers/OData/SpecificationAttributesController.cs" />
     <Compile Remove="Controllers/OData/StateProvincesController.cs" />
     <Compile Remove="Controllers/OData/StoreMappingsController.cs" />
     <Compile Remove="Controllers/OData/StoresController.cs" />
     <Compile Remove="Controllers/OData/SyncMappingsController.cs" />
     <Compile Remove="Controllers/OData/TaxCategoriesController.cs" />
-    <Compile Remove="Controllers/OData/TierPricesController.cs" />
     <Compile Remove="Controllers/OData/UrlRecordsController.cs" />
     <Compile Remove="Controllers/Api/PaymentsController.cs" />
-    <Compile Remove="Controllers/WebApiController.cs" />
     <Compile Remove="Services/Swagger/**" />
-    <Compile Remove="Services/WebApiCatalogSearchQueryModelBinder.cs" />
     <Compile Remove="Services/WebApiPdfHelper.cs" />
   </ItemGroup>
 

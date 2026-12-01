@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.Http.ModelBinding;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
+using Microsoft.AspNetCore.OData.Formatter;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Search;
 using SmartStore.Core.Security;
@@ -13,9 +12,8 @@ using SmartStore.Services.Catalog;
 using SmartStore.Services.Search;
 using SmartStore.Services.Seo;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.WebApi.Models.OData;
 using SmartStore.WebApi.Services;
 
@@ -50,7 +48,7 @@ namespace SmartStore.WebApi.Controllers.OData
             _searchSettings = searchSettings;
         }
 
-        protected override IQueryable<Product> GetEntitySet()
+        protected internal override IQueryable<Product> GetEntitySet()
         {
             var query =
                 from x in Repository.Table
@@ -62,27 +60,27 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Create)]
-        public IHttpActionResult Post(Product entity)
+        public IActionResult Post([FromBody] Product entity)
         {
             var result = Insert(entity, () =>
             {
@@ -99,7 +97,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Update)]
-        public async Task<IHttpActionResult> Put(int key, Product entity)
+        public async Task<IActionResult> Put(int key, [FromBody] Product entity)
         {
             var result = await UpdateAsync(entity, key, () =>
             {
@@ -116,7 +114,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<Product> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<Product> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity =>
             {
@@ -132,7 +130,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Delete)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteProduct(entity));
             return result;
@@ -142,28 +140,28 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Read)]
-        public IHttpActionResult GetDeliveryTime(int key)
+        public IActionResult GetDeliveryTime(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.DeliveryTime));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.Measure.Read)]
-        public IHttpActionResult GetQuantityUnit(int key)
+        public IActionResult GetQuantityUnit(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.QuantityUnit));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetCountryOfOrigin(int key)
+        public IActionResult GetCountryOfOrigin(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.CountryOfOrigin));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Media.Download.Read)]
-        public IHttpActionResult GetSampleDownload(int key)
+        public IActionResult GetSampleDownload(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.SampleDownload));
         }
@@ -171,7 +169,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductCategories(int key, int relatedKey = 0 /*categoryId*/)
+        public IActionResult GetProductCategories(int key, int relatedKey = 0 /*categoryId*/)
         {
             var productCategories = _categoryService.Value.GetProductCategoriesByProductId(key, true);
 
@@ -186,14 +184,14 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditCategory)]
-        public IHttpActionResult PostProductCategories(int key, int relatedKey /*categoryId*/)
+        public async Task<IActionResult> PostProductCategories(int key, int relatedKey /*categoryId*/)
         {
             var productCategories = _categoryService.Value.GetProductCategoriesByProductId(key, true);
             var productCategory = productCategories.FirstOrDefault(x => x.CategoryId == relatedKey);
 
             if (productCategory == null)
             {
-                productCategory = ReadContent<ProductCategory>() ?? new ProductCategory();
+                productCategory = await ReadContentAsync<ProductCategory>() ?? new ProductCategory();
                 productCategory.ProductId = key;
                 productCategory.CategoryId = relatedKey;
 
@@ -206,7 +204,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditCategory)]
-        public IHttpActionResult DeleteProductCategories(int key, int relatedKey = 0 /*categoryId*/)
+        public IActionResult DeleteProductCategories(int key, int relatedKey = 0 /*categoryId*/)
         {
             var productCategories = _categoryService.Value.GetProductCategoriesByProductId(key, true);
 
@@ -223,13 +221,13 @@ namespace SmartStore.WebApi.Controllers.OData
                 }
             }
 
-            return StatusCode(HttpStatusCode.NoContent);
+            return NoContent();
         }
 
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductManufacturers(int key, int relatedKey = 0 /*manufacturerId*/)
+        public IActionResult GetProductManufacturers(int key, int relatedKey = 0 /*manufacturerId*/)
         {
             var productManufacturers = _manufacturerService.Value.GetProductManufacturersByProductId(key, true);
 
@@ -244,14 +242,14 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditManufacturer)]
-        public IHttpActionResult PostProductManufacturers(int key, int relatedKey /*manufacturerId*/)
+        public async Task<IActionResult> PostProductManufacturers(int key, int relatedKey /*manufacturerId*/)
         {
             var productManufacturers = _manufacturerService.Value.GetProductManufacturersByProductId(key, true);
             var productManufacturer = productManufacturers.FirstOrDefault(x => x.ManufacturerId == relatedKey);
 
             if (productManufacturer == null)
             {
-                productManufacturer = ReadContent<ProductManufacturer>() ?? new ProductManufacturer();
+                productManufacturer = await ReadContentAsync<ProductManufacturer>() ?? new ProductManufacturer();
                 productManufacturer.ProductId = key;
                 productManufacturer.ManufacturerId = relatedKey;
 
@@ -264,7 +262,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditManufacturer)]
-        public IHttpActionResult DeleteProductManufacturers(int key, int relatedKey = 0 /*manufacturerId*/)
+        public IActionResult DeleteProductManufacturers(int key, int relatedKey = 0 /*manufacturerId*/)
         {
             var productManufacturers = _manufacturerService.Value.GetProductManufacturersByProductId(key, true);
 
@@ -281,13 +279,13 @@ namespace SmartStore.WebApi.Controllers.OData
                 }
             }
 
-            return StatusCode(HttpStatusCode.NoContent);
+            return NoContent();
         }
 
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductPictures(int key, int relatedKey = 0 /*mediaFileId*/)
+        public IActionResult GetProductPictures(int key, int relatedKey = 0 /*mediaFileId*/)
         {
             var productPictures = Service.GetProductPicturesByProductId(key);
 
@@ -302,14 +300,14 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditPicture)]
-        public IHttpActionResult PostProductPictures(int key, int relatedKey /*mediaFileId*/)
+        public async Task<IActionResult> PostProductPictures(int key, int relatedKey /*mediaFileId*/)
         {
             var productPictures = Service.GetProductPicturesByProductId(key);
             var productPicture = productPictures.FirstOrDefault(x => x.MediaFileId == relatedKey);
 
             if (productPicture == null)
             {
-                productPicture = ReadContent<ProductMediaFile>() ?? new ProductMediaFile();
+                productPicture = await ReadContentAsync<ProductMediaFile>() ?? new ProductMediaFile();
                 productPicture.ProductId = key;
                 productPicture.MediaFileId = relatedKey;
 
@@ -322,7 +320,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditPicture)]
-        public IHttpActionResult DeleteProductPictures(int key, int relatedKey = 0 /*mediaFileId*/)
+        public IActionResult DeleteProductPictures(int key, int relatedKey = 0 /*mediaFileId*/)
         {
             var productPictures = Service.GetProductPicturesByProductId(key);
 
@@ -339,55 +337,55 @@ namespace SmartStore.WebApi.Controllers.OData
                 }
             }
 
-            return StatusCode(HttpStatusCode.NoContent);
+            return NoContent();
         }
 
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductSpecificationAttributes(int key)
+        public IActionResult GetProductSpecificationAttributes(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductSpecificationAttributes));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductTags(int key)
+        public IActionResult GetProductTags(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductTags));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetTierPrices(int key)
+        public IActionResult GetTierPrices(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.TierPrices));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetAppliedDiscounts(int key)
+        public IActionResult GetAppliedDiscounts(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.AppliedDiscounts));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductVariantAttributes(int key)
+        public IActionResult GetProductVariantAttributes(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductVariantAttributes));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductVariantAttributeCombinations(int key)
+        public IActionResult GetProductVariantAttributeCombinations(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductVariantAttributeCombinations));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductBundleItems(int key)
+        public IActionResult GetProductBundleItems(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductBundleItems));
         }
@@ -396,38 +394,9 @@ namespace SmartStore.WebApi.Controllers.OData
 
         #region Actions
 
-        public static void Init(WebApiConfigurationBroadcaster configData)
-        {
-            var entityConfig = configData.ModelBuilder.EntityType<Product>();
-
-            entityConfig.Ignore(x => x.MergedDataValues);
-
-            entityConfig.Collection
-                .Action("Search")
-                .ReturnsCollectionFromEntitySet<Product>("Products");
-
-            entityConfig
-                .Action("FinalPrice")
-                .Returns<decimal>();
-
-            entityConfig
-                .Action("LowestPrice")
-                .Returns<decimal>();
-
-            entityConfig
-                .Action("CreateAttributeCombinations")
-                .ReturnsCollectionFromEntitySet<ProductVariantAttributeCombination>("ProductVariantAttributeCombinations");
-
-            var manageAttributes = entityConfig
-                .Action("ManageAttributes")
-                .ReturnsCollectionFromEntitySet<ProductVariantAttribute>("ProductVariantAttributes");
-            manageAttributes.Parameter<bool>("Synchronize");
-            manageAttributes.CollectionParameter<ManageAttributeType>("Attributes");
-        }
-
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult Search([ModelBinder(typeof(WebApiCatalogSearchQueryModelBinder))] CatalogSearchQuery query)
+        public IActionResult Search([ModelBinder(typeof(WebApiCatalogSearchQueryModelBinder))] CatalogSearchQuery query)
         {
             CatalogSearchResult result = null;
 
@@ -482,7 +451,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult FinalPrice(int key)
+        public IActionResult FinalPrice(int key)
         {
             var price = CalculatePrice(key, false);
             return Ok(price);
@@ -490,7 +459,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult LowestPrice(int key)
+        public IActionResult LowestPrice(int key)
         {
             var price = CalculatePrice(key, true);
             return Ok(price);
@@ -498,7 +467,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public IHttpActionResult CreateAttributeCombinations(int key)
+        public IActionResult CreateAttributeCombinations(int key)
         {
             var entity = GetByKeyNotNull(key);
 
@@ -512,9 +481,10 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public IHttpActionResult ManageAttributes(int key, ODataActionParameters parameters)
+        public IActionResult ManageAttributes(int key, ODataActionParameters parameters)
         {
-            var entity = GetExpandedEntity(key, x => x.ProductVariantAttributes.Select(y => y.ProductAttribute));
+            // EF Core includes nested paths by name; it rejects Select inside Include.
+            var entity = GetExpandedEntity(key, "ProductVariantAttributes.ProductAttribute");
             var result = new List<ProductVariantAttributeValue>();
 
             this.ProcessEntity(() =>

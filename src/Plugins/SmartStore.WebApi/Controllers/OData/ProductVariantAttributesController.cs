@@ -1,11 +1,11 @@
-﻿using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Security;
 using SmartStore.Services.Catalog;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.OData
 {
@@ -14,27 +14,27 @@ namespace SmartStore.WebApi.Controllers.OData
     {
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public IHttpActionResult Post(ProductVariantAttribute entity)
+        public IActionResult Post([FromBody] ProductVariantAttribute entity)
         {
             var result = Insert(entity, () => Service.InsertProductVariantAttribute(entity));
             return result;
@@ -42,7 +42,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public async Task<IHttpActionResult> Put(int key, ProductVariantAttribute entity)
+        public async Task<IActionResult> Put(int key, [FromBody] ProductVariantAttribute entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateProductVariantAttribute(entity));
             return result;
@@ -50,14 +50,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<ProductVariantAttribute> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<ProductVariantAttribute> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateProductVariantAttribute(entity));
             return result;
         }
 
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditVariant)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteProductVariantAttribute(entity));
             return result;
@@ -67,14 +67,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductAttribute(int key)
+        public IActionResult GetProductAttribute(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.ProductAttribute));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProductVariantAttributeValues(int key)
+        public IActionResult GetProductVariantAttributeValues(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ProductVariantAttributeValues));
         }
