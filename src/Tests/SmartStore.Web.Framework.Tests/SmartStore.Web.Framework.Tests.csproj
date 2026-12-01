@@ -7,9 +7,12 @@
     <AssemblyName>SmartStore.Web.Framework.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- Session/TestPlugin is its own project. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Session/TestPlugin/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="Moq" Version="4.20.72" />
     <PackageReference Include="NUnit" Version="4.4.0" />
@@ -19,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
     <ProjectReference Include="..\SmartStore.Tests\SmartStore.Tests.csproj" />
+    <ProjectReference Include="Session\TestPlugin\SessionTestPlugin.csproj" />
   </ItemGroup>
 
 </Project>

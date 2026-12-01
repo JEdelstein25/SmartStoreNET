@@ -5,7 +5,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Customers;
+using SmartStore.Services.Orders;
+using SmartStore.Services.Payments;
 using SmartStore.Utilities;
+using SmartStore.Web.Framework.Session;
 
 namespace SmartStore
 {
@@ -150,6 +153,58 @@ namespace SmartStore
             }
 
             WritePreviewModeCookie(context, values);
+        }
+
+        /// <summary>
+        /// Gets the checkout state of the session, creating it when there is none.
+        /// Changes made to it during the request are saved when the response starts.
+        /// </summary>
+        public static CheckoutState GetCheckoutState(this HttpContext httpContext)
+        {
+            Guard.NotNull(httpContext, nameof(httpContext));
+
+            var accessor = SessionObjectAccessor.For(httpContext);
+            var state = accessor.Get<CheckoutState>(CheckoutState.CheckoutStateSessionKey);
+
+            if (state == null)
+            {
+                state = new CheckoutState();
+                accessor.Set(CheckoutState.CheckoutStateSessionKey, state);
+            }
+
+            return state;
+        }
+
+        public static void RemoveCheckoutState(this HttpContext httpContext)
+        {
+            Guard.NotNull(httpContext, nameof(httpContext));
+
+            SessionObjectAccessor.For(httpContext).Remove(CheckoutState.CheckoutStateSessionKey);
+        }
+
+        /// <summary>
+        /// Gets the payment info of the session, or <c>null</c> when there is none.
+        /// Changes made to it during the request are saved when the response starts.
+        /// </summary>
+        public static ProcessPaymentRequest GetOrderPaymentInfo(this HttpContext httpContext)
+        {
+            Guard.NotNull(httpContext, nameof(httpContext));
+
+            return SessionObjectAccessor.For(httpContext).Get<ProcessPaymentRequest>(ProcessPaymentRequest.OrderPaymentInfoSessionKey);
+        }
+
+        public static void SetOrderPaymentInfo(this HttpContext httpContext, ProcessPaymentRequest paymentInfo)
+        {
+            Guard.NotNull(httpContext, nameof(httpContext));
+
+            SessionObjectAccessor.For(httpContext).Set(ProcessPaymentRequest.OrderPaymentInfoSessionKey, paymentInfo);
+        }
+
+        public static void RemoveOrderPaymentInfo(this HttpContext httpContext)
+        {
+            Guard.NotNull(httpContext, nameof(httpContext));
+
+            SessionObjectAccessor.For(httpContext).Remove(ProcessPaymentRequest.OrderPaymentInfoSessionKey);
         }
 
         /// <summary>

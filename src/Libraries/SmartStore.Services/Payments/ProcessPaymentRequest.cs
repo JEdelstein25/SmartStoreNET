@@ -18,6 +18,8 @@ namespace SmartStore.Services.Payments
             ShoppingCartItemIds = new List<int>();
         }
 
+        public static string OrderPaymentInfoSessionKey => "OrderPaymentInfo";
+
         /// <summary>
         /// Gets or sets a store identifier
         /// </summary>
