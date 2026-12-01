@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Linq.Expressions;
 using SmartStore.Core;
 using SmartStore.Core.Data;
+using EntityState = SmartStore.Core.Data.EntityState;
+using EfState = Microsoft.EntityFrameworkCore.EntityState;
 
 namespace SmartStore
 {
@@ -41,7 +43,7 @@ namespace SmartStore
         {
             try
             {
-                ctx.ChangeState<TEntity>(entity, System.Data.Entity.EntityState.Unchanged);
+                ctx.ChangeState<TEntity>(entity, EntityState.Unchanged);
                 return true;
             }
             catch (Exception ex)
@@ -67,7 +69,7 @@ namespace SmartStore
                 throw new NotSupportedException("The IDbContext instance does not inherit from DbContext (EF)");
             }
 
-            return dbContext.Entry(entity).Collection(navigationProperty).Query();
+            return dbContext.Entry(entity).Collection(AsEnumerableNavigation(navigationProperty)).Query();
         }
 
         public static IQueryable<TProperty> QueryForReference<TEntity, TProperty>(
@@ -108,10 +110,10 @@ namespace SmartStore
             }
 
             var entry = dbContext.Entry(entity);
-            var collection = entry.Collection(navigationProperty);
+            var collection = entry.Collection(AsEnumerableNavigation(navigationProperty));
 
             // Avoid System.InvalidOperationException: Member 'IsLoaded' cannot be called for property...
-            if (entry.State == System.Data.Entity.EntityState.Detached)
+            if (entry.State == EfState.Detached)
             {
                 ctx.Attach(entity);
             }
@@ -166,7 +168,7 @@ namespace SmartStore
             var reference = entry.Reference(navigationProperty);
 
             // Avoid System.InvalidOperationException: Member 'IsLoaded' cannot be called for property...
-            if (entry.State == System.Data.Entity.EntityState.Detached)
+            if (entry.State == EfState.Detached)
             {
                 ctx.Attach(entity);
             }
@@ -197,6 +199,16 @@ namespace SmartStore
 
                 reference.IsLoaded = true;
             }
+        }
+
+        /// <summary>
+        /// EF Core's collection entries take an <see cref="IEnumerable{T}"/> navigation expression,
+        /// while our API exposes <see cref="ICollection{T}"/> navigations.
+        /// </summary>
+        private static Expression<Func<TEntity, IEnumerable<TCollection>>> AsEnumerableNavigation<TEntity, TCollection>(
+            Expression<Func<TEntity, ICollection<TCollection>>> navigationProperty)
+        {
+            return Expression.Lambda<Func<TEntity, IEnumerable<TCollection>>>(navigationProperty.Body, navigationProperty.Parameters);
         }
 
         public static void AttachRange<TEntity>(this IDbContext ctx, IEnumerable<TEntity> entities) where TEntity : BaseEntity

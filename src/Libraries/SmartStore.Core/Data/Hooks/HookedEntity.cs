@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Data.Entity.Infrastructure;
-using EfState = System.Data.Entity.EntityState;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace SmartStore.Core.Data.Hooks
 {
@@ -14,7 +13,7 @@ namespace SmartStore.Core.Data.Hooks
         /// <summary>
         /// Gets the hooked entity entry
         /// </summary>
-        DbEntityEntry Entry { get; }
+        EntityEntry Entry { get; }
 
         /// <summary>
         /// Gets the hooked entity instance
@@ -61,16 +60,16 @@ namespace SmartStore.Core.Data.Hooks
     {
         private Type _entityType;
 
-        public HookedEntity(IDbContext context, DbEntityEntry entry)
+        public HookedEntity(IDbContext context, EntityEntry entry)
             : this(context.GetType(), entry)
         {
         }
 
-        internal HookedEntity(Type contextType, DbEntityEntry entry)
+        internal HookedEntity(Type contextType, EntityEntry entry)
         {
             ContextType = contextType;
             Entry = entry;
-            InitialState = (EntityState)entry.State;
+            InitialState = entry.State.ToCoreState();
         }
 
         public Type ContextType
@@ -78,7 +77,7 @@ namespace SmartStore.Core.Data.Hooks
             get;
         }
 
-        public DbEntityEntry Entry
+        public EntityEntry Entry
         {
             get;
         }
@@ -95,8 +94,8 @@ namespace SmartStore.Core.Data.Hooks
 
         public EntityState State
         {
-            get => (EntityState)Entry.State;
-            set => Entry.State = (EfState)((int)value);
+            get => Entry.State.ToCoreState();
+            set => Entry.State = value.ToEfState();
         }
 
         public bool HasStateChanged => InitialState != State;
@@ -107,11 +106,13 @@ namespace SmartStore.Core.Data.Hooks
 
             if (State == EntityState.Modified)
             {
-                var prop = Entry.Property(propertyName);
-                if (prop == null)
+                // EF Core's Entry.Property() throws instead of returning null for unknown properties.
+                if (Entry.Metadata.FindProperty(propertyName) == null)
                 {
                     throw new SmartException($"An entity property '{propertyName}' does not exist.");
                 }
+
+                var prop = Entry.Property(propertyName);
 
                 return prop.CurrentValue != null && !prop.CurrentValue.Equals(prop.OriginalValue);
             }
@@ -126,7 +127,7 @@ namespace SmartStore.Core.Data.Hooks
                 var entity = Entry.Entity as ISoftDeletable;
                 if (entity != null)
                 {
-                    return Entry.State == EfState.Modified
+                    return State == EntityState.Modified
                         ? entity.Deleted && IsPropertyModified("Deleted")
                         : entity.Deleted;
                 }
