@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NUnit.Framework;
 using SmartStore.Core.Plugins;
-using SmartStore.Core.Themes;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -35,8 +34,7 @@ namespace SmartStore.Web.Framework.Tests
             builder.Services.AddRouting();
             // ProviderManager (Plugins/, #158) is not ported yet; CurrencyService, and so IWorkContext, needs one.
             builder.Services.AddScoped(_ => new Mock<IProviderManager>().Object);
-            // LiquidTemplateEngine takes Work<IThemeContext> (#154) and Work<LocalizerEx> (IText, #152), which need them registered.
-            builder.Services.AddScoped(_ => new Mock<IThemeContext>().Object);
+            // LiquidTemplateEngine takes Work<LocalizerEx> (IText, #152), which needs it registered.
             builder.Services.AddScoped<LocalizerEx>(_ => (key, languageId, args) => new LocalizedString(key));
             builder.Host.UseSmartStoreEngine();
             _app = builder.Build();

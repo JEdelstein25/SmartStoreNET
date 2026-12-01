@@ -1,15 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Web;
-using System.Web.Optimization;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Themes;
 using SmartStore.Utilities;
-using SmartStore.Web.Framework.Theming.Assets;
 
 namespace SmartStore.Web.Framework.Theming
 {
@@ -18,7 +16,6 @@ namespace SmartStore.Web.Framework.Theming
         private static readonly Regex s_inheritableThemeFilePattern;
         private static readonly Regex s_themeVarsPattern;
         private static readonly Regex s_moduleImportsPattern;
-        private static readonly Regex s_extensionlessPathPattern;
 
         public static readonly string ThemesBasePath;
 
@@ -30,7 +27,6 @@ namespace SmartStore.Web.Framework.Theming
             s_inheritableThemeFilePattern = new Regex(pattern, RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
             s_themeVarsPattern = new Regex(@"\.(db|app)/[_]?themevars(.scss)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
             s_moduleImportsPattern = new Regex(@"\.app/[_]?moduleimports.scss", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
-            s_extensionlessPathPattern = new Regex(@"~/(.+)/([^/.]*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
         }
 
         internal static IEnumerable<string> RemoveVirtualImports(IEnumerable<string> virtualPathDependencies)
@@ -91,27 +87,20 @@ namespace SmartStore.Web.Framework.Theming
             if (string.IsNullOrWhiteSpace(virtualPath))
                 return false;
 
-            if (virtualPath[0] != '~')
-            {
-                virtualPath = VirtualPathUtility.ToAppRelative(virtualPath);
-            }
-
-            return s_inheritableThemeFilePattern.IsMatch(virtualPath);
+            return s_inheritableThemeFilePattern.IsMatch(ToAppRelative(virtualPath));
         }
 
-        internal static bool IsAdminArea()
+        /// <summary>
+        /// Turns an app-rooted path ("/Themes/...") into an app-relative one ("~/Themes/..."), as the theme paths are written.
+        /// </summary>
+        internal static string ToAppRelative(string virtualPath)
         {
-            if (HttpContext.Current != null)
-            {
-                return HttpContext.Current.Request.IsAdminArea();
-            }
-
-            return false;
+            return virtualPath.StartsWith("/") ? "~" + virtualPath : virtualPath;
         }
 
-        internal static bool IsStyleValidationRequest()
+        internal static bool IsStyleValidationRequest(HttpContext httpContext)
         {
-            return HttpContext.Current?.Request?.QueryString["validate"] != null;
+            return httpContext?.Request.Query.ContainsKey("validate") == true;
         }
 
         internal static StyleSheetResult IsStyleSheet(string path)
@@ -155,16 +144,7 @@ namespace SmartStore.Web.Framework.Theming
                     return new StyleSheetResult { Path = path, IsSass = true };
                 }
 
-                // StyleBundles are  extension-less, so we have to ask 'BundleTable' 
-                // if a style bundle has been registered for the given path.
-                if (s_extensionlessPathPattern.IsMatch(path))
-                {
-                    var bundle = BundleTable.Bundles.GetBundleFor(path);
-                    if (bundle != null && ((bundle is SmartStyleBundle || bundle is StyleBundle)))
-                    {
-                        return new StyleSheetResult { Path = path, IsBundle = true };
-                    }
-                }
+                // Extension-less style bundles (System.Web.Optimization's BundleTable) are left to the assets task (#155).
             }
 
             return null;

@@ -1,7 +1,9 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Routing;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Localization;
@@ -11,20 +13,23 @@ using SmartStore.Services;
 using SmartStore.Services.Cms;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
-using SmartStore.Web.Framework.Filters;
+using SmartStore.Services.Themes;
 
 namespace SmartStore.Web.Framework.Theming
 {
     public class FileManagerUrlRequested
     {
-        public UrlHelper UrlHelper { get; set; }
+        public IUrlHelper UrlHelper { get; set; }
         public string Url { get; set; }
     }
 
     public class WebViewPageHelper
     {
+        // NotifyAttribute.NotificationsKey; NotifyAttribute moves to ASP.NET Core with the filters (#149).
+        internal const string NotificationsKey = "sm.notifications.all";
+
         private bool _initialized;
-        private ControllerContext _controllerContext;
+        private ViewContext _viewContext;
         private ExpandoObject _themeVars;
         private ICollection<NotifyEntry> _internalNotifications;
 
@@ -47,15 +52,22 @@ namespace SmartStore.Web.Framework.Theming
         public ICommonServices Services { get; set; }
         public IThemeRegistry ThemeRegistry { get; set; }
         public IThemeContext ThemeContext { get; set; }
+        public IThemeVariablesService ThemeVariablesService { get; set; }
         public IMobileDeviceHelper MobileDeviceHelper { get; set; }
         public ILinkResolver LinkResolver { get; set; }
-        public UrlHelper UrlHelper { get; set; }
+        public IUrlHelper UrlHelper { get; set; }
 
-        public void Initialize(ControllerContext controllerContext)
+        /// <summary>
+        /// Initializes the helper with the view context of the first page rendered in the request.
+        /// The helper is shared by every view of the request, which all render for the same action
+        /// (ASP.NET Core has no child actions), so the first context stands for the whole page.
+        /// </summary>
+        public void Initialize(ViewContext viewContext)
         {
             if (!_initialized)
             {
-                _controllerContext = controllerContext.GetRootControllerContext();
+                _viewContext = viewContext;
+                UrlHelper ??= new UrlHelper(viewContext);
                 IdentifyPage();
                 _initialized = true;
             }
@@ -67,7 +79,7 @@ namespace SmartStore.Web.Framework.Theming
 
         private void IdentifyPage()
         {
-            var routeData = _controllerContext.RequestContext.RouteData;
+            var routeData = _viewContext.RouteData;
             var controllerName = routeData.GetRequiredString("controller").ToLowerInvariant();
             var actionName = routeData.GetRequiredString("action").ToLowerInvariant();
 
@@ -116,8 +128,8 @@ namespace SmartStore.Web.Framework.Theming
             {
                 if (!_isHomePage.HasValue)
                 {
-                    var routeData = _controllerContext.RequestContext.RouteData;
-                    var response = _controllerContext.RequestContext.HttpContext.Response;
+                    var routeData = _viewContext.RouteData;
+                    var response = _viewContext.HttpContext.Response;
                     _isHomePage = response.StatusCode != 404 &&
                         routeData.GetRequiredString("controller").IsCaseInsensitiveEqual("Home") &&
                         routeData.GetRequiredString("action").IsCaseInsensitiveEqual("Index");
@@ -196,11 +208,11 @@ namespace SmartStore.Web.Framework.Theming
 
             if (_internalNotifications == null)
             {
-                string key = NotifyAttribute.NotificationsKey;
+                string key = NotificationsKey;
                 ICollection<NotifyEntry> entries;
 
-                var tempData = _controllerContext.Controller.TempData;
-                if (tempData.ContainsKey(key))
+                var tempData = _viewContext.TempData;
+                if (tempData != null && tempData.ContainsKey(key))
                 {
                     entries = tempData[key] as ICollection<NotifyEntry>;
                     if (entries != null)
@@ -209,7 +221,7 @@ namespace SmartStore.Web.Framework.Theming
                     }
                 }
 
-                var viewData = _controllerContext.Controller.ViewData;
+                var viewData = _viewContext.ViewData;
                 if (viewData.ContainsKey(key))
                 {
                     entries = viewData[key] as ICollection<NotifyEntry>;
@@ -245,7 +257,7 @@ namespace SmartStore.Web.Framework.Theming
                     }
                     else
                     {
-                        var repo = new ThemeVarsRepository();
+                        var repo = new ThemeVarsRepository(ThemeVariablesService, Services.Cache, _viewContext?.HttpContext);
                         _themeVars = repo.GetRawVariables(themeManifest.ThemeName, storeContext.CurrentStore.Id);
                     }
                 }

@@ -1,10 +1,10 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Web;
-using SmartStore.Core.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using SmartStore.Core.Caching;
 using SmartStore.Services.Themes;
 
 namespace SmartStore.Web.Framework.Theming
@@ -18,6 +18,18 @@ namespace SmartStore.Web.Framework.Theming
         //private static readonly Regex s_valueWhitelist = new Regex(@"^[#@]?[a-zA-Z0-9""' _\.,-]*$");
 
         const string SassVarPrefix = "$";
+
+        private readonly IThemeVariablesService _themeVarService;
+        private readonly ICacheManager _cacheManager;
+        private readonly HttpContext _httpContext;
+
+        /// <param name="httpContext">The current request, or <c>null</c>. A style validation request (<c>?validate</c>) bypasses the cache.</param>
+        public ThemeVarsRepository(IThemeVariablesService themeVarService, ICacheManager cacheManager, HttpContext httpContext)
+        {
+            _themeVarService = themeVarService;
+            _cacheManager = cacheManager;
+            _httpContext = httpContext;
+        }
 
         public string GetPreprocessorCss(string extension, string themeName, int storeId)
         {
@@ -59,8 +71,7 @@ namespace SmartStore.Web.Framework.Theming
 
         internal virtual ExpandoObject GetRawVariables(string themeName, int storeId)
         {
-            // we need the Asp.Net cache here in order to define cacheKey dependencies
-            bool validationMode = ThemeHelper.IsStyleValidationRequest();
+            bool validationMode = ThemeHelper.IsStyleValidationRequest(_httpContext);
 
             if (validationMode)
             {
@@ -69,18 +80,15 @@ namespace SmartStore.Web.Framework.Theming
             }
             else
             {
+                // FrameworkCacheConsumer evicts this key when a theme variable of the theme and store changes.
                 string cacheKey = FrameworkCacheConsumer.BuildThemeVarsCacheKey(themeName, storeId);
-                return HttpRuntime.Cache.GetOrAdd(cacheKey, () =>
-                {
-                    return GetRawVariablesCore(themeName, storeId);
-                });
+                return _cacheManager.Get(cacheKey, () => GetRawVariablesCore(themeName, storeId));
             }
         }
 
         private ExpandoObject GetRawVariablesCore(string themeName, int storeId)
         {
-            var themeVarService = EngineContext.Current.Resolve<IThemeVariablesService>();
-            return themeVarService.GetThemeVariables(themeName, storeId) ?? new ExpandoObject();
+            return _themeVarService.GetThemeVariables(themeName, storeId) ?? new ExpandoObject();
         }
 
         private string Transform(IDictionary<string, string> parameters)

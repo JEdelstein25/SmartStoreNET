@@ -1,11 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.WebPages;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
-using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Themes;
@@ -14,9 +17,28 @@ using SmartStore.Services.Cms;
 
 namespace SmartStore.Web.Framework.Theming
 {
-    public abstract class WebViewPage<TModel> : System.Web.Mvc.WebViewPage<TModel>
+    /// <summary>
+    /// The base page of the app's, themes' and plugins' views: <c>@inherits SmartStore.Web.Framework.Theming.WebViewPage&lt;TModel&gt;</c>
+    /// in a <c>_ViewImports.cshtml</c>.
+    /// </summary>
+    public abstract class WebViewPage<TModel> : RazorPage<TModel>
     {
-        private WebViewPageHelper _helper;
+        private WebViewPageHelper _helperInstance;
+
+        private WebViewPageHelper _helper
+        {
+            get
+            {
+                if (_helperInstance == null)
+                {
+                    // One helper per request (lifetime scope), initialized with the first view that renders.
+                    _helperInstance = ViewContext.HttpContext.RequestServices.GetRequiredService<WebViewPageHelper>();
+                    _helperInstance.Initialize(ViewContext);
+                }
+
+                return _helperInstance;
+            }
+        }
 
         protected string CurrentPageType => _helper.CurrentPageType;
 
@@ -58,59 +80,27 @@ namespace SmartStore.Web.Framework.Theming
 
         public ILinkResolver LinkResolver => _helper.LinkResolver;
 
-        public override void InitHelpers()
+        public IHtmlContent RenderWrappedSection(string name, object wrapperHtmlAttributes)
         {
-            base.InitHelpers();
-
-            _helper = EngineContext.Current.Resolve<WebViewPageHelper>();
-            _helper.Initialize(this.ViewContext);
-        }
-
-        public HelperResult RenderWrappedSection(string name, object wrapperHtmlAttributes)
-        {
-            Action<TextWriter> action = delegate (TextWriter tw)
+            if (!IsSectionDefined(name))
             {
-                var htmlAttributes = HtmlHelper.AnonymousObjectToHtmlAttributes(wrapperHtmlAttributes);
-                var tagBuilder = new TagBuilder("div");
-                tagBuilder.MergeAttributes(htmlAttributes);
-
-                var section = this.RenderSection(name, false);
-                if (section != null)
-                {
-                    tw.Write(tagBuilder.ToString(TagRenderMode.StartTag));
-                    section.WriteTo(tw);
-                    tw.Write(tagBuilder.ToString(TagRenderMode.EndTag));
-                }
-            };
-            return new HelperResult(action);
-        }
-
-        public HelperResult RenderSection(string sectionName, Func<object, HelperResult> defaultContent)
-        {
-            return this.IsSectionDefined(sectionName) ? this.RenderSection(sectionName) : defaultContent(new object());
-        }
-
-        public override string Layout
-        {
-            get
-            {
-                var layout = base.Layout;
-
-                if (!string.IsNullOrEmpty(layout))
-                {
-                    var filename = System.IO.Path.GetFileNameWithoutExtension(layout);
-                    ViewEngineResult viewResult = System.Web.Mvc.ViewEngines.Engines.FindView(this.ViewContext.Controller.ControllerContext, filename, "");
-
-                    if (viewResult.View != null && viewResult.View is RazorView)
-                    {
-                        layout = (viewResult.View as RazorView).ViewPath;
-                    }
-                }
-
-                return layout;
+                return HtmlString.Empty;
             }
-            set => base.Layout = value;
+
+            var tagBuilder = new TagBuilder("div");
+            tagBuilder.MergeAttributes(HtmlHelper.AnonymousObjectToHtmlAttributes(wrapperHtmlAttributes));
+            tagBuilder.InnerHtml.AppendHtml(RenderSection(name, false));
+
+            return tagBuilder;
         }
+
+        public IHtmlContent RenderSection(string sectionName, Func<object, IHtmlContent> defaultContent)
+        {
+            return IsSectionDefined(sectionName) ? RenderSection(sectionName) : defaultContent(new object());
+        }
+
+        // The former Layout override resolved "_Layout" through the theme-aware view engine.
+        // ASP.NET Core's view engine finds a layout name through ThemeViewLocationExpander itself.
 
         /// <summary>
         /// Gets the manifest of the current active theme

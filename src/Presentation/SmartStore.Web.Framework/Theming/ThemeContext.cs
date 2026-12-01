@@ -1,5 +1,5 @@
-﻿using System.Linq;
-using System.Web;
+using System.Linq;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Themes;
@@ -17,8 +17,7 @@ namespace SmartStore.Web.Framework.Theming
         private readonly IGenericAttributeService _genericAttributeService;
         private readonly ThemeSettings _themeSettings;
         private readonly IThemeRegistry _themeRegistry;
-        private readonly IMobileDeviceHelper _mobileDeviceHelper;
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private bool _themeIsCached;
         private string _cachedThemeName;
@@ -31,17 +30,17 @@ namespace SmartStore.Web.Framework.Theming
             IGenericAttributeService genericAttributeService,
             ThemeSettings themeSettings,
             IThemeRegistry themeRegistry,
-            IMobileDeviceHelper mobileDeviceHelper,
-            HttpContextBase httpContext)
+            IHttpContextAccessor httpContextAccessor)
         {
-            this._workContext = workContext;
-            this._storeContext = storeContext;
-            this._genericAttributeService = genericAttributeService;
-            this._themeSettings = themeSettings;
-            this._themeRegistry = themeRegistry;
-            this._mobileDeviceHelper = mobileDeviceHelper;
-            this._httpContext = httpContext;
+            _workContext = workContext;
+            _storeContext = storeContext;
+            _genericAttributeService = genericAttributeService;
+            _themeSettings = themeSettings;
+            _themeRegistry = themeRegistry;
+            _httpContextAccessor = httpContextAccessor;
         }
+
+        private HttpContext HttpContext => _httpContextAccessor.HttpContext;
 
         public string WorkingThemeName
         {
@@ -59,7 +58,7 @@ namespace SmartStore.Web.Framework.Theming
                 {
                     if (_themeSettings.SaveThemeChoiceInCookie)
                     {
-                        theme = _httpContext.GetUserThemeChoiceFromCookie();
+                        theme = HttpContext.GetUserThemeChoiceFromCookie();
                     }
                     else
                     {
@@ -91,7 +90,7 @@ namespace SmartStore.Web.Framework.Theming
                     if (isUserSpecific)
                     {
                         // the customer chosen theme does not exists (anymore). Invalidate it!
-                        _httpContext.SetUserThemeChoiceInCookie(null);
+                        HttpContext.SetUserThemeChoiceInCookie(null);
                         if (customer != null)
                         {
                             _genericAttributeService.SaveAttribute(customer, SystemCustomerAttributeNames.WorkingThemeName, string.Empty, _storeContext.CurrentStore.Id);
@@ -100,8 +99,8 @@ namespace SmartStore.Web.Framework.Theming
                 }
 
                 // cache theme
-                this._cachedThemeName = theme;
-                this._themeIsCached = true;
+                _cachedThemeName = theme;
+                _themeIsCached = true;
                 return theme;
             }
             set
@@ -112,7 +111,7 @@ namespace SmartStore.Web.Framework.Theming
                 if (value.HasValue() && !_themeRegistry.ThemeManifestExists(value))
                     return;
 
-                _httpContext.SetUserThemeChoiceInCookie(value.NullEmpty());
+                HttpContext.SetUserThemeChoiceInCookie(value.NullEmpty());
 
                 if (_workContext.CurrentCustomer != null)
                 {
@@ -120,67 +119,43 @@ namespace SmartStore.Web.Framework.Theming
                 }
 
                 // clear cache
-                this._themeIsCached = false;
+                _themeIsCached = false;
             }
         }
 
         public void SetRequestTheme(string theme)
         {
-            try
-            {
-                var dataTokens = _httpContext.Request.RequestContext.RouteData.DataTokens;
-                if (theme.HasValue())
-                {
-                    dataTokens[OverriddenThemeNameKey] = theme;
-                }
-                else if (dataTokens.ContainsKey(OverriddenThemeNameKey))
-                {
-                    dataTokens.Remove(OverriddenThemeNameKey);
-                }
+            // The request override lived in the route data tokens; HttpContext.Items is its per-request place now.
+            var items = HttpContext?.Items;
+            if (items == null)
+                return;
 
-                _currentTheme = null;
+            if (theme.HasValue())
+            {
+                items[OverriddenThemeNameKey] = theme;
             }
-            catch { }
+            else
+            {
+                items.Remove(OverriddenThemeNameKey);
+            }
+
+            _currentTheme = null;
         }
 
         public string GetRequestTheme()
         {
-            try
-            {
-                return (string)_httpContext.Request?.RequestContext?.RouteData?.DataTokens[OverriddenThemeNameKey];
-            }
-            catch
-            {
-                return null;
-            }
+            return HttpContext?.Items[OverriddenThemeNameKey] as string;
         }
 
         public void SetPreviewTheme(string theme)
         {
-            try
-            {
-                _httpContext.SetPreviewModeValue(OverriddenThemeNameKey, theme);
-                _currentTheme = null;
-            }
-            catch { }
+            HttpContext.SetPreviewModeValue(OverriddenThemeNameKey, theme);
+            _currentTheme = null;
         }
 
         public string GetPreviewTheme()
         {
-            try
-            {
-                var cookie = _httpContext.GetPreviewModeCookie(false);
-                if (cookie != null)
-                {
-                    return cookie.Values[OverriddenThemeNameKey];
-                }
-
-                return null;
-            }
-            catch
-            {
-                return null;
-            }
+            return HttpContext.GetPreviewModeValue(OverriddenThemeNameKey);
         }
 
         public ThemeManifest CurrentTheme
@@ -197,14 +172,12 @@ namespace SmartStore.Web.Framework.Theming
                     }
                     else
                     {
-                        _currentTheme = _themeRegistry.GetThemeManifest(this.WorkingThemeName);
+                        _currentTheme = _themeRegistry.GetThemeManifest(WorkingThemeName);
                     }
-
                 }
 
                 return _currentTheme;
             }
         }
-
     }
 }
