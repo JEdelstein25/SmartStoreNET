@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
-using System.Web.Hosting;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
+using SmartStore.Utilities;
 
 namespace SmartStore.Core
 {
@@ -21,7 +21,7 @@ namespace SmartStore.Core
             if (mergedData.MergedDataIgnore)
                 return defaultValue;
 
-            if (mergedData is BaseEntity && HostingEnvironment.IsHosted)
+            if (mergedData is BaseEntity && CommonHelper.IsHosted)
             {
                 // This is absolutely bad coding! But I don't see any alternatives.
                 // When the passed object is a (EF)-trackable entity,

@@ -2,9 +2,9 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.Web;
 using log4net.Core;
 using log4net.Util;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Utilities;
@@ -73,7 +73,11 @@ namespace SmartStore.Core.Logging
             var isAppInitialized = EngineContext.Current.IsFullyInitialized;
 
             // Don't knowingly run into exception
-            var httpRequest = isAppInitialized ? HttpContext.Current.SafeGetHttpRequest() : null;
+            HttpRequest httpRequest = null;
+            if (isAppInitialized && EngineContext.Current.ContainerManager.TryResolve(null, out IHttpContextAccessor httpContextAccessor))
+            {
+                httpRequest = httpContextAccessor.HttpContext?.Request;
+            }
 
             if (httpRequest == null)
             {
@@ -120,7 +124,7 @@ namespace SmartStore.Core.Logging
                             {
                                 props["Url"] = webHelper.GetThisPageUrl(true);
                                 props["Referrer"] = webHelper.GetUrlReferrer();
-                                props["HttpMethod"] = httpRequest?.HttpMethod;
+                                props["HttpMethod"] = httpRequest?.Method;
                                 props["Ip"] = webHelper.GetCurrentIpAddress();
                             }
                             catch { }
