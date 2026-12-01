@@ -26,8 +26,8 @@ namespace SmartStore.Web.Framework.Security
             if (filterContext.IsChildAction())
                 return;
 
-            // Prevent lockout
-            if (IsLocal(httpContext.Request))
+            // Prevent lockout. A request through a reverse proxy is not local (see HttpExtensions.IsLocal).
+            if (httpContext.Request.IsLocal())
                 return;
 
             var ipAddresses = httpContext.RequestServices.GetRequiredService<SecuritySettings>().AdminAreaAllowedIpAddresses;
@@ -37,13 +37,16 @@ namespace SmartStore.Web.Framework.Security
                 return;
             }
 
-            var webHelper = httpContext.RequestServices.GetRequiredService<IWebHelper>();
-            var curIpAddress = webHelper.GetCurrentIpAddress();
+            // The client's address: UseForwardedHeaders sets it from X-Forwarded-For of a trusted proxy. Not IWebHelper.GetCurrentIpAddress,
+            // which takes client-supplied headers such as X-Forwarded-For at face value.
+            var clientIp = Normalize(httpContext.Connection.RemoteIpAddress);
             foreach (var ip in ipAddresses)
             {
-                if (ip.Equals(curIpAddress, StringComparison.InvariantCultureIgnoreCase))
+                if (clientIp != null && IPAddress.TryParse(ip?.Trim(), out var allowed) && Normalize(allowed).Equals(clientIp))
                     return;
             }
+
+            var webHelper = httpContext.RequestServices.GetRequiredService<IWebHelper>();
 
             // Ensure that it's not the 'Access denied' page
             var accessDeniedUrl = webHelper.GetStoreLocation() + "admin/security/accessdenied";
@@ -53,15 +56,9 @@ namespace SmartStore.Web.Framework.Security
             }
         }
 
-        /// <summary>
-        /// Same check as the classic ASP.NET <c>HttpRequest.IsLocal</c>: the client is on loopback or on the server's own address.
-        /// </summary>
-        private static bool IsLocal(HttpRequest request)
+        private static IPAddress Normalize(IPAddress address)
         {
-            var connection = request.HttpContext.Connection;
-            var remote = connection.RemoteIpAddress;
-
-            return remote != null && (IPAddress.IsLoopback(remote) || remote.Equals(connection.LocalIpAddress));
+            return address != null && address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
         }
     }
 }
