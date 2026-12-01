@@ -13,6 +13,7 @@ namespace SmartStore.WebApi.Tests
     /// Maps "~/" to a temporary directory, so App_Data (Tenants/Default/InstalledPlugins.txt) is the tests' own
     /// and not SmartStore.Web's in the working tree, which a developer may have filled to run the store.
     /// </summary>
+    // Maps ~/ to a temporary directory; not the database GlobalSetup that other test projects use to report skipped database tests.
     [SetUpFixture]
     public class GlobalSetup
     {
