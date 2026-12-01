@@ -1,5 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<LanguageResourceModel>
-@using Telerik.Web.Mvc.UI;
+﻿@model GridModel<LanguageResourceModel>
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     ViewBag.Title = T("Admin.Configuration.Languages.Localization").Text;
@@ -39,12 +38,12 @@
 </div>   
 
 <div>
-	@(Html.Telerik().Grid<LanguageResourceModel>()
+	@(Html.SmartStore().Grid<LanguageResourceModel>()
 		.Name("resources-grid")
 		.DataKeys(x =>
 		{
+			// One data key: the language id goes with the URLs below.
 			x.Add(y => y.Id).RouteKey("Id");
-			x.Add(y => y.LanguageId).RouteKey("languageId");
 		})
 		.Columns(columns =>
 		{
@@ -53,12 +52,13 @@
 				.ReadOnly()
 				.Filterable(false);
 			columns.Bound(x => x.ResourceName).Width("30%");
-			columns.Bound(x => x.ResourceValue).EditorTemplateName("MultilineText").Width("60%");
+			// The new grid gives the command column no room when the other columns take 100%.
+			columns.Bound(x => x.ResourceValue).Width("40%");
 			columns.Command(commands =>
 			{
 				commands.Edit().Localize(T);
 				commands.Delete().Localize(T);
-			});
+			}).Width("20%");
 
 		})
 		.ToolBar(x => x.Insert())
@@ -67,13 +67,13 @@
 			x.Mode(GridEditMode.InLine);
 		})
 		.Filterable()
-		.Pageable(settings => settings.PageSize(gridPageSize).Total(Model.Total).Position(GridPagerPosition.Both))
+		.Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
 		.DataBinding(dataBinding =>
 		{
-			dataBinding.Ajax().Select("Resources", "Language")
-				.Update("ResourceUpdate", "Language")
-				.Delete("ResourceDelete", "Language")
-				.Insert("ResourceAdd", "Language", new { id = ViewBag.LanguageId });
+			dataBinding.Ajax().Select("Resources", "Language", new { languageId = ViewBag.LanguageId })
+				.Update("ResourceUpdate", "Language", new { languageId = ViewBag.LanguageId })
+				.Delete("ResourceDelete", "Language", new { languageId = ViewBag.LanguageId })
+				.Insert("ResourceAdd", "Language", new { id = ViewBag.LanguageId, languageId = ViewBag.LanguageId });
 		})
 		.EnableCustomBinding(true)
 		.PreserveGridState()
@@ -84,7 +84,7 @@
 <script>
     function onResourceEdit(e) {
         if (e.mode == "insert") {
-            $(e.form).find("td:first").html("@ViewBag.LanguageName");
+            $(e.row).find(".tabulator-cell").first().text("@ViewBag.LanguageName");
         }
     }
     function Grid_onError(e) {

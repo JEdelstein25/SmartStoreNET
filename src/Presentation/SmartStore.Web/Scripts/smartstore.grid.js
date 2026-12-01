@@ -319,13 +319,15 @@
             var holder = document.createElement('div');
             holder.className = 'sm-grid-commands';
 
-            function button(cssClass, text, handler, attrs) {
+            function button(cssClass, text, handler, attrs, bubble) {
                 var btn = $('<button type="button" class="btn btn-sm"></button>')
                     .addClass(cssClass)
                     .text(text || '')
                     .on('click', function (e) {
                         e.preventDefault();
-                        e.stopPropagation();
+                        if (!bubble) {
+                            e.stopPropagation();
+                        }
                         handler();
                     });
                 if (attrs) btn.attr(attrs);
@@ -348,9 +350,10 @@
                 }
                 else {
                     // Custom command: the button has the class grid-cmd-{name} and raises the command event.
+                    // Its click bubbles, as with Telerik, to the views' delegated handlers: $(grid).on('click', '.grid-cmd-{name}', ...).
                     button('btn-secondary grid-cmd-' + cmd.name, cmd.text || cmd.name, function () {
                         self.raise('command', { name: cmd.name, dataItem: row.getData(), row: row.getElement() });
-                    }, cmd.attrs);
+                    }, cmd.attrs, true);
                 }
             });
 

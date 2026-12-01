@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -35,6 +37,16 @@ namespace SmartStore.Web.Framework.Tests.WebApi
             using var reader = new StreamReader(Request.Body);
             var body = await reader.ReadToEndAsync();
             return Content(User.Identity.Name + "|" + body);
+        }
+
+        [HttpPost("upload"), WebApiAuthenticate(Permission = WebApiAuthenticationTests.GrantedPermission)]
+        public async Task<IActionResult> Upload()
+        {
+            // Authentication hashed the body through the buffering stream and rewound it.
+            var fileBacked = Request.Body is FileBufferingReadStream buffered && !buffered.InMemory;
+            var position = Request.Body.Position;
+            var md5 = Convert.ToBase64String(await MD5.HashDataAsync(Request.Body));
+            return Content($"{fileBacked}|{position}|{Request.Body.Length}|{md5}");
         }
 
         [HttpGet("denied"), WebApiAuthenticate(Permission = WebApiAuthenticationTests.DeniedPermission)]
@@ -124,11 +136,16 @@ namespace SmartStore.Web.Framework.Tests.WebApi
         /// </summary>
         private HttpRequestMessage CreateSignedRequest(HttpMethod method, string signedUrl, string body = null, bool sendContentMd5 = true)
         {
+            return CreateSignedRequest(method, signedUrl, body == null ? null : Encoding.UTF8.GetBytes(body), sendContentMd5);
+        }
+
+        private HttpRequestMessage CreateSignedRequest(HttpMethod method, string signedUrl, byte[] body, bool sendContentMd5 = true)
+        {
             // Each request needs a newer timestamp than the last, or the replay check refuses it.
             _timestamp = _timestamp.AddSeconds(1);
             var timestamp = _timestamp.ToString("o");
 
-            var contentMd5 = body == null ? "" : Convert.ToBase64String(MD5.HashData(Encoding.UTF8.GetBytes(body)));
+            var contentMd5 = body == null ? "" : Convert.ToBase64String(MD5.HashData(body));
             const string accept = "application/json";
 
             var message = string.Join("\n", method.Method.ToLower(), contentMd5, accept, signedUrl.ToLower(), timestamp, PublicKey);
@@ -142,7 +159,8 @@ namespace SmartStore.Web.Framework.Tests.WebApi
 
             if (body != null)
             {
-                request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+                request.Content = new ByteArrayContent(body);
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
                 if (sendContentMd5)
                 {
                     request.Content.Headers.TryAddWithoutValidation("Content-MD5", contentMd5);
@@ -166,6 +184,21 @@ namespace SmartStore.Web.Framework.Tests.WebApi
             Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("api-user|{\"Name\":\"Shoe\"}"));
             Assert.That(Header(response, "SmartStore-Net-Api-CustomerId"), Is.EqualTo("5"));
             Assert.That(response.Headers.CacheControl?.NoCache, Is.True);
+        }
+
+        [Test]
+        public async Task Large_signed_body_is_hashed_from_the_file_buffer()
+        {
+            // Above EnableBuffering's 30 KB memory threshold, so the body spills to a temporary file
+            // instead of being copied into a buffer of its size.
+            var body = new byte[3 * 1024 * 1024 + 11];
+            new Random(42).NextBytes(body);
+            var md5 = Convert.ToBase64String(MD5.HashData(body));
+
+            var response = await _client.SendAsync(CreateSignedRequest(HttpMethod.Post, "http://localhost/api/test/upload", body));
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), Header(response, "SmartStore-Net-Api-HmacResultDesc"));
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo($"True|0|{body.Length}|{md5}"));
         }
 
         [Test]

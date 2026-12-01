@@ -1,5 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<CurrencyModel>
-@using Telerik.Web.Mvc.UI
+﻿@model GridModel<CurrencyModel>
 @using SmartStore.Core.Domain.Directory;
 @{
 	ViewBag.Title = T("Admin.Configuration.Currencies").Text;
@@ -34,14 +33,14 @@
 
 	@(Html.SmartStore().TabStrip().Name("currency-tabs").Style(TabsStyle.Material).Items(x =>
 	{
-		x.Add().Text(T("Admin.Configuration.Currencies").Text).Content(TabList()).Selected(true);
+		x.Add().Text(T("Admin.Configuration.Currencies").Text).Content(Helper(TabList)).Selected(true);
 
 		if (rates != null)
 		{
-			x.Add().Text(T("Admin.Configuration.Currencies.LiveRates").Text).Content(TabLiveRates());
+			x.Add().Text(T("Admin.Configuration.Currencies.LiveRates").Text).Content(Helper(TabLiveRates));
 		}
 
-		x.Add().Text(T("Common.Options").Text).Content(TabOptions());
+		x.Add().Text(T("Common.Options").Text).Content(Helper(TabOptions));
 
 		//generate an event
 		EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "currency-config", this.Html, this.Model));
@@ -49,7 +48,8 @@
 
 }
 
-@helper TabOptions()
+@functions {
+void TabOptions()
 {
 	bool autoUpdateEnabled = ViewBag.AutoUpdateEnabled ?? false;
 
@@ -76,22 +76,31 @@
 		</tr>
 	</table>
 }
+}
 
-@helper TabList()
+@functions {
+void TabList()
 {
+<text>
 	<div>
-		@(Html.Telerik().Grid<CurrencyModel>()
+		@(Html.SmartStore().Grid<CurrencyModel>()
 				.Name("currencies-grid")
-				.BindTo(Model.Data)
+				.BindTo(Model.Data.Cast<CurrencyModel>())
 				.Columns(columns =>
 				{
+					// Client template of Html.LabeledCurrencyName: the new grid renders rows on the client only.
 					columns.Bound(x => x.Name)
-						.Template(x => Html.LabeledCurrencyName(x.Id, x.Name, x.IsPrimaryStoreCurrency, x.IsPrimaryExchangeRateCurrency));
+						.ClientTemplate(
+							"<# if (IsPrimaryStoreCurrency) { #><span class='badge badge-warning<#= IsPrimaryExchangeRateCurrency ? \"\" : \" mr-1\" #>'>" + T("Admin.Configuration.Currencies.Fields.IsPrimaryStoreCurrency").Text + "</span><# } #>" +
+							"<# if (IsPrimaryExchangeRateCurrency) { #><span class='badge badge-info mr-1'>" + T("Admin.Configuration.Currencies.Fields.IsPrimaryExchangeRateCurrency").Text + "</span><# } #>" +
+							"<a href=\"" + Url.Content("~/Admin/Currency/Edit/") + "<#= Id #>\" title=\"<#: Name #>\"><#: Name #></a>")
+						// Grid cells do not wrap; the badges would push the name out of the cell.
+						.HtmlAttributes(new { @class = "text-wrap" });
 					columns.Bound(x => x.CurrencyCode)
 						.Centered()
 						.Width(160);
 					columns.Bound(x => x.Published)
-						.Template(item => Html.SymbolForBool(item.Published))
+						.ClientTemplate(Html.SymbolForBool("Published"))
 						.Centered()
 						.Width(160);
 					columns.Bound(x => x.Rate)
@@ -99,28 +108,27 @@
 						.Format("{0:0.00000}")
 						.Width(160);
 					columns.Bound(x => x.LimitedToStores)
-						.Template(item => Html.SymbolForBool(item.LimitedToStores))
+						.ClientTemplate(Html.SymbolForBool("LimitedToStores"))
 						.Centered()
 						.Width(180);
 					columns.Bound(x => x.DomainEndings);
 				})
 		)
 	</div>
+</text>
+}
 }
 
-@helper TabLiveRates()
+@functions {
+void TabLiveRates()
 {
 	List<ExchangeRate> rates = ViewBag.Rates;
 
 	if (rates != null)
 	{
 		<div>
-			@{
-				Func<string, string> headerTemplate = (caption) => "<span class=\"t-link\">{0}</span>".FormatInvariant(caption);
-				Func<ExchangeRate, object, string> rowTemplate = (rate, value) => "<span class='{0}'>{1}</span>".FormatInvariant(rate.IsStoreCurrency ? "" : "muted", value);
-			}
-
-			@(Html.Telerik().Grid<ExchangeRate>()
+			@* Rates of currencies the store does not have are muted (onRateRowDataBound). *@
+			@(Html.SmartStore().Grid<ExchangeRate>()
 				.Name("rate-grid")
 				.DataKeys(x =>
 				{
@@ -130,31 +138,38 @@
 				.Columns(columns =>
 				{
 					columns.Bound(x => x.Name)
-						.HeaderTemplate(headerTemplate(T("Admin.Configuration.Currencies.Fields.Name")))
-						.Template(x => rowTemplate(x, x.Name));
+						.Title(T("Admin.Configuration.Currencies.Fields.Name").Text);
 					columns.Bound(x => x.CurrencyCode)
 						.Centered()
-						.HeaderTemplate(headerTemplate(T("Admin.Configuration.Currencies.Fields.CurrencyCode")))
-						.Template(x => rowTemplate(x, x.CurrencyCode));
+						.Title(T("Admin.Configuration.Currencies.Fields.CurrencyCode").Text);
 					columns.Bound(x => x.UpdatedOn)
 						.Centered()
-						.HeaderTemplate(headerTemplate(T("Admin.Common.Updated")))
-						.Template(x => rowTemplate(x, x.UpdatedOn.RelativeFormat(true, "f")));
+						.Title(T("Admin.Common.Updated").Text)
+						.ClientTemplate("<#= UpdatedOn ? new Date(UpdatedOn).toLocaleString() : '' #>")
+						.HtmlAttributes(new { @class = "text-wrap" });
 					columns.Bound(x => x.Rate)
 						.RightAlign()
-						.HeaderTemplate(headerTemplate(T("Admin.Configuration.Currencies.Fields.Rate")))
-						.Template(x => rowTemplate(x, x.Rate.ToString("0.00000")));
-					columns.Bound(x => x)
+						.Format("{0:0.00000}")
+						.Title(T("Admin.Configuration.Currencies.Fields.Rate").Text);
+					columns.Template()
 						.Centered()
 						.Filterable(false)
-						.HeaderTemplate(headerTemplate(T("Admin.Configuration.Currencies.ApplyRate")))
-						.Template(x => Html.ActionLink(T("Admin.Configuration.Currencies.ApplyRate").Text, "ApplyRate",
-							new { rate = x.Rate, currencyCode = x.CurrencyCode },
-							new { @class = x.IsStoreCurrency ? "t-button t-grid-edit" : "hide" }))
+						.Title(T("Admin.Configuration.Currencies.ApplyRate").Text)
+						.ClientTemplate(
+							"<# if (IsStoreCurrency) { #><a class='btn btn-secondary btn-sm' href='" + Url.Action("ApplyRate", "Currency") +
+							"?rate=<#= encodeURIComponent(Rate) #>&currencyCode=<#= encodeURIComponent(CurrencyCode) #>'>" + T("Admin.Configuration.Currencies.ApplyRate").Text + "</a><# } #>")
 						.HtmlAttributes(new { align = "right", @class = "omega" });
 				})
+				.ClientEvents(events => events.OnRowDataBound("onRateRowDataBound"))
 				.EnableCustomBinding(true)
 			)
 		</div>
+
+		<script>
+			function onRateRowDataBound(e) {
+				$(e.row).toggleClass('muted', !e.dataItem.IsStoreCurrency);
+			}
+		</script>
 	}
+}
 }

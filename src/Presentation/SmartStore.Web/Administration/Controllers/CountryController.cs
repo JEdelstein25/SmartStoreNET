@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Directory;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Security;
@@ -13,7 +15,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -100,24 +102,25 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Country.Read)]
         public ActionResult CountryList(GridCommand command)
         {
-            var model = new GridModel<CountryModel>();
+            var rows = _countryService.GetAllCountries(true)
+                .Select(x => x.ToModel())
+                .ForCommand(command)
+                .ToList();
 
-            var countries = _countryService.GetAllCountries(true);
-
-            model.Data = countries.Select(x => x.ToModel());
-            model.Total = countries.Count;
-
-            return new JsonResult
+            var model = new GridModel<CountryModel>
             {
-                Data = model
+                Data = rows.PagedForCommand(command).ToList(),
+                Total = rows.Count
             };
+
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Country.Update)]
         public ActionResult CountryUpdate(CountryModel model, GridCommand command)
         {
@@ -135,7 +138,7 @@ namespace SmartStore.Admin.Controllers
             return CountryList(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Country.Delete)]
         public ActionResult CountryDelete(int id, GridCommand command)
         {
@@ -170,7 +173,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Country.Create)]
-        public ActionResult Create(CountryModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(CountryModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -213,7 +216,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Country.Update)]
-        public ActionResult Edit(CountryModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(CountryModel model, bool continueEditing, IFormCollection form)
         {
             var country = _countryService.GetCountryById(model.Id);
             if (country == null)
@@ -271,22 +274,22 @@ namespace SmartStore.Admin.Controllers
 
         #region States / provinces
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Country.Read)]
         public ActionResult States(int countryId, GridCommand command)
         {
-            var model = new GridModel<StateProvinceModel>();
+            var rows = _stateProvinceService.GetStateProvincesByCountryId(countryId, true)
+                .Select(x => x.ToModel())
+                .ForCommand(command)
+                .ToList();
 
-            var states = _stateProvinceService.GetStateProvincesByCountryId(countryId, true)
-                .Select(x => x.ToModel());
-
-            model.Data = states;
-            model.Total = states.Count();
-
-            return new JsonResult
+            var model = new GridModel<StateProvinceModel>
             {
-                Data = model
+                Data = rows.PagedForCommand(command).ToList(),
+                Total = rows.Count
             };
+
+            return Json(model);
         }
 
         [Permission(Permissions.Configuration.Country.Update)]
@@ -373,7 +376,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Country.Update)]
         public ActionResult StateDelete(int id, GridCommand command)
         {
@@ -390,7 +393,7 @@ namespace SmartStore.Admin.Controllers
             return States(countryId, command);
         }
 
-        [AcceptVerbs(HttpVerbs.Get)]
+        [HttpGet]
         public ActionResult GetStatesByCountryId(string countryId, bool? addEmptyStateIfRequired, bool? addAsterisk)
         {
             // permission validation is not required here
@@ -407,7 +410,7 @@ namespace SmartStore.Admin.Controllers
             if (addAsterisk.HasValue && addAsterisk.Value)
                 result.Insert(0, new { id = 0, name = "*" });
 
-            return Json(result, JsonRequestBehavior.AllowGet);
+            return Json(result);
         }
 
         #endregion
