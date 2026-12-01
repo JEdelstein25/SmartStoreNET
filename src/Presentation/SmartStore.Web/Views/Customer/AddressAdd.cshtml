@@ -1,4 +1,4 @@
-﻿@model CustomerAddressEditModel
+@model CustomerAddressEditModel
 
 @using SmartStore.Web.Models.Customer;
 
@@ -12,10 +12,8 @@
 
 @using (Html.BeginForm())
 {
-	var dataDictAddress = new ViewDataDictionary();
+	var dataDictAddress = new ViewDataDictionary(ViewData);
 	dataDictAddress["breakpoint"] = "lg";
-	//Merge ModelState (required for validation)
-	dataDictAddress.ModelState.Merge(ViewData.ModelState);
 	dataDictAddress.TemplateInfo.HtmlFieldPrefix = "Address";
 	Html.RenderPartial("_CreateOrUpdateAddress", Model.Address, dataDictAddress);
 

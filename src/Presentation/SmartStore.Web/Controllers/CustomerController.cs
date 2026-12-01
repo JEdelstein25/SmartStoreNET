@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SmartStore.Web.Infrastructure;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
@@ -767,7 +769,7 @@ namespace SmartStore.Web.Controllers
 
                                 var redirectUrl = Url.RouteUrl("RegisterResult", new { resultId = (int)UserRegistrationType.Standard });
                                 if (returnUrl.HasValue())
-                                    redirectUrl = _webHelper.ModifyQueryString(redirectUrl, "returnUrl=" + HttpUtility.UrlEncode(returnUrl), null);
+                                    redirectUrl = _webHelper.ModifyQueryString(redirectUrl, "returnUrl=" + System.Net.WebUtility.UrlEncode(returnUrl), null);
                                 return Redirect(redirectUrl);
                             }
                         default:
@@ -945,7 +947,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult Info()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -961,7 +963,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!IsCurrentUserRegistered())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var customer = _workContext.CurrentCustomer;
@@ -1133,7 +1135,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult Addresses()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1152,10 +1154,10 @@ namespace SmartStore.Web.Controllers
         public ActionResult AddressDelete(int id)
         {
             if (id < 1)
-                return HttpNotFound();
+                return NotFound();
 
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1176,7 +1178,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult AddressAdd()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1191,7 +1193,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult AddressAdd(CustomerAddressEditModel model)
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1222,10 +1224,10 @@ namespace SmartStore.Web.Controllers
         public ActionResult AddressEdit(int id)
         {
             if (id < 1)
-                return HttpNotFound();
+                return NotFound();
 
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
             //find address (ensure that it belongs to the current customer)
@@ -1244,7 +1246,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult AddressEdit(CustomerAddressEditModel model, int id)
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
             //find address (ensure that it belongs to the current customer)
@@ -1274,7 +1276,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!IsCurrentUserRegistered())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var ordersPageIndex = Math.Max((page ?? 0) - 1, 0);
@@ -1289,16 +1291,16 @@ namespace SmartStore.Web.Controllers
 
         [HttpPost, ActionName("Orders")]
         [FormValueRequired(FormValueRequirement.StartsWith, "cancelRecurringPayment")]
-        public ActionResult CancelRecurringPayment(FormCollection form)
+        public ActionResult CancelRecurringPayment(IFormCollection form)
         {
             if (!IsCurrentUserRegistered())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             // Get recurring payment identifier.
             var recurringPaymentId = 0;
-            foreach (var formValue in form.AllKeys)
+            foreach (var formValue in form.Keys)
             {
                 if (formValue.StartsWith("cancelRecurringPayment", StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -1334,7 +1336,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult ReturnRequests()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = new CustomerReturnRequestsModel();
             var customer = _workContext.CurrentCustomer;
@@ -1376,7 +1378,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult DownloadableProducts()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1429,7 +1431,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult UserAgreement(Guid id /* orderItemId */, string fileVersion = "")
         {
             if (id == Guid.Empty)
-                return HttpNotFound();
+                return NotFound();
 
             var orderItem = _orderService.GetOrderItemByGuid(id);
             if (orderItem == null)
@@ -1461,7 +1463,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult RewardPoints()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (!_rewardPointsSettings.Enabled)
                 return RedirectToAction("Info");
@@ -1495,7 +1497,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult ChangePassword()
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = new ChangePasswordModel();
             return View(model);
@@ -1506,7 +1508,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult ChangePassword(ChangePasswordModel model)
         {
             if (!IsCurrentUserRegistered())
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var customer = _workContext.CurrentCustomer;
 
@@ -1541,7 +1543,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!IsCurrentUserRegistered())
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (!_customerSettings.AllowCustomersToUploadAvatars)
@@ -1568,7 +1570,7 @@ namespace SmartStore.Web.Controllers
                 if (IsCurrentUserRegistered() && _customerSettings.AllowCustomersToUploadAvatars)
                 {
                     var customer = _workContext.CurrentCustomer;
-                    var uploadedFile = Request.Files["file[0]"].ToPostedFileResult();
+                    var uploadedFile = Request.Form.Files["file[0]"]?.ToPostedFileResult();
 
                     if (uploadedFile != null && uploadedFile.FileName.HasValue())
                     {
@@ -1788,9 +1790,9 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, ActionName("ForumSubscriptions")]
-        public ActionResult ForumSubscriptionsPOST(FormCollection formCollection)
+        public ActionResult ForumSubscriptionsPOST(IFormCollection formCollection)
         {
-            foreach (var key in formCollection.AllKeys)
+            foreach (var key in formCollection.Keys)
             {
                 var value = formCollection[key];
 
@@ -1815,7 +1817,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult DeleteForumSubscription(int id)
         {
             if (id < 1)
-                return HttpNotFound();
+                return NotFound();
 
             var forumSubscription = _forumService.GetSubscriptionById(id);
             if (forumSubscription != null && forumSubscription.CustomerId == _workContext.CurrentCustomer.Id)
@@ -1870,9 +1872,9 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, ActionName("BackInStockSubscriptions")]
-        public ActionResult BackInStockSubscriptionsPOST(FormCollection formCollection)
+        public ActionResult BackInStockSubscriptionsPOST(IFormCollection formCollection)
         {
-            foreach (var key in formCollection.AllKeys)
+            foreach (var key in formCollection.Keys)
             {
                 var value = formCollection[key];
 
