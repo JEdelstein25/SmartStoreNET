@@ -39,6 +39,7 @@
     <Project Path="Tests/SmartStore.FacebookAuth.Tests/SmartStore.FacebookAuth.Tests.csproj" />
     <Project Path="Tests/SmartStore.Web.Tests/SmartStore.Web.Tests.csproj" />
     <Project Path="Tests/SmartStore.Admin.Tests/SmartStore.Admin.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Clickatell.Tests/SmartStore.Clickatell.Tests.csproj" />
   </Folder>
   <Folder Name="/Tools/">
     <Project Path="Tools/SmartStore.Packager/SmartStore.Packager.csproj" />
