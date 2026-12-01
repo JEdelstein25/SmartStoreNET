@@ -8,6 +8,7 @@ using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -18,6 +19,8 @@ using NUnit.Framework;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Infrastructure;
+using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Core.Plugins;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
@@ -40,6 +43,35 @@ namespace SmartStore.Web.Framework.Tests.Filters
     public class FilterTestPlainController : Controller
     {
         public IActionResult Index() => Content("");
+    }
+
+    public class FilterTestCheckoutController : SmartController
+    {
+        public IActionResult PaymentMethod() => Content("");
+
+        public IActionResult Completed() => Content("");
+    }
+
+    /// <summary>Marks the response of each action it runs on.</summary>
+    public class FilterTestActionFilter : IActionFilter
+    {
+        public void OnActionExecuting(ActionExecutingContext context)
+            => context.HttpContext.Response.Headers["X-Filter"] = "action";
+
+        public void OnActionExecuted(ActionExecutedContext context) { }
+    }
+
+    /// <summary>Registers filters as a plugin does: its registrar runs after the framework's.</summary>
+    public class FilterTestPluginRegistrar : IDependencyRegistrar
+    {
+        public void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
+        {
+            builder.RegisterType<FilterTestActionFilter>()
+                .AsActionFilterFor<FilterTestCheckoutController>(x => x.PaymentMethod())
+                .InstancePerLifetimeScope();
+        }
+
+        public int Order => 100;
     }
 
     [TestFixture]
@@ -113,6 +145,20 @@ namespace SmartStore.Web.Framework.Tests.Filters
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError), body);
             Assert.That(body, Does.Contain("\"error\":true").And.Contain("boom"));
+        }
+
+        [Test]
+        public async Task Filter_registered_for_an_action_runs_only_on_that_action()
+        {
+            var client = _app.GetTestClient();
+
+            var registered = await client.GetAsync("/FilterTestCheckout/PaymentMethod");
+            var other = await client.GetAsync("/FilterTestCheckout/Completed");
+
+            Assert.That(registered.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(registered.Headers.TryGetValues("X-Filter", out var values) ? values : null, Is.EqualTo(new[] { "action" }));
+            Assert.That(other.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(other.Headers.Contains("X-Filter"), Is.False);
         }
 
         [Test]
