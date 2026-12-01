@@ -84,7 +84,20 @@
 
         $.each(opts.columns, function (i, col) {
             if (col.template) {
-                col.compiledTemplate = _.template(col.template, templateSettings);
+                var render = _.template(col.template, templateSettings);
+
+                // Underscore writes <#: #> through _.escape, which underscore.mixins.js replaces with a quote stripper,
+                // so HTML-encode with escapeHtml while the template renders.
+                col.compiledTemplate = function (data) {
+                    var escape = _.escape;
+                    _.escape = escapeHtml;
+                    try {
+                        return render(data);
+                    }
+                    finally {
+                        _.escape = escape;
+                    }
+                };
             }
         });
 
