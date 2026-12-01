@@ -34,12 +34,11 @@
 
   <!--
     NOT YET PORTED. Storefront code that still targets MVC 5 / System.Web. Each task of section #17 that ports a part
-    removes its lines here: #71 (bundles), #73 to #77 (controllers and views).
+    removes its lines here: #73 to #77 (controllers and views).
   -->
   <ItemGroup>
     <Compile Remove="Controllers/**" />
     <Compile Include="Controllers/InstallController.cs" />
-    <Compile Remove="Infrastructure/DefaultBundles.cs" />
     <Content Remove="Views/**/*.cshtml" />
     <Content Include="Views/_ViewImports.cshtml;Views/Install/**/*.cshtml" />
     <None Include="Views/**/*.cshtml" Exclude="Views/_ViewImports.cshtml;Views/Install/**/*.cshtml" CopyToPublishDirectory="PreserveNewest" />
