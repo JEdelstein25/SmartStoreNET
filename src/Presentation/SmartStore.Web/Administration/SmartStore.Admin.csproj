@@ -30,13 +30,12 @@
   -->
   <ItemGroup>
     <!-- Models used by the shared code below. -->
-    <Compile Remove="MappingExtensions.cs" /> <!-- maps to the models of every task; shrink it as the models are ported -->
+    <Compile Remove="MappingExtensions.cs" /> <!-- maps to the models of every task; move a ported model's region into MappingExtensions.{ModelFolder}.cs -->
     <Compile Remove="Extensions/HtmlHelperExtensions.cs" /> <!-- #65: ProviderList needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
     <Content Remove="Views/Shared/Partials/Navbar.cshtml" /> <!-- #65: needs Models/Common; rendered by CommonController.Navbar -->
     <Content Remove="Views/Shared/EditorTemplates/Address.cshtml" /> <!-- #65: needs Models/Common -->
-    <Content Remove="Views/Shared/EditorTemplates/ModelTree.cshtml" /> <!-- #58: Telerik TreeView, port to Web.Framework's TreeView -->
 
     <!-- #59 Product editing -->
     <Compile Remove="Controllers/ProductController.cs" />
@@ -125,14 +124,13 @@
     <Content Remove="Views/Discount/**" />
     <Content Remove="Views/Widget/**" />
 
-    <!-- #64 Configuration (#58 ports QuantityUnit) -->
+    <!-- #64 Configuration (#58 ported QuantityUnit, the reference page for these tasks) -->
     <Compile Remove="Controllers/SettingController.cs" />
     <Compile Remove="Controllers/StoreController.cs" />
     <Compile Remove="Controllers/CountryController.cs" />
     <Compile Remove="Controllers/CurrencyController.cs" />
     <Compile Remove="Controllers/LanguageController.cs" />
     <Compile Remove="Controllers/MeasureController.cs" />
-    <Compile Remove="Controllers/QuantityUnitController.cs" />
     <Compile Remove="Controllers/DeliveryTimeController.cs" />
     <Compile Remove="Controllers/TaxController.cs" />
     <Compile Remove="Controllers/ShippingController.cs" />
@@ -142,7 +140,13 @@
     <Compile Remove="Controllers/UrlRecordController.cs" />
     <Compile Remove="Models/Settings/**" />
     <Compile Remove="Models/Stores/**" />
-    <Compile Remove="Models/Directory/**" />
+    <Compile Remove="Models/Directory/CountryListModel.cs" />
+    <Compile Remove="Models/Directory/CountryModel.cs" />
+    <Compile Remove="Models/Directory/CurrencyModel.cs" />
+    <Compile Remove="Models/Directory/DeliveryTimeModel.cs" />
+    <Compile Remove="Models/Directory/MeasureDimensionModel.cs" />
+    <Compile Remove="Models/Directory/MeasureWeightModel.cs" />
+    <Compile Remove="Models/Directory/StateProvinceModel.cs" />
     <Compile Remove="Models/Localization/**" />
     <Compile Remove="Models/Tax/**" />
     <Compile Remove="Models/Shipping/**" />
@@ -156,7 +160,6 @@
     <Content Remove="Views/Currency/**" />
     <Content Remove="Views/Language/**" />
     <Content Remove="Views/Measure/**" />
-    <Content Remove="Views/QuantityUnit/**" />
     <Content Remove="Views/DeliveryTime/**" />
     <Content Remove="Views/Tax/**" />
     <Content Remove="Views/Shipping/**" />

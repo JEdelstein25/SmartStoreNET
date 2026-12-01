@@ -2,6 +2,19 @@
     ViewBag.Title = T("Admin.Configuration.QuantityUnit").Text;
 }
 
+@* MVC 5's @helper is gone: a Razor template delegate builds the toolbar markup.
+   Url.Action and grid URLs name the controller and area = "Admin", so they also resolve when the view renders through Html.Action. *@
+@{
+    Func<object, IHtmlContent> toolbar =
+    @<text>
+        <button type="submit" id="btnAddNew" name="btnAddNew" class="btn" onclick="javascript:openPopup('@(Url.Action("CreateQuantityUnitPopup", "QuantityUnit", new { btnId = "btnRefresh", area = "Admin" }))'); return false;">
+            <i class="fa fa-plus"></i>
+            <span>@T("Admin.Configuration.QuantityUnit.AddQuantityUnit")</span>
+        </button>
+        <input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+    </text>;
+}
+
 <div class="section-header">
     <div class="title">
 		<i class="fas fa-box-open"></i>
@@ -10,7 +23,7 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<QuantityUnitModel>()
+	@(Html.SmartStore().Grid<QuantityUnitModel>()
         .Name("quantity-unit-grid")
         .DataKeys(x =>
         {
@@ -37,36 +50,27 @@
             }).Width(180)
             .HtmlAttributes(new { align = "right", @class = "omega" });
         })
-        .ToolBar(commands => commands.Template(QuantityUnitGridCommands))
+        .ToolBar(commands => commands.Template(toolbar(null)))
 		.DataBinding(dataBinding =>
 		{
 			dataBinding.Ajax()
-                .Select("List", "QuantityUnit")
-				.Delete("DeleteQuantityUnit", "QuantityUnit");
+                .Select("List", "QuantityUnit", new { area = "Admin" })
+				.Delete("DeleteQuantityUnit", "QuantityUnit", new { area = "Admin" });
 		})
 		.EnableCustomBinding(true))
 </div>
 
-@helper QuantityUnitGridCommands(Grid<QuantityUnitModel> grid)
-{
-	<button type="submit" id="btnAddNew" name="btnAddNew" class="btn" onclick="javascript:openPopup('@(Url.Action("CreateQuantityUnitPopup", "QuantityUnit", new { btnId = "btnRefresh" }))'); return false;">
-		<i class="fa fa-plus"></i>
-		<span>@T("Admin.Configuration.QuantityUnit.AddQuantityUnit")</span>
-	</button>
-	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
-}
-
 <script>
 	$(function() {
 		$('#btnRefresh').click(function () {
-			$('#quantity-unit-grid').data('tGrid').ajaxRequest();
+			$('#quantity-unit-grid').data('smartGrid').ajaxRequest();
 			return false;
 		});
 
-		$('#quantity-unit-grid').on('click', '.t-grid-edit-quantity-unit', function (e) {
+		// Custom command buttons have the class grid-cmd-{name}.
+		$('#quantity-unit-grid').on('click', '.grid-cmd-edit-quantity-unit', function (e) {
 			e.preventDefault();
-			var tr = $(this).closest('tr');
-			var id = $('#quantity-unit-grid').data('tGrid').dataItem(tr).Id;
+			var id = $('#quantity-unit-grid').data('smartGrid').dataItem(this).Id;
 			var href = "@Url.Content("~/Admin/QuantityUnit/EditQuantityUnitPopup/")" + id + "?btnId=btnRefresh";
 			
 			openPopup(href);

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Directory;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Security;
@@ -9,7 +9,7 @@ using SmartStore.Services.Localization;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -48,7 +48,7 @@ namespace SmartStore.Admin.Controllers
                     Selected = m.Id == selectedId
                 };
 
-            return new JsonResult { Data = list.ToList(), JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(list.ToList());
         }
 
         public ActionResult Index()
@@ -62,23 +62,23 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Read)]
         public ActionResult List(GridCommand command)
         {
-            var model = new GridModel<QuantityUnitModel>();
-
-            var quantityUnitModel = _quantityUnitService.GetAllQuantityUnits()
+            // The grid pages and sorts on the server: ForCommand sorts and filters, PagedForCommand takes the page (all rows for page size 0).
+            var rows = _quantityUnitService.GetAllQuantityUnits()
                 .Select(x => x.ToModel())
+                .ForCommand(command)
                 .ToList();
 
-            model.Data = quantityUnitModel;
-            model.Total = quantityUnitModel.Count;
-
-            return new JsonResult
+            var model = new GridModel<QuantityUnitModel>
             {
-                Data = model
+                Data = rows.PagedForCommand(command).ToList(),
+                Total = rows.Count
             };
+
+            return Json(model);
         }
 
         [Permission(Permissions.Configuration.Measure.Create)]
@@ -126,7 +126,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _quantityUnitService.GetQuantityUnitById(id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = entity.ToModel();
@@ -149,7 +149,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _quantityUnitService.GetQuantityUnitById(model.Id);
             if (entity == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -177,7 +177,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Measure.Delete)]
         public ActionResult DeleteQuantityUnit(int id, GridCommand command)
         {

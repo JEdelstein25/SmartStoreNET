@@ -22,12 +22,12 @@
     Html.AddLinkPart("preload", Url.Content(vendorsRoot + "/fa5/webfonts/fa-regular-400.woff2"), new { @as = "font", crossorigin = (string)null });
 
     // add css assets
-    var telerikCssRoot = "~/Administration/Content/telerik/css/2012.2.607/";
-
     Html.AppendCssFileParts(
         contentRoot + "fontastic/fontastic.css",
         vendorsRoot + "fa5/css/all.css",
-        telerikCssRoot + "telerik.common.css",
+        // Data grid and tree view (Html.SmartStore().Grid/TreeView), for admin pages and plugin configuration pages alike
+        vendorsRoot + "tabulator/tabulator_bootstrap4.min.css",
+        contentRoot + "smartstore.grid.css",
         vendorsRoot + "pnotify/css/pnotify.css",
         vendorsRoot + "pnotify/css/pnotify.mobile.css",
         vendorsRoot + "pnotify/css/pnotify.buttons.css");
@@ -37,9 +37,7 @@
 
     if (WorkContext.WorkingLanguage.Rtl)
     {
-        Html.AddCssFileParts(true,
-            telerikCssRoot + "telerik.rtl.css",
-            "~/Administration/Content/theme-rtl.scss");
+        Html.AddCssFileParts(true, "~/Administration/Content/theme-rtl.scss");
     }
 
     // add js assets (Head)
@@ -93,6 +91,10 @@
         jsRoot + "smartstore.rangeslider.js",
         jsRoot + "smartstore.tree.js",
         jsRoot + "smartstore.media.js",
+        // Data grid and tree view: after jQuery and underscore, before views' inline scripts in the "end" zone run
+        vendorsRoot + "tabulator/tabulator.min.js",
+        jsRoot + "smartstore.grid.js",
+        jsRoot + "smartstore.treeview.js",
 
         // Admin
         adminJsRoot + "admin.common.js",

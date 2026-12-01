@@ -102,7 +102,7 @@
 	var thumbUrl = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
 	if (download != null)
 	{
-		downloadUrl = Url.Action("DownloadFile", "Download", new { downloadId = download.Id });
+		downloadUrl = Url.Action("DownloadFile", "Download", new { downloadId = download.Id, area = "Admin" });
 		initiallyShowUrlPanel = !MinimalMode && download.UseDownloadUrl;
 		hasFile = !download.UseDownloadUrl;
 		fileName = download.MediaFile?.Name ?? (download.Id.ToString().Grow(download.MediaFile?.Extension, "."));
@@ -214,7 +214,7 @@
 			async: true,
 			cache: false,
 			type: 'POST',
-			url: "@Url.Action("CreateDownloadFromMediaFile", "Download")",
+			url: "@Url.Action("CreateDownloadFromMediaFile", "Download", new { area = "Admin" })",
 			data: {
 				mediaFileId: file.id,
                 entityId: @EntityId,

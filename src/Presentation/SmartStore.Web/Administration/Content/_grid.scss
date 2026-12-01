@@ -1,0 +1,119 @@
+/// <reference path="theme.scss" />
+
+/* Admin skin for the data grid (smartstore.grid.js on Tabulator), the tree view and number inputs.
+   Replaces _telerik.scss. The base styles come from tabulator_bootstrap4.min.css and smartstore.grid.css,
+   which _AdminRoot loads before this theme.
+-------------------------------------------------------------- */
+
+
+/* Grid
+-------------------------------------------------------------- */
+
+.sm-grid {
+    .tabulator {
+        margin-bottom: 0;
+        border: 1px solid $table-border-color;
+        border-radius: $border-radius;
+        box-shadow: 1px 1px 3px rgba(#000, 0.1);
+        font-size: $font-size-base;
+        background-color: $white;
+    }
+
+    .tabulator-header {
+        border-bottom-color: $table-border-color;
+        background-color: $gray-100;
+
+        .tabulator-col {
+            background-color: transparent;
+            font-weight: $font-weight-medium;
+        }
+    }
+
+    .tabulator-row {
+        border-bottom: 1px solid $table-border-color;
+
+        .tabulator-cell {
+            padding: 0.5rem 0.4rem;
+            border-right-width: 0;
+            line-height: $line-height-base;
+            vertical-align: middle;
+
+            &:first-child {
+                padding-left: 0.75rem;
+            }
+        }
+
+        &.tabulator-selectable:hover {
+            background-color: $table-hover-bg;
+        }
+    }
+
+    .tabulator-footer {
+        border-top-color: $table-border-color;
+        background-color: $gray-100;
+        color: $gray-600;
+        font-size: $font-size-sm;
+        font-weight: $font-weight-normal;
+
+        // tabulator_bootstrap4 hard-codes Bootstrap's default blue.
+        .tabulator-page.active {
+            background-color: $primary;
+            border-color: $primary;
+        }
+    }
+
+    // Edit, delete and custom command buttons in a row. Tabulator cells do not grow like table cells,
+    // so the buttons keep to their text (Telerik's skin gave them a min-width of 92px).
+    .sm-grid-commands .btn {
+        white-space: nowrap;
+    }
+
+    .tabulator-placeholder span {
+        color: $gray-600;
+        font-weight: $font-weight-normal;
+        font-size: $font-size-base;
+    }
+}
+
+.sm-grid-toolbar {
+    align-items: center;
+}
+
+
+/* Number inputs (Html.SmartStore().NumericTextBox/IntegerTextBox)
+-------------------------------------------------------------- */
+
+.numerictextbox-group {
+    display: block;
+    position: relative;
+
+    > .numerictextbox-postfix {
+        display: block;
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        // Leaves the native spin buttons of the number input free.
+        right: 1.75rem;
+        color: $gray-600;
+        padding: $input-btn-padding-y $input-btn-padding-x;
+        font-size: $font-size-base;
+        line-height: $input-btn-line-height;
+        pointer-events: none;
+        user-select: none;
+    }
+}
+
+.numerictextbox-group-sm {
+    > .numerictextbox {
+        padding: $input-btn-padding-y-sm $input-btn-padding-x-sm;
+        font-size: $font-size-sm;
+        line-height: $input-btn-line-height-sm;
+        height: $input-height-sm;
+    }
+
+    > .numerictextbox-postfix {
+        padding: $input-btn-padding-y-sm $input-btn-padding-x-sm;
+        font-size: $font-size-sm;
+        line-height: $input-btn-line-height-sm;
+    }
+}

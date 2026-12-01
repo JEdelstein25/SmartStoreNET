@@ -45,7 +45,7 @@ using SmartStore.Services.Tax;
 
 namespace SmartStore.Admin
 {
-    public static class MappingExtensions
+    public static partial class MappingExtensions
     {
         #region Category
 
@@ -478,26 +478,6 @@ namespace SmartStore.Admin
         }
 
         public static MeasureDimension ToEntity(this MeasureDimensionModel model, MeasureDimension entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Quantity units
-
-        public static QuantityUnitModel ToModel(this QuantityUnit entity)
-        {
-            return MapperFactory.Map<QuantityUnit, QuantityUnitModel>(entity);
-        }
-
-        public static QuantityUnit ToEntity(this QuantityUnitModel model)
-        {
-            return MapperFactory.Map<QuantityUnitModel, QuantityUnit>(model);
-        }
-
-        public static QuantityUnit ToEntity(this QuantityUnitModel model, QuantityUnit entity)
         {
             MapperFactory.Map(model, entity);
             return entity;
