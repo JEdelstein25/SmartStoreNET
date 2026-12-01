@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel.Syndication;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Domain.Catalog;
@@ -23,6 +23,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Seo;
 using SmartStore.Web.Framework.UI;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Infrastructure.Cache;
 using SmartStore.Web.Models.Catalog;
 
@@ -93,20 +94,20 @@ namespace SmartStore.Web.Controllers
         {
             var category = _categoryService.GetCategoryById(categoryId);
             if (category == null || category.Deleted)
-                return HttpNotFound();
+                return NotFound();
 
             // Check whether the current user has a "Manage catalog" permission.
             // It allows him to preview a category before publishing.
             if (!category.Published && !Services.Permissions.Authorize(Permissions.Catalog.Category.Read))
-                return HttpNotFound();
+                return NotFound();
 
             // ACL (access control list).
             if (!_aclService.Authorize(category))
-                return HttpNotFound();
+                return NotFound();
 
             // Store mapping.
             if (!_storeMappingService.Authorize(category))
-                return HttpNotFound();
+                return NotFound();
 
             var store = Services.StoreContext.CurrentStore;
             var customer = Services.WorkContext.CurrentCustomer;
@@ -250,20 +251,20 @@ namespace SmartStore.Web.Controllers
         {
             var manufacturer = _manufacturerService.GetManufacturerById(manufacturerId);
             if (manufacturer == null || manufacturer.Deleted)
-                return HttpNotFound();
+                return NotFound();
 
             // Check whether the current user has a "Manage catalog" permission.
             // It allows him to preview a manufacturer before publishing.
             if (!manufacturer.Published && !Services.Permissions.Authorize(Permissions.Catalog.Manufacturer.Read))
-                return HttpNotFound();
+                return NotFound();
 
             // ACL (access control list).
             if (!_aclService.Authorize(manufacturer))
-                return HttpNotFound();
+                return NotFound();
 
             // Store mapping.
             if (!_storeMappingService.Authorize(manufacturer))
-                return HttpNotFound();
+                return NotFound();
 
             var store = Services.StoreContext.CurrentStore;
             var customer = Services.WorkContext.CurrentCustomer;
@@ -516,12 +517,12 @@ namespace SmartStore.Web.Controllers
             var productTag = _productTagService.GetProductTagById(productTagId);
             if (productTag == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (!productTag.Published && !Services.Permissions.Authorize(Permissions.Catalog.Product.Read))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ProductsByTagModel
@@ -636,7 +637,7 @@ namespace SmartStore.Web.Controllers
             return View(model);
         }
 
-        public ActionResult RecentlyAddedProductsRss(CatalogSearchQuery query)
+        public IActionResult RecentlyAddedProductsRss(CatalogSearchQuery query)
         {
             // TODO: (mc) find a more prominent place for the "NewProducts" link (may be in main menu?)
             var protocol = Services.WebHelper.IsCurrentConnectionSecured() ? "https" : "http";
@@ -724,10 +725,10 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published)
-                return HttpNotFound();
+                return NotFound();
 
             if (!_catalogSettings.CompareProductsEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             _compareProductsService.AddProductToCompareList(id);
 
@@ -769,10 +770,10 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(id);
             if (product == null)
-                return HttpNotFound();
+                return NotFound();
 
             if (!_catalogSettings.CompareProductsEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             _compareProductsService.RemoveProductFromCompareList(id);
 
@@ -808,7 +809,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_catalogSettings.CompareProductsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var products = _compareProductsService.GetComparedProducts();

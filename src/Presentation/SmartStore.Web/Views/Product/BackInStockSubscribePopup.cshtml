@@ -1,10 +1,10 @@
-﻿@model BackInStockSubscribeModel
+@model BackInStockSubscribeModel
 @using SmartStore.Web.Models.Catalog;
 @{
-    Layout = "_Layout.Popup.cshtml";
+    Layout = "_Layout.Popup";
 }
 
-@using (Html.BeginForm("BackInStockSubscribePopup", "Product", new { id = Model.ProductId }, FormMethod.Post, new { id = "back-in-stock-subscription-form" }))
+@using (Html.BeginForm("BackInStockSubscribePopup", "Product", new { id = Model.ProductId }, FormMethod.Post, null, new { id = "back-in-stock-subscription-form" }))
 {
     <div class="page back-in-stock-subscription-page">
         <div class="page-title">

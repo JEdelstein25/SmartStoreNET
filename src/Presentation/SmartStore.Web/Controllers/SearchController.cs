@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Media;
@@ -17,6 +17,7 @@ using SmartStore.Services.Search.Rendering;
 using SmartStore.Services.Seo;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Catalog;
 using SmartStore.Web.Models.Search;
 
@@ -249,7 +250,7 @@ namespace SmartStore.Web.Controllers
         [ChildActionOnly]
         public ActionResult ActiveFilters(ISearchResultModel model)
         {
-            if (model == null || (ControllerContext.ParentActionViewContext != null && ControllerContext.ParentActionViewContext.IsChildAction))
+            if (model == null || (ControllerContext.GetParentViewContext()?.IsChildAction() ?? false))
             {
                 return Content("");
             }

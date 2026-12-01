@@ -1,10 +1,40 @@
-﻿@model ProductDetailsModel
+@model ProductDetailsModel
 
 @using SmartStore.Core.Infrastructure;
 @using SmartStore.Core.Events;
 @using SmartStore.Web.Models.Catalog;
 @using SmartStore.Web.Framework.UI;
 @using SmartStore.Web.Framework.Events;
+@using Microsoft.AspNetCore.Mvc.Razor;
+
+@{
+	Func<dynamic, HelperResult> TabReviews = @<text>
+		@{ var reviews = Html.Action("ProductDetailReviews", new { productId = Model.Id }).ToString(); }
+		<p class="mb-4">
+			@if (reviews.HasValue())
+			{
+				<a class="btn btn-warning" href="@Url.Action("Reviews", new { id = Model.Id })">
+					<span>@T("Reviews.Overview.AddNew")</span>
+				</a>
+			}
+			else
+			{
+				<a class="btn btn-warning" href="@Url.Action("Reviews", new { id = Model.Id })">
+					<span>@T("Reviews.Overview.First")</span>
+				</a>
+			}
+		</p>
+
+		@Html.Raw(reviews)
+	</text>;
+
+	Func<dynamic, HelperResult> TabContentHeader = @<text>
+		<a href="javascript:void()" class="btn btn-secondary btn-flat btn-no-border offcanvas-closer rounded-0" title="@T("Common.Close")">
+			<i class="fa fa-chevron-left"></i>
+			<span>@T("Common.Close")</span>
+		</a>
+	</text>;
+}
 
 @Html.SmartStore().TabStrip().Name("pd-tabs").HtmlAttributes(new { @class = "pd-tabs" }).SmartTabSelection(false).HideSingleItem(true).Style(TabsStyle.Material).Responsive(true, "<md").Items(x =>
 {
@@ -30,41 +60,11 @@
     if (Model.DisplayProductReviews)
     {
         x.Add().Text(@T("Reviews"))
-                .Content(TabReviews())
+                .Content(TabReviews)
                 .Badge(Model.ReviewCount.ToString(), Model.ReviewCount > 0 ? BadgeStyle.Warning : BadgeStyle.Secondary, true)
                 .Selected(String.IsNullOrWhiteSpace(Model.FullDescription) && String.IsNullOrWhiteSpace(specificationAttributes));
     }
 
     // Generate an event
     EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "product-detail", this.Html, this.Model));
-}).TabContentHeaderContent(TabContentHeader()).Fade(false)
-
-@helper TabReviews() {{
-	var reviews = Html.Action("ProductDetailReviews", new { productId = Model.Id }).ToString();
-	<p class="mb-4">
-		@if (reviews.HasValue())
-		{
-			<a class="btn btn-warning" href="@Url.Action("Reviews", new { id = Model.Id })">
-				<span>@T("Reviews.Overview.AddNew")</span>
-			</a>
-		}
-		else
-		{
-			<a class="btn btn-warning" href="@Url.Action("Reviews", new { id = Model.Id })">
-				<span>@T("Reviews.Overview.First")</span>
-			</a>
-		}
-	</p>
-
-	@Html.Raw(reviews);
-}}
-
-@helper TabContentHeader() {{
-	<a href="javascript:void()" class="btn btn-secondary btn-flat btn-no-border offcanvas-closer rounded-0" title="@T("Common.Close")">
-		<i class="fa fa-chevron-left"></i>
-		<span>@T("Common.Close")</span>
-	</a>
-}}
-
-
-
+}).TabContentHeaderContent(TabContentHeader).Fade(false)
