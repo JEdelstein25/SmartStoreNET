@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Core.Data;
 using SmartStore.Core.Data.Hooks;
 using SmartStore.Core.Domain.Catalog;
@@ -17,6 +18,7 @@ namespace SmartStore.Core.Tests.Data.Hooks
     {
         private Lazy<IDbSaveHook, HookMetadata>[] _hooks;
         private IDbHookHandler _handler;
+        private HookTestDbContext _dbContext;
 
         [SetUp]
         public virtual void SetUp()
@@ -33,6 +35,13 @@ namespace SmartStore.Core.Tests.Data.Hooks
             };
 
             _handler = new DefaultDbHookHandler(_hooks);
+            _dbContext = new HookTestDbContext();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _dbContext.Dispose();
         }
 
         private ICollection<Type> GetExpectedSaveHooks(IEnumerable<IHookedEntity> entries, bool isPost, bool importantOnly)
@@ -105,8 +114,8 @@ namespace SmartStore.Core.Tests.Data.Hooks
             var processedHooks = _handler.TriggerPostSaveHooks(entries, false).ToArray();
             var expected = GetExpectedSaveHooks(entries, true, false);
 
-            Assert.AreEqual(expected.Count, processedHooks.Count());
-            Assert.IsTrue(processedHooks.All(x => expected.Contains(x.GetType())));
+            ClassicAssert.AreEqual(expected.Count, processedHooks.Count());
+            ClassicAssert.IsTrue(processedHooks.All(x => expected.Contains(x.GetType())));
         }
 
         [Test]
@@ -124,17 +133,17 @@ namespace SmartStore.Core.Tests.Data.Hooks
             var processedHooks = _handler.TriggerPreSaveHooks(entries, true, out anyStateChanged).ToArray();
             var expected = GetExpectedSaveHooks(entries, false, true);
 
-            Assert.AreEqual(expected.Count, processedHooks.Count());
-            Assert.AreEqual(false, anyStateChanged);
-            Assert.IsTrue(processedHooks.All(x => expected.Contains(x.GetType())));
+            ClassicAssert.AreEqual(expected.Count, processedHooks.Count());
+            ClassicAssert.AreEqual(false, anyStateChanged);
+            ClassicAssert.IsTrue(processedHooks.All(x => expected.Contains(x.GetType())));
         }
 
 
         #region Utils
 
-        private static IHookedEntity CreateEntry<T>(EntityState state) where T : BaseEntity, new()
+        private IHookedEntity CreateEntry<T>(EntityState state) where T : BaseEntity, new()
         {
-            return new HookedEntityMock(new T(), state);
+            return _dbContext.CreateHookedEntity<T>(state);
         }
 
         private static Lazy<IDbSaveHook, HookMetadata> CreateHook<THook, TEntity>() where THook : IDbSaveHook, new() where TEntity : class

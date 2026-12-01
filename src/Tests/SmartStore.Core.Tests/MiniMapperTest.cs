@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.ComponentModel;
 
 namespace SmartStore.Core.Tests
@@ -25,20 +26,20 @@ namespace SmartStore.Core.Tests
 
             var to = MiniMapper.Map<MapClass1, MapClass2>(from);
 
-            Assert.AreEqual(from.Prop1, to.Prop1);
-            Assert.AreEqual(from.Prop2, to.Prop2);
-            Assert.AreEqual(from.Prop3, to.Prop3);
-            Assert.AreEqual(from.Prop4, to.Prop4);
-            Assert.AreEqual(from.Prop5.Length, to.Prop5.Count);
-            Assert.AreEqual((int)from.Prop5[0], to.Prop5[0]);
-            Assert.AreEqual((int)from.Prop5[1], to.Prop5[1]);
-            Assert.AreEqual((int)from.Prop5[2], to.Prop5[2]);
+            ClassicAssert.AreEqual(from.Prop1, to.Prop1);
+            ClassicAssert.AreEqual(from.Prop2, to.Prop2);
+            ClassicAssert.AreEqual(from.Prop3, to.Prop3);
+            ClassicAssert.AreEqual(from.Prop4, to.Prop4);
+            ClassicAssert.AreEqual(from.Prop5.Length, to.Prop5.Count);
+            ClassicAssert.AreEqual((int)from.Prop5[0], to.Prop5[0]);
+            ClassicAssert.AreEqual((int)from.Prop5[1], to.Prop5[1]);
+            ClassicAssert.AreEqual((int)from.Prop5[2], to.Prop5[2]);
 
             var dict = to.Address;
-            Assert.AreEqual(dict.Count, 3);
-            Assert.AreEqual(dict["FirstName"], from.Address.FirstName);
-            Assert.AreEqual(dict["LastName"], from.Address.LastName);
-            Assert.AreEqual(dict["Age"], from.Address.Age);
+            ClassicAssert.AreEqual(dict.Count, 3);
+            ClassicAssert.AreEqual(dict["FirstName"], from.Address.FirstName);
+            ClassicAssert.AreEqual(dict["LastName"], from.Address.LastName);
+            ClassicAssert.AreEqual(dict["Age"], from.Address.Age);
         }
 
         [Test]
@@ -56,15 +57,15 @@ namespace SmartStore.Core.Tests
 
             var to = MiniMapper.Map<MapClass2, MapClass1>(from);
 
-            Assert.AreEqual(from.Prop1, to.Prop1);
-            Assert.AreEqual(from.Prop2, to.Prop2);
-            Assert.AreEqual(from.Prop3, to.Prop3);
+            ClassicAssert.AreEqual(from.Prop1, to.Prop1);
+            ClassicAssert.AreEqual(from.Prop2, to.Prop2);
+            ClassicAssert.AreEqual(from.Prop3, to.Prop3);
 
             var dict = from.Address;
-            Assert.AreEqual(dict.Count, 3);
-            Assert.AreEqual(dict["FirstName"], to.Address.FirstName);
-            Assert.AreEqual(dict["LastName"], to.Address.LastName);
-            Assert.AreEqual(dict["Age"], to.Address.Age);
+            ClassicAssert.AreEqual(dict.Count, 3);
+            ClassicAssert.AreEqual(dict["FirstName"], to.Address.FirstName);
+            ClassicAssert.AreEqual(dict["LastName"], to.Address.LastName);
+            ClassicAssert.AreEqual(dict["Age"], to.Address.Age);
         }
 
         [Test]
@@ -87,16 +88,16 @@ namespace SmartStore.Core.Tests
             var to = new MapClass2();
             MiniMapper.Map(from, to);
 
-            Assert.AreEqual(from.Prop1, to.Prop1);
-            Assert.AreEqual(from.Prop2, to.Prop2);
-            Assert.AreEqual(from.Prop3, to.Prop3);
-            Assert.AreEqual(from.Prop4, to.Prop4);
+            ClassicAssert.AreEqual(from.Prop1, to.Prop1);
+            ClassicAssert.AreEqual(from.Prop2, to.Prop2);
+            ClassicAssert.AreEqual(from.Prop3, to.Prop3);
+            ClassicAssert.AreEqual(from.Prop4, to.Prop4);
 
             var dict = to.Address;
-            Assert.AreEqual(dict.Count, 3);
-            Assert.AreEqual(dict["FirstName"], from.Address.FirstName);
-            Assert.AreEqual(dict["LastName"], from.Address.LastName);
-            Assert.AreEqual(dict["Age"], from.Address.Age);
+            ClassicAssert.AreEqual(dict.Count, 3);
+            ClassicAssert.AreEqual(dict["FirstName"], from.Address.FirstName);
+            ClassicAssert.AreEqual(dict["LastName"], from.Address.LastName);
+            ClassicAssert.AreEqual(dict["Age"], from.Address.Age);
         }
     }
 

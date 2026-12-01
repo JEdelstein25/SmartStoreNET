@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Tests;
@@ -16,11 +17,11 @@ namespace SmartStore.Core.Tests
             var fastProp = FastProperty.GetProperty<Product>(x => x.Name, PropertyCachingStrategy.Cached);
             fastProp.ShouldNotBeNull();
 
-            Assert.AreEqual(fastProp.Property.Name, "Name");
+            ClassicAssert.AreEqual(fastProp.Property.Name, "Name");
 
             // from cache
             var fastProp2 = FastProperty.GetProperty<Product>(x => x.Name);
-            Assert.AreSame(fastProp, fastProp2);
+            ClassicAssert.AreSame(fastProp, fastProp2);
         }
 
         [Test]
@@ -31,12 +32,12 @@ namespace SmartStore.Core.Tests
             var fastProp = FastProperty.GetProperty(pi, PropertyCachingStrategy.Cached);
             fastProp.ShouldNotBeNull();
 
-            Assert.AreEqual(fastProp.Property.Name, "Name");
+            ClassicAssert.AreEqual(fastProp.Property.Name, "Name");
 
             // from cache
             var fastProp2 = FastProperty.GetProperty<Product>(x => x.Name);
-            Assert.AreSame(fastProp, fastProp2);
-            Assert.AreSame(fastProp.Property, pi);
+            ClassicAssert.AreSame(fastProp, fastProp2);
+            ClassicAssert.AreSame(fastProp.Property, pi);
         }
 
         [Test]
@@ -45,16 +46,16 @@ namespace SmartStore.Core.Tests
             var fastProp = FastProperty.GetProperty(typeof(Product), "Name", PropertyCachingStrategy.Cached);
             fastProp.ShouldNotBeNull();
 
-            Assert.AreEqual(fastProp.Property.Name, "Name");
+            ClassicAssert.AreEqual(fastProp.Property.Name, "Name");
 
             // from cache
             var fastProp2 = FastProperty.GetProperty<Product>(x => x.Name);
-            Assert.AreSame(fastProp, fastProp2);
+            ClassicAssert.AreSame(fastProp, fastProp2);
 
             var product = new Product { Name = "MyName" };
             var name = fastProp.GetValue(product);
 
-            Assert.AreEqual("MyName", name);
+            ClassicAssert.AreEqual("MyName", name);
         }
     }
 

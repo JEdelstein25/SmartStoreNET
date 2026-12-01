@@ -2,6 +2,7 @@
 using System.Linq;
 using Newtonsoft.Json;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Collections;
 
 namespace SmartStore.Core.Tests.Collections
@@ -43,13 +44,13 @@ namespace SmartStore.Core.Tests.Collections
 
             var allNodes = root.SelectNodes(x => true, false).ToList();
 
-            Assert.AreEqual(nodesCount, allNodes.Count);
+            ClassicAssert.AreEqual(nodesCount, allNodes.Count);
 
             var node57 = root.SelectNodeById("node-5-7");
 
-            Assert.IsNotNull(node57);
-            Assert.AreEqual(node57.Parent.Id, "node-5");
-            Assert.AreEqual(node57.Root.Value, tree.Value);
+            ClassicAssert.IsNotNull(node57);
+            ClassicAssert.AreEqual(node57.Parent.Id, "node-5");
+            ClassicAssert.AreEqual(node57.Root.Value, tree.Value);
         }
     }
 }
