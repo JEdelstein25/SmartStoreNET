@@ -1,16 +1,17 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Tax;
 using SmartStore.Tax.Models;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Tax.Controllers
 {
+    [Area("SmartStore.Tax")]
     [AdminAuthorize]
     public class TaxFixedRateController : PluginControllerBase
     {
@@ -23,7 +24,7 @@ namespace SmartStore.Tax.Controllers
             _settingService = settingService;
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var taxCategories = _taxCategoryService.GetAllTaxCategories();
             if (taxCategories.Count == 0)
@@ -47,8 +48,8 @@ namespace SmartStore.Tax.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult Configure(GridCommand command)
+        [HttpPost]
+        public IActionResult Configure(GridCommand command)
         {
             var tmp = new List<FixedTaxRateModel>();
             foreach (var taxCategory in _taxCategoryService.GetAllTaxCategories())
@@ -65,14 +66,10 @@ namespace SmartStore.Tax.Controllers
                 Data = tmp2,
                 Total = tmp2.Count()
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult TaxRateUpdate(FixedTaxRateModel model, GridCommand command)
+        public IActionResult TaxRateUpdate(FixedTaxRateModel model, GridCommand command)
         {
             int taxCategoryId = model.TaxCategoryId;
             decimal rate = model.Rate;
@@ -94,10 +91,7 @@ namespace SmartStore.Tax.Controllers
                 Data = tmp2,
                 Total = tmp2.Count()
             };
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [NonAction]
