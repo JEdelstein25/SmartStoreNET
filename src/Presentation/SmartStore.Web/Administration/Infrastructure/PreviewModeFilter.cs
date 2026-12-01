@@ -1,12 +1,18 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Security;
 using SmartStore.Core.Themes;
 using SmartStore.Services;
+using SmartStore.Web.Framework;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Infrastructure
 {
+    /// <summary>
+    /// Adds the theme and store preview tool to storefront pages while a preview is active.
+    /// Registered as a global filter; admin pages do not get it.
+    /// </summary>
     public class PreviewModeFilter : IResultFilter
     {
         private readonly Lazy<IThemeContext> _themeContext;
@@ -25,7 +31,10 @@ namespace SmartStore.Admin.Infrastructure
 
         public void OnResultExecuting(ResultExecutingContext filterContext)
         {
-            if (filterContext.IsChildAction)
+            if (filterContext.Controller is AdminControllerBase)
+                return;
+
+            if (filterContext.IsChildAction())
                 return;
 
             if (!filterContext.Result.IsHtmlViewResult())

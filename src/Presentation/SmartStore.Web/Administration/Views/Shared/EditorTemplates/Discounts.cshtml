@@ -1,7 +1,7 @@
 ﻿@using SmartStore.Core.Domain.Discounts;
 @using System.Globalization;
 @{
-    var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+    var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
     var name = ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty);
     var strValue = Value;
     var discountType = TryGetMetadata<DiscountType>("discountType", out var type) ? type : (DiscountType?)null;

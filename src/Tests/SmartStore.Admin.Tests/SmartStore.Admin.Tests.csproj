@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for SmartStore.Admin. Moved from SmartStore.Web.MVC.Tests/Admin. -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Admin.Tests</RootNamespace>
+    <AssemblyName>SmartStore.Admin.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Presentation\SmartStore.Web\Administration\SmartStore.Admin.csproj" />
+    <ProjectReference Include="..\SmartStore.Services.Testing\SmartStore.Services.Testing.csproj" />
+  </ItemGroup>
+
+</Project>

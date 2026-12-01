@@ -3,7 +3,7 @@
 	var multiple = GetValue<string>("multiple");
 	var dataTags = GetValue<string>("data_tags");
 	var selectOptions = GetValue<IList<ExtendedSelectListItem>>("selectOptions");
-	var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+	var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
 	var name = ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty);
 }
 <select id="@id" name="@name" @Html.Attr("multiple", multiple, !string.IsNullOrEmpty(multiple)) @Html.Attr("data-tags", dataTags, !string.IsNullOrEmpty(dataTags))>

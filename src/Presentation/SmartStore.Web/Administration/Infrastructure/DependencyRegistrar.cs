@@ -1,10 +1,8 @@
 using Autofac;
-using Autofac.Integration.Mvc;
-using SmartStore.Admin.Controllers;
-using SmartStore.Core.Data;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
-using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Admin.Infrastructure
 {
@@ -12,12 +10,12 @@ namespace SmartStore.Admin.Infrastructure
     {
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
-            builder.RegisterType<AdminModelHelper>().InstancePerRequest();
+            // #65 registers AdminModelHelper (InstancePerLifetimeScope) when it ports Controllers/AdminModelHelper.cs.
 
-            if (DataSettings.DatabaseIsInstalled())
-            {
-                builder.RegisterType<PreviewModeFilter>().AsResultFilterFor<PublicControllerBase>();
-            }
+            builder.RegisterType<AdminMvcOptionsSetup>().As<IConfigureOptions<MvcOptions>>().SingleInstance();
+
+            // A global result filter (AdminMvcOptionsSetup) that skips admin controllers.
+            builder.RegisterType<PreviewModeFilter>().InstancePerLifetimeScope();
         }
 
         public int Order => 100;
