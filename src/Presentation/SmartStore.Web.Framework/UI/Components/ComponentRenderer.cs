@@ -65,9 +65,14 @@ namespace SmartStore.Web.Framework.UI
             return id.SanitizeHtmlId();
         }
 
+        /// <summary>
+        /// Writes the component in place of the calling view code (<c>@{ Html.SmartStore().Window()...Render(); }</c>).
+        /// The markup is rendered to a string and appended to the view's buffer, which Razor writes to the response
+        /// asynchronously; writing or flushing the response synchronously throws under Kestrel.
+        /// </summary>
         public virtual void Render()
         {
-            WriteTo(ViewContext.Writer, HtmlEncoder.Default);
+            ViewContext.Writer.Write(ToHtmlString());
         }
 
         public virtual string ToHtmlString()
@@ -84,10 +89,9 @@ namespace SmartStore.Web.Framework.UI
             this.VerifyState();
             this.Component.Id = SanitizeId(this.Component.Id);
 
-            // Not disposed: disposing would not close the inner writer anyway, which may be the view's writer.
-            var htmlWriter = new HtmlTextWriter(writer);
-            WriteHtmlCore(htmlWriter);
-            htmlWriter.Flush();
+            // Neither disposed nor flushed: HtmlTextWriter writes straight through, and flushing the view's writer
+            // (or the response writer Razor passes when it writes its buffer) writes to the response synchronously.
+            WriteHtmlCore(new HtmlTextWriter(writer));
         }
 
         protected virtual void WriteHtmlCore(HtmlTextWriter writer)

@@ -1,0 +1,3 @@
+<tabs>@{ Html.SmartStore().TabStrip().Name("tabs").SmartTabSelection(false).Items(x => x.Add().Text("General").Selected(true).Content("<p>Info</p>")).Render(); }</tabs>
+<pager>@{ Html.SmartStore().Pager(4, 10, 200).Render(); }</pager>
+<viewbased>@{ Html.SmartStore().Window().Name("vb-win").WithRenderer(new ViewBasedComponentRenderer<Window>("TestWindow")).Render(); }</viewbased>
