@@ -1,4 +1,4 @@
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Plugins;
 using SmartStore.Services.Authentication.External;
 using SmartStore.Services.Localization;
@@ -29,7 +29,7 @@ namespace SmartStore.FacebookAuth
         {
             actionName = "Configure";
             controllerName = "ExternalAuthFacebook";
-            routeValues = new RouteValueDictionary(new { Namespaces = "SmartStore.FacebookAuth.Controllers", area = SystemName });
+            routeValues = new RouteValueDictionary(new { area = SystemName });
         }
 
         /// <summary>
@@ -42,7 +42,7 @@ namespace SmartStore.FacebookAuth
         {
             actionName = "PublicInfo";
             controllerName = "ExternalAuthFacebook";
-            routeValues = new RouteValueDictionary(new { Namespaces = "SmartStore.FacebookAuth.Controllers", area = SystemName });
+            routeValues = new RouteValueDictionary(new { area = SystemName });
         }
 
         /// <summary>
