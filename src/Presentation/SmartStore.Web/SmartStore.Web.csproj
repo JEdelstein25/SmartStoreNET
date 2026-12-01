@@ -39,12 +39,13 @@
   <PropertyGroup>
     <!-- #239 ports these folders (and #235 FileUploader's @helper and the Media editor). -->
     <ViewsNotYetPorted>Views/Shared/EditorTemplates/**/*.cshtml;Views/Shared/DisplayTemplates/**/*.cshtml;Views/Shared/Components/**/*.cshtml</ViewsNotYetPorted>
-    <PortedViews>Views/_ViewImports.cshtml;Views/Install/**/*.cshtml;Views/Shared/**/*.cshtml;Views/Home/**/*.cshtml;Views/Common/**/*.cshtml;Views/Menu/**/*.cshtml;Views/Topic/**/*.cshtml;Views/Entity/**/*.cshtml</PortedViews>
+    <PortedViews>Views/_ViewImports.cshtml;Views/Install/**/*.cshtml;Views/Shared/**/*.cshtml;Views/Home/**/*.cshtml;Views/Common/**/*.cshtml;Views/Menu/**/*.cshtml;Views/Topic/**/*.cshtml;Views/Entity/**/*.cshtml;Views/Customer/**/*.cshtml;Views/ExternalAuthentication/**/*.cshtml</PortedViews>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Controllers/**" />
     <Compile Include="Controllers/InstallController.cs" />
     <Compile Include="Controllers/HomeController.cs;Controllers/CommonController.cs;Controllers/MenuController.cs;Controllers/TopicController.cs;Controllers/ErrorController.cs;Controllers/EntityController.cs;Controllers/ThemeController.cs;Controllers/MediaController.cs;Controllers/DownloadController.cs;Controllers/CountryController.cs;Controllers/TaskSchedulerController.cs;Controllers/CatalogHelper.cs;Controllers/CatalogHelper.MapProduct.cs" />
+    <Compile Include="Controllers/CustomerController.cs;Controllers/ExternalAuthenticationController.cs" />
     <Content Remove="Views/**/*.cshtml" />
     <Content Include="$(PortedViews)" Exclude="$(ViewsNotYetPorted)" />
     <None Include="Views/**/*.cshtml" Exclude="$(PortedViews)" CopyToPublishDirectory="PreserveNewest" />

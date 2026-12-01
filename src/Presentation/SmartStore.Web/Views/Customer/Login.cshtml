@@ -1,4 +1,4 @@
-﻿@model LoginModel
+@model LoginModel
 
 @using SmartStore.Web.Models.Customer;
 @using SmartStore.Core;
@@ -11,10 +11,10 @@
     Html.AddTitleParts(T("PageTitle.Login").Text);
 
     var registerUrl = Url.RouteUrl("Register");
-    if (!String.IsNullOrEmpty(this.Context.Request.QueryString["returnUrl"]))
+    if (!String.IsNullOrEmpty(Context.Request.Query["returnUrl"]))
     {
         var webHelper = EngineContext.Current.Resolve<IWebHelper>();
-        registerUrl = webHelper.ModifyQueryString(registerUrl, "returnUrl=" + HttpUtility.UrlEncode(this.Context.Request.QueryString["returnUrl"]), null);
+        registerUrl = webHelper.ModifyQueryString(registerUrl, "returnUrl=" + System.Net.WebUtility.UrlEncode(Context.Request.Query["returnUrl"]), null);
     }
 
     Html.AddCustomHeadParts("<meta name=\"robots\" content=\"noindex\">");
@@ -38,7 +38,7 @@
                 }
 
                 <!-- SignIn Form -->
-                <form action="@ViewContext.HttpContext.Request.RawUrl" method="post">
+                <form action="@ViewContext.HttpContext.Request.GetEncodedPathAndQuery()" method="post">
                     @if (Model.CustomerLoginType == CustomerLoginType.Username)
                     {
                         <div class="form-group">
