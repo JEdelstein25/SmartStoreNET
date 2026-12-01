@@ -1,5 +1,11 @@
 # Release Notes
 
+## Smartstore on .NET 10 (unreleased)
+
+### Before you upgrade
+* **Removed payment methods**: Amazon Pay, PayPal PLUS, PayPal Express and PayPal Instalments are no longer included, because Amazon and PayPal have retired the APIs they used. Before you upgrade, switch to another payment method if you use any of them. After the upgrade you can't capture, refund or void older orders paid with these methods from the admin; do that in your Amazon Pay or PayPal account instead. Customers who signed in with Amazon need to reset their password to sign in. PayPal Standard and PayPal Direct are still supported.
+* The scheduled task of the removed Amazon Pay plugin and its settings stay in the database. The scheduler skips the task and logs a warning once; nothing else is affected.
+
 ## Smartstore 4.2.0
 
 ### New Features
