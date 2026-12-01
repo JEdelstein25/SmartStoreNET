@@ -1,18 +1,17 @@
-﻿using System.Collections.Generic;
-using SmartStore.Admin.Models.Localization;
+using System.Collections.Generic;
+using SmartStore.Core.Domain.Localization;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Admin.Models.Common
 {
+    /// <remarks>
+    /// Holds the language entities instead of Models/Localization's LanguageModel: the selector only reads their
+    /// Id, Name, UniqueSeoCode and FlagImageFileName, and LanguageModel belongs to the configuration port (#64).
+    /// </remarks>
     public class LanguageSelectorModel : ModelBase
     {
-        public LanguageSelectorModel()
-        {
-            AvailableLanguages = new List<LanguageModel>();
-        }
+        public IList<Language> AvailableLanguages { get; set; } = new List<Language>();
 
-        public IList<LanguageModel> AvailableLanguages { get; set; }
-
-        public LanguageModel CurrentLanguage { get; set; }
+        public Language CurrentLanguage { get; set; }
     }
 }
