@@ -157,7 +157,7 @@
         </div>
     </div>
 
-    { Html.RenderAction("OrderGrid", "Order"); }
+    @await Html.ActionAsync("OrderGrid", "Order")
 
     <script>
 		@*Used by widget SmartStore.CommonExportProviders::ExportButtonsGeneral.cshtml*@
@@ -181,7 +181,7 @@
 
 			// Search button.
 			$('#btnSearch').click(function () {
-				var grid = $('#orders-grid').data('tGrid');
+				var grid = $('#orders-grid').data('smartGrid');
 				// New search. Set page size to 1.
 				grid.currentPage = 1;
 				grid.ajaxRequest();

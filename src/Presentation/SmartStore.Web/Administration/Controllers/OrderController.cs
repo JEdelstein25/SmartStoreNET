@@ -1,10 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Admin.Models.Dashboard;
 using SmartStore.Admin.Models.Orders;
 using SmartStore.Core;
@@ -48,7 +51,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Pdf;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -514,7 +517,7 @@ namespace SmartStore.Admin.Controllers
 
                 var googleMapsUrl = CommonHelper.GetAppSetting<string>("g:MapsUrl");
 
-                model.ShippingAddressGoogleMapsUrl = googleMapsUrl.FormatInvariant(language.UniqueSeoCode.EmptyNull().ToLower(), Server.UrlEncode(googleAddressQuery));
+                model.ShippingAddressGoogleMapsUrl = googleMapsUrl.FormatInvariant(language.UniqueSeoCode.EmptyNull().ToLower(), System.Net.WebUtility.UrlEncode(googleAddressQuery));
             }
 
             #endregion
@@ -928,9 +931,14 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [ChildActionOnly]
         public ActionResult OrderGrid(OrderListModel model, int? productId, bool hideProfitReport = false)
         {
+            // MVC 5 [ChildActionOnly]: only Html.Action renders the grid.
+            if (!ControllerContext.IsChildAction())
+            {
+                return NotFound();
+            }
+
             if (productId.GetValueOrDefault() > 0)
             {
                 model.ProductId = productId;
@@ -942,7 +950,7 @@ namespace SmartStore.Admin.Controllers
             return PartialView(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult OrderList(GridCommand command, OrderListModel model)
         {
@@ -1089,10 +1097,7 @@ namespace SmartStore.Admin.Controllers
                 AggregatorTotal = _priceFormatter.FormatPrice(sumTotals, true, false)
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [HttpPost, ActionName("List")]
@@ -1737,12 +1742,12 @@ namespace SmartStore.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.EditItem)]
-        public ActionResult EditOrderItem(AutoUpdateOrderItemModel model, FormCollection form)
+        public ActionResult EditOrderItem(AutoUpdateOrderItemModel model, IFormCollection form)
         {
             var oi = _orderService.GetOrderItemById(model.Id);
             if (oi == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var orderId = oi.Order.Id;
@@ -1796,7 +1801,7 @@ namespace SmartStore.Admin.Controllers
             var oi = _orderService.GetOrderItemById(model.Id);
             if (oi == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var orderId = oi.Order.Id;
@@ -1825,10 +1830,9 @@ namespace SmartStore.Admin.Controllers
 
         [HttpPost, ActionName("Edit")]
         [FormValueRequired(FormValueRequirement.StartsWith, "btnAddReturnRequest")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.ReturnRequest.Create)]
-        public ActionResult AddReturnRequest(int id, FormCollection form)
+        public ActionResult AddReturnRequest(int id, IFormCollection form)
         {
             var order = _orderService.GetOrderById(id);
             if (order == null)
@@ -1838,7 +1842,7 @@ namespace SmartStore.Admin.Controllers
 
             // Get order item identifier.
             int orderItemId = 0;
-            foreach (var formValue in form.AllKeys)
+            foreach (var formValue in form.Keys)
             {
                 if (formValue.StartsWith("btnAddReturnRequest", StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -1849,7 +1853,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == orderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (orderItem.Quantity > 0)
@@ -1877,11 +1881,11 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ActionName("Edit")]
+        [HttpPost, ActionName("Edit")]
         [FormValueRequired(FormValueRequirement.StartsWith, "btnResetDownloadCount")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.Update)]
-        public ActionResult ResetDownloadCount(int id, FormCollection form)
+        public ActionResult ResetDownloadCount(int id, IFormCollection form)
         {
             var order = _orderService.GetOrderById(id);
             if (order == null)
@@ -1891,7 +1895,7 @@ namespace SmartStore.Admin.Controllers
 
             // Get order item identifier.
             var orderItemId = 0;
-            foreach (var formValue in form.AllKeys)
+            foreach (var formValue in form.Keys)
             {
                 if (formValue.StartsWith("btnResetDownloadCount", StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -1902,7 +1906,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == orderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             orderItem.DownloadCount = 0;
@@ -1916,11 +1920,11 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false), ActionName("Edit")]
+        [HttpPost, ActionName("Edit")]
         [FormValueRequired(FormValueRequirement.StartsWith, "btnPvActivateDownload")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.Update)]
-        public ActionResult ActivateDownloadOrderItem(int id, FormCollection form)
+        public ActionResult ActivateDownloadOrderItem(int id, IFormCollection form)
         {
             var order = _orderService.GetOrderById(id);
             if (order == null)
@@ -1930,7 +1934,7 @@ namespace SmartStore.Admin.Controllers
 
             // Get order item identifier.
             var orderItemId = 0;
-            foreach (var formValue in form.AllKeys)
+            foreach (var formValue in form.Keys)
             {
                 if (formValue.StartsWith("btnPvActivateDownload", StringComparison.InvariantCultureIgnoreCase))
                 {
@@ -1940,7 +1944,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == orderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             orderItem.IsDownloadActivated = !orderItem.IsDownloadActivated;
@@ -1966,7 +1970,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == orderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (!orderItem.Product.IsDownload)
@@ -2000,7 +2004,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == model.OrderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var isUrlDownload = Request.Form["is-url-download-" + model.LicenseDownloadId] == "true";
@@ -2072,7 +2076,7 @@ namespace SmartStore.Admin.Controllers
             var orderItem = order.OrderItems.Where(x => x.Id == model.OrderItemId).FirstOrDefault();
             if (orderItem == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             // Set deleted file to transient.
@@ -2113,7 +2117,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.EditItem)]
         public ActionResult AddProductToOrder(GridCommand command, OrderModel.AddOrderProductModel model)
         {
@@ -2154,10 +2158,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = products.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Order.EditItem)]
@@ -2167,22 +2168,24 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.EditItem)]
-        public ActionResult AddProductToOrderDetails(int orderId, int productId, bool adjustInventory, bool? updateTotals, ProductVariantQuery query, FormCollection form)
+        public ActionResult AddProductToOrderDetails(int orderId, int productId, bool adjustInventory, bool? updateTotals, ProductVariantQuery query, IFormCollection form)
         {
             var order = _orderService.GetOrderById(orderId);
             var product = _productService.GetProductById(productId);
             var currency = _currencyService.GetCurrencyByCode(order.CustomerCurrencyCode);
             var includingTax = _workContext.TaxDisplayType == TaxDisplayType.IncludingTax;
 
-            decimal.TryParse(form["UnitPriceInclTax"], out decimal unitPriceInclTax);
-            decimal.TryParse(form["UnitPriceExclTax"], out decimal unitPriceExclTax);
-            decimal.TryParse(form["SubTotalInclTax"], out decimal priceInclTax);
-            decimal.TryParse(form["SubTotalExclTax"], out decimal priceExclTax);
-            decimal.TryParse(form["TaxRate"], out decimal unitPriceTaxRate);
-            int.TryParse(form["Quantity"], out var quantity);
+            // NumericTextBox posts these fields in the invariant format (MVC's __Invariant marker), whatever the working culture.
+            var invariant = CultureInfo.InvariantCulture;
+            decimal.TryParse(form["UnitPriceInclTax"], NumberStyles.Number, invariant, out decimal unitPriceInclTax);
+            decimal.TryParse(form["UnitPriceExclTax"], NumberStyles.Number, invariant, out decimal unitPriceExclTax);
+            decimal.TryParse(form["SubTotalInclTax"], NumberStyles.Number, invariant, out decimal priceInclTax);
+            decimal.TryParse(form["SubTotalExclTax"], NumberStyles.Number, invariant, out decimal priceExclTax);
+            decimal.TryParse(form["TaxRate"], NumberStyles.Number, invariant, out decimal unitPriceTaxRate);
+            int.TryParse(form["Quantity"], NumberStyles.Integer, invariant, out var quantity);
 
             var warnings = new List<string>();
             var attributes = "";
@@ -2343,7 +2346,7 @@ namespace SmartStore.Admin.Controllers
             var address = _addressService.GetAddressById(addressId);
             if (address == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new OrderAddressModel { OrderId = orderId };
@@ -2366,7 +2369,7 @@ namespace SmartStore.Admin.Controllers
             var address = _addressService.GetAddressById(model.Address.Id);
             if (address == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -2405,7 +2408,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult ShipmentListSelect(GridCommand command, ShipmentListModel model)
         {
@@ -2434,13 +2437,10 @@ namespace SmartStore.Admin.Controllers
                 Total = shipments.TotalCount
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult ShipmentsSelect(int orderId, GridCommand command)
         {
@@ -2462,10 +2462,7 @@ namespace SmartStore.Admin.Controllers
                 Total = shipmentModels.Count
             };
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Order.EditShipment)]
@@ -2506,12 +2503,12 @@ namespace SmartStore.Admin.Controllers
         [FormValueRequired("save", "save-continue")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.EditShipment)]
-        public ActionResult AddShipment(ShipmentModel model, FormCollection form, bool continueEditing)
+        public ActionResult AddShipment(ShipmentModel model, IFormCollection form, bool continueEditing)
         {
             var order = _orderService.GetOrderById(model.OrderId);
             if (order == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -2520,11 +2517,11 @@ namespace SmartStore.Admin.Controllers
 
                 foreach (var orderItem in order.OrderItems)
                 {
-                    foreach (string formKey in form.AllKeys)
+                    foreach (string formKey in form.Keys)
                     {
                         if (formKey.Equals(string.Format("qtyToAdd{0}", orderItem.Id), StringComparison.InvariantCultureIgnoreCase))
                         {
-                            quantities.Add(orderItem.Id, form[formKey].ToInt());
+                            quantities.Add(orderItem.Id, form[formKey].ToString().ToInt());
                             break;
                         }
                     }
@@ -2558,7 +2555,7 @@ namespace SmartStore.Admin.Controllers
             var shipment = _shipmentService.GetShipmentById(id);
             if (shipment == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ShipmentModel();
@@ -2575,7 +2572,7 @@ namespace SmartStore.Admin.Controllers
             var shipment = _shipmentService.GetShipmentById(model.Id);
             if (shipment == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -2603,7 +2600,7 @@ namespace SmartStore.Admin.Controllers
             var shipment = _shipmentService.GetShipmentById(id);
             if (shipment == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var orderId = shipment.OrderId;
@@ -2625,7 +2622,7 @@ namespace SmartStore.Admin.Controllers
             var shipment = _shipmentService.GetShipmentById(id);
             if (shipment == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             try
@@ -2650,7 +2647,7 @@ namespace SmartStore.Admin.Controllers
             var shipment = _shipmentService.GetShipmentById(id);
             if (shipment == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             try
@@ -2668,7 +2665,7 @@ namespace SmartStore.Admin.Controllers
         }
 
         [Permission(Permissions.Order.Read)]
-        public ActionResult PdfPackagingSlips(bool all, string selectedIds = null)
+        public IActionResult PdfPackagingSlips(bool all, string selectedIds = null)
         {
             if (!all && selectedIds.IsEmpty())
             {
@@ -2727,7 +2724,7 @@ namespace SmartStore.Admin.Controllers
             {
                 Size = pdfSettings.LetterPageSizeEnabled ? PdfPageSize.Letter : PdfPageSize.A4,
                 Margins = new PdfPageMargins { Top = 35, Bottom = 35 },
-                Page = new PdfViewContent("~/Administration/Views/Order/ShipmentDetails.Print.cshtml", model, this.ControllerContext),
+                Page = new PdfViewContent("~/Administration/Views/Order/ShipmentDetails.Print.cshtml", model, this),
                 Header = new PdfRouteContent("PdfReceiptHeader", "Common", routeValues, this.ControllerContext),
                 Footer = new PdfRouteContent("PdfReceiptFooter", "Common", routeValues, this.ControllerContext)
             };
@@ -2739,7 +2736,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Order notes
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult OrderNotesSelect(int orderId, GridCommand command)
         {
@@ -2754,7 +2751,8 @@ namespace SmartStore.Admin.Controllers
                     Id = orderNote.Id,
                     OrderId = orderNote.OrderId,
                     DisplayToCustomer = orderNote.DisplayToCustomer,
-                    Note = orderNote.FormatOrderNoteText(),
+                    // The grid writes the note as HTML: encode its text (notes can hold payment provider data), then keep its line breaks.
+                    Note = HtmlUtils.ConvertPlainTextToHtml(System.Net.WebUtility.HtmlEncode(orderNote.Note.EmptyNull())),
                     CreatedOn = _dateTimeHelper.ConvertToUserTime(orderNote.CreatedOnUtc, DateTimeKind.Utc)
                 });
             }
@@ -2768,14 +2766,9 @@ namespace SmartStore.Admin.Controllers
                 _orderService.UpdateOrder(order);
             }
 
-            return new JsonResult
-            {
-                MaxJsonLength = int.MaxValue,
-                Data = model
-            };
+            return Json(model);
         }
 
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Order.Update)]
         public ActionResult OrderNoteAdd(int orderId, bool displayToCustomer, string message)
@@ -2783,7 +2776,7 @@ namespace SmartStore.Admin.Controllers
             var order = _orderService.GetOrderById(orderId);
             if (order == null)
             {
-                return Json(new { Result = false }, JsonRequestBehavior.AllowGet);
+                return Json(new { Result = false });
             }
 
             var orderNote = new OrderNote
@@ -2803,10 +2796,10 @@ namespace SmartStore.Admin.Controllers
 
             _customerActivityService.InsertActivity("EditOrder", T("ActivityLog.EditOrder", order.GetOrderNumber()));
 
-            return Json(new { Result = true }, JsonRequestBehavior.AllowGet);
+            return Json(new { Result = true });
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Update)]
         public ActionResult OrderNoteDelete(int orderId, int orderNoteId, GridCommand command)
         {
@@ -2909,7 +2902,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult BestsellersReportList(GridCommand command, BestsellersReportModel model)
         {
@@ -2962,10 +2955,7 @@ namespace SmartStore.Admin.Controllers
                 Data = GetBestsellersBriefReportModel(report, true)
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Order.Read)]
@@ -2979,7 +2969,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult NeverSoldReportList(GridCommand command, NeverSoldReportModel model)
         {
@@ -3004,10 +2994,7 @@ namespace SmartStore.Admin.Controllers
                 ProductTypeLabelHint = x.ProductTypeLabelHint
             });
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [NonAction]

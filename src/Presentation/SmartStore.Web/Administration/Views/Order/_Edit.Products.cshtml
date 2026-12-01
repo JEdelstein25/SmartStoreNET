@@ -1,6 +1,43 @@
-﻿@model OrderModel
+@model OrderModel
 @using SmartStore.Core.Domain.Tax;
 @using SmartStore.Core.Domain.Catalog;
+@{
+	// MVC 5's @helper as a local function that writes markup.
+	void BundleItemsInfo(OrderModel.OrderItemModel parentItem)
+	{
+		if (parentItem.BundleItems != null)
+		{
+			<div class="bundle-items-container pt-2 pl-4">
+				@foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
+				{
+					<div class="bundle-item mt-2">
+						<div class="bundle-item-name">
+							@Html.ActionLink(item.ProductName, "Edit", "Product", new { id = item.ProductId }, new { })
+							@if (item.Quantity > 1)
+							{
+								<text>
+									&#215;&nbsp;@item.Quantity
+								</text>
+							}
+						</div>
+						@if (item.PriceWithDiscount.HasValue())
+						{
+							<div class="bundle-item-price">
+								@Html.Raw(item.PriceWithDiscount)
+							</div>
+						}
+						@if (item.AttributeInfo.HasValue())
+						{
+							<div class="bundle-item-attribute-info text-muted fs-sm">
+								@Html.Raw(item.AttributeInfo)
+							</div>
+						}
+					</div>
+				}
+			</div>
+		}
+	}
+}
 
 <style>
 	.order-edit-cnt .edit-label {
@@ -141,7 +178,7 @@
 								@if (item.ProductType == ProductType.BundledProduct)
 								{
 									<br />
-									@BundleItemsInfo(item)
+									BundleItemsInfo(item);
 								}
 								@if (item.ReturnRequests.Count > 0)
 								{
@@ -391,39 +428,4 @@
 	<div class="alert alert-info checkout-attributes">
 		@Html.Raw(Model.CheckoutAttributeInfo)
 	</div>
-}
-	
-@helper BundleItemsInfo(OrderModel.OrderItemModel parentItem)
-{
-	if (parentItem.BundleItems != null)
-	{
-		<div class="bundle-items-container pt-2 pl-4">
-			@foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
-			{
-				<div class="bundle-item mt-2">
-					<div class="bundle-item-name">
-						@Html.ActionLink(item.ProductName, "Edit", "Product", new { id = item.ProductId }, new { })
-						@if (item.Quantity > 1)
-						{
-							<text>
-								&#215;&nbsp;@item.Quantity
-							</text>
-						}
-					</div>
-					@if (item.PriceWithDiscount.HasValue())
-					{
-						<div class="bundle-item-price">
-							@Html.Raw(item.PriceWithDiscount)
-						</div>
-					}
-					@if (item.AttributeInfo.HasValue())
-					{
-						<div class="bundle-item-attribute-info text-muted fs-sm">
-							@Html.Raw(item.AttributeInfo)
-						</div>
-					}
-				</div>
-			}
-		</div>
-	}
 }
