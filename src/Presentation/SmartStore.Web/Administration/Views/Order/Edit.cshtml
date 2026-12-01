@@ -1,5 +1,4 @@
 ﻿@model OrderModel
-@using Telerik.Web.Mvc.UI;
 @{
     ViewBag.Title = T("Admin.Orders.EditOrderDetails").Text;
 }
@@ -39,11 +38,11 @@
 
     @Html.SmartStore().TabStrip().Name("order-edit").Style(TabsStyle.Material).Items(x =>
 	{
-		x.Add().Text(T("Admin.Orders.Info").Text).Content(TabInfo()).Selected(true);
-		x.Add().Text(T("Admin.Orders.BillingAndShipment").Text).Content(TabBillingAndShipment());
-		x.Add().Text(T("Admin.Orders.Products").Text).Content(TabProducts());
-		x.Add().Text(T("Admin.Orders.OrderNotes").Text).Content(TabOrderNotes());
-		x.Add().Text(T("Admin.Common.GenericAttributes").Text).Content(TabOrderAttributes());
+		x.Add().Text(T("Admin.Orders.Info").Text).Content(Html.Partial("_Edit.Info", Model).ToHtmlString()).Selected(true);
+		x.Add().Text(T("Admin.Orders.BillingAndShipment").Text).Content(Html.Partial("_Edit.BillingAndShipment", Model).ToHtmlString());
+		x.Add().Text(T("Admin.Orders.Products").Text).Content(Html.Partial("_Edit.Products", Model).ToHtmlString());
+		x.Add().Text(T("Admin.Orders.OrderNotes").Text).Content(Html.Partial("_Edit.OrderNotes", Model).ToHtmlString());
+		x.Add().Text(T("Admin.Common.GenericAttributes").Text).Content(Html.Action("GenericAttributes", "Common", new { entityName = "Order", entityId = Model.Id }).ToHtmlString());
 	
 		EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "order-edit", this.Html, this.Model));
 	})
@@ -51,29 +50,4 @@
 
 @Html.DeleteConfirmation("order-delete")
 
-@helper TabInfo()
-{
-	@Html.Partial("_Edit.Info")
-}
-
-@helper TabBillingAndShipment()
-{
-	@Html.Partial("_Edit.BillingAndShipment")
-}
-
-@helper TabProducts()
-{
-	@Html.Partial("_Edit.Products")
-}
-
-@helper TabOrderNotes()
-{
-	@Html.Partial("_Edit.OrderNotes")
-}
-
-@helper TabOrderAttributes()
-{
-    @Html.Action("GenericAttributes", "Common", new { entityName = "Order", entityId = Model.Id })
-}
-
-@{ Html.RenderPartial("_AutoUpdateOrderItem", Model.AutoUpdateOrderItem); }
+@{ await Html.RenderPartialAsync("_AutoUpdateOrderItem", Model.AutoUpdateOrderItem); }

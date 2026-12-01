@@ -55,14 +55,11 @@
     <Content Remove="Views/CheckoutAttribute/**" />
 
     <!-- #61 Sales -->
-    <Compile Remove="Controllers/OrderController.cs" />
     <Compile Remove="Controllers/ReturnRequestController.cs" />
     <Compile Remove="Controllers/RecurringPaymentController.cs" />
     <Compile Remove="Controllers/GiftCardController.cs" />
     <Compile Remove="Controllers/ShoppingCartController.cs" />
-    <Compile Remove="Models/Orders/**" />
     <Compile Remove="Models/ShoppingCart/**" />
-    <Content Remove="Views/Order/**" />
     <Content Remove="Views/ReturnRequest/**" />
     <Content Remove="Views/RecurringPayment/**" />
     <Content Remove="Views/GiftCard/**" />
