@@ -2,7 +2,8 @@
            
 @if (Model.AvailableLanguages.Count > 1)
 {
-    using (Ajax.BeginForm("LanguageSelected", "Common", null, new AjaxOptions { OnComplete = "onLanguageChangedRequestCompleted();" }, new { id = "form-languageselector", @class = "hide" }))
+    @* Replaces MVC 5's Ajax.BeginForm: the script below posts the form and reloads the page. *@
+    using (Html.BeginForm("LanguageSelected", "Common", new { area = "Admin" }, FormMethod.Post, true, new { id = "form-languageselector", @class = "hide" }))
     {
         @Html.Hidden("customerlanguage", Model.CurrentLanguage.Id)
     }
@@ -23,7 +24,7 @@
 
 			<div class="dropdown-divider"></div>
 
-			<a href="@Url.Action("List", "Language")" class="dropdown-item manage-languages">
+			<a href="@Url.Action("List", "Language", new { area = "Admin" })" class="dropdown-item manage-languages">
 				@T("Admin.Configuration.ManageLanguages")
 			</a>
         </div>
@@ -34,13 +35,12 @@
 			$("#language-selector > .dropdown-item:not(.disabled, .manage-languages)").on('click', function () {
                 var el = $(this);
                 var langId = el.data("lang-id");
+                var form = $("#form-languageselector");
                 $("#customerlanguage").val(langId);
-                $("#form-languageselector").submit();
+                $.post(form.attr("action"), form.serialize()).always(function () {
+                    location.reload();
+                });
             });
         });
-
-        function onLanguageChangedRequestCompleted() {
-            location.reload();
-        }
     </script>
 }

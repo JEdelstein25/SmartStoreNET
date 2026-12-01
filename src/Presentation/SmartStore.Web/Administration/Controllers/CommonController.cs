@@ -8,17 +8,14 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Security.Principal;
 using System.Text;
 using System.Threading.Tasks;
-using System.Web;
-using System.Web.Hosting;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using SmartStore.Admin.Models.Common;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
-using SmartStore.Core.Async;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
@@ -27,7 +24,6 @@ using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Topics;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Logging;
-using SmartStore.Core.Packaging;
 using SmartStore.Core.Plugins;
 using SmartStore.Core.Security;
 using SmartStore.Data.Caching;
@@ -48,7 +44,6 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.UI;
-using Telerik.Web.Mvc;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -77,6 +72,8 @@ namespace SmartStore.Admin.Controllers
         private readonly IDbCache _dbCache;
         private readonly ITaskScheduler _taskScheduler;
         private readonly ICommonServices _services;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IWebHostEnvironment _hostEnvironment;
 
         #endregion
 
@@ -100,7 +97,9 @@ namespace SmartStore.Admin.Controllers
             IGenericAttributeService genericAttributeService,
             IDbCache dbCache,
             ITaskScheduler taskScheduler,
-            ICommonServices services)
+            ICommonServices services,
+            IHttpClientFactory httpClientFactory,
+            IWebHostEnvironment hostEnvironment)
         {
             _paymentService = paymentService;
             _shippingService = shippingService;
@@ -120,12 +119,14 @@ namespace SmartStore.Admin.Controllers
             _dbCache = dbCache;
             _taskScheduler = taskScheduler;
             _services = services;
+            _httpClientFactory = httpClientFactory;
+            _hostEnvironment = hostEnvironment;
         }
 
         #endregion
 
-        [ChildActionOnly]
-        public ActionResult Navbar()
+        // Child action of _AdminLayout.
+        public async Task<ActionResult> Navbar()
         {
             var currentCustomer = _services.WorkContext.CurrentCustomer;
 
@@ -133,7 +134,7 @@ namespace SmartStore.Admin.Controllers
             ViewBag.Stores = _services.StoreService.GetAllStores();
             if (_services.Permissions.Authorize(Permissions.System.Maintenance.Read))
             {
-                ViewBag.CheckUpdateResult = AsyncRunner.RunSync(() => CheckUpdateInternalAsync(false));
+                ViewBag.CheckUpdateResult = await CheckUpdateInternalAsync(false);
             }
 
             return PartialView();
@@ -154,13 +155,7 @@ namespace SmartStore.Admin.Controllers
         public ActionResult CheckUpdateSuppress(string myVersion, string newVersion)
         {
             CheckUpdateSuppressInternal(myVersion, newVersion);
-            return new JsonResult
-            {
-                Data = new
-                {
-                    Success = true
-                }
-            };
+            return Json(new { Success = true });
         }
 
         private void CheckUpdateSuppressInternal(string myVersion, string newVersion)
@@ -170,6 +165,10 @@ namespace SmartStore.Admin.Controllers
             _services.Cache.RemoveByPattern(CHECKUPDATE_CACHEKEY_PREFIX + "*");
         }
 
+        /// <remarks>
+        /// Information only (decision #192): the vendor feed offers .NET Framework packages, which would break this app,
+        /// so there is no automatic install. The page links to the release and its download.
+        /// </remarks>
         private async Task<CheckUpdateResult> CheckUpdateInternalAsync(bool enforce = false, bool forSuppress = false)
         {
             var curVersion = SmartStoreVersion.CurrentFullVersion;
@@ -189,14 +188,14 @@ namespace SmartStore.Admin.Controllers
                 {
                     string url = "https://dlm.smartstore.com/api/v1/apprelease/CheckUpdate?app=SMNET&version={0}&language={1}".FormatInvariant(curVersion, lang);
 
-                    using (var client = new HttpClient())
+                    var client = _httpClientFactory.CreateClient();
                     {
                         client.Timeout = TimeSpan.FromMilliseconds(3000);
                         client.DefaultRequestHeaders.Accept.Clear();
                         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
                         client.DefaultRequestHeaders.UserAgent.ParseAdd("Smartstore {0}".FormatInvariant(curVersion));
                         client.DefaultRequestHeaders.Add("Authorization-Key", _services.StoreContext.CurrentStore.Url.TrimEnd('/'));
-                        client.DefaultRequestHeaders.Add("X-Application-ID", HostingEnvironment.ApplicationID);
+                        client.DefaultRequestHeaders.Add("X-Application-ID", _hostEnvironment.ApplicationName);
 
                         HttpResponseMessage response = await client.GetAsync(url);
 
@@ -205,17 +204,13 @@ namespace SmartStore.Admin.Controllers
                             return noUpdateResult;
                         }
 
-                        var jsonStr = response.Content.ReadAsStringAsync().Result;
+                        var jsonStr = await response.Content.ReadAsStringAsync();
                         var model = JsonConvert.DeserializeObject<CheckUpdateResult>(jsonStr);
 
                         model.UpdateAvailable = true;
                         model.CurrentVersion = curVersion;
                         model.LanguageCode = lang;
-
-                        if (CommonHelper.IsDevEnvironment || !_commonSettings.Value.AutoUpdateEnabled || !_services.Permissions.Authorize(Permissions.System.Maintenance.Read))
-                        {
-                            model.AutoUpdatePossible = false;
-                        }
+                        model.AutoUpdatePossible = false;
 
                         // don't show message if user decided to suppress it
                         var suppressKey = "SuppressUpdateMessage.{0}.{1}".FormatInvariant(curVersion, model.Version);
@@ -241,49 +236,6 @@ namespace SmartStore.Admin.Controllers
             });
 
             return result;
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Permission(Permissions.System.Maintenance.Execute)]
-        public ActionResult InstallUpdate(string packageUrl)
-        {
-            try
-            {
-                Uri uri = new Uri(packageUrl);
-                string fileName = System.IO.Path.GetFileName(uri.LocalPath);
-
-                using (var wc = new WebClient())
-                {
-                    var dir = CommonHelper.MapPath(AppUpdater.UpdatePackagePath, false);
-                    Directory.CreateDirectory(dir);
-                    wc.DownloadFile(packageUrl, Path.Combine(dir, fileName));
-                }
-
-                if (!InstallablePackageExists())
-                {
-                    NotifyError(_localizationService.GetResource("Admin.CheckUpdate.AutoUpdateFailure"));
-                }
-                else
-                {
-                    _services.WebHelper.RestartAppDomain();
-                }
-
-            }
-            catch (Exception ex)
-            {
-                NotifyError(ex);
-            }
-
-            return RedirectToAction("CheckUpdate", new { enforce = true });
-        }
-
-        private bool InstallablePackageExists()
-        {
-            using (var updater = new AppUpdater())
-            {
-                return updater.InstallablePackageExists();
-            }
         }
 
         #endregion
@@ -334,8 +286,9 @@ namespace SmartStore.Admin.Controllers
         {
             if (navId.HasValue() && tabId.HasValue() && path.HasValue())
             {
+                // As JSON: ASP.NET Core's TempData stores only simple types.
                 var info = new SelectedTabInfo { TabId = tabId, Path = path };
-                TempData["SelectedTab." + navId] = info;
+                TempData["SelectedTab." + navId] = JsonConvert.SerializeObject(info);
             }
             return Json(new { Success = true });
         }
@@ -346,7 +299,7 @@ namespace SmartStore.Admin.Controllers
             if (gridId.HasValue() && state != null && path.HasValue())
             {
                 var info = new GridStateInfo { State = state, Path = path };
-                TempData[gridId] = info;
+                GridStateInfo.Save(TempData, gridId, info);
             }
             return Json(new { Success = true });
         }
@@ -368,7 +321,7 @@ namespace SmartStore.Admin.Controllers
             catch { }
             try
             {
-                model.AspNetInfo = RuntimeEnvironment.GetSystemVersion();
+                model.AspNetInfo = RuntimeInformation.FrameworkDescription;
             }
             catch { }
             try
@@ -377,7 +330,7 @@ namespace SmartStore.Admin.Controllers
             }
             catch { }
 
-            model.ServerTimeZone = TimeZone.CurrentTimeZone.StandardName;
+            model.ServerTimeZone = TimeZoneInfo.Local.StandardName;
             model.ServerLocalTime = DateTime.Now;
             model.UtcTime = DateTime.UtcNow;
             model.HttpHost = _services.WebHelper.ServerVariables("HTTP_HOST");
@@ -385,8 +338,7 @@ namespace SmartStore.Admin.Controllers
             // DB size & used RAM
             try
             {
-                var mbSize = _services.DbContext.SqlQuery<decimal>("Select Sum(size)/128.0 From sysfiles").FirstOrDefault();
-                model.DatabaseSize = Convert.ToInt64(mbSize * 1024 * 1024);
+                model.DatabaseSize = GetDatabaseSize();
 
                 model.UsedMemorySize = GetPrivateBytes();
             }
@@ -428,30 +380,30 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
+        private long GetDatabaseSize()
+        {
+            if (DataSettings.Current.IsPostgreSql)
+            {
+                return _services.DbContext.SqlQuery<long>("SELECT pg_database_size(current_database()) AS \"Value\"").FirstOrDefault();
+            }
+
+            var mbSize = _services.DbContext.SqlQuery<decimal>("SELECT SUM(size)/128.0 AS Value FROM sysfiles").FirstOrDefault();
+            return Convert.ToInt64(mbSize * 1024 * 1024);
+        }
+
         /// <summary>
-        /// Counts the size of all objects in both IMemoryCache and ASP.NET cache
+        /// Counts the size of all objects in the memory cache
         /// </summary>
         private IDictionary<string, long> GetMemoryCacheStats()
         {
             var stats = new Dictionary<string, long>();
             var cache = _services.Cache;
-            var instanceLookups = new HashSet<object>(ReferenceEqualityComparer.Default);
+            var instanceLookups = new HashSet<object>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
 
-            // HttpRuntine cache
-            var keys = HttpRuntime.Cache.Cast<DictionaryEntry>().Select(x => x.Key.ToString()).ToArray();
-            foreach (var key in keys)
-            {
-                var value = HttpRuntime.Cache.Get(key);
-                var size = GetObjectSize(value);
-
-                stats.Add("AspNetCache:" + key.Replace(':', '_'), size + Encoding.Default.GetByteCount(key));
-            }
-
-
-            // Memory cache
+            // Memory cache. ASP.NET Core has no HttpRuntime.Cache.
             if (!cache.IsDistributedCache)
             {
-                keys = cache.Keys("*").ToArray();
+                var keys = cache.Keys("*").ToArray();
                 foreach (var key in keys)
                 {
                     var value = cache.Get<object>(key);
@@ -542,7 +494,7 @@ namespace SmartStore.Admin.Controllers
                     model.Add(warningModel);
                 }
             }
-            catch (WebException exception)
+            catch (Exception exception)
             {
                 var msg = T("Admin.System.Warnings.TaskScheduler.Fail", _taskScheduler.BaseUrl, exception.Message);
 
@@ -589,7 +541,7 @@ namespace SmartStore.Admin.Controllers
                     model.Add(warningModel);
                 }
             }
-            catch (WebException exception)
+            catch (Exception exception)
             {
                 model.Add(new SystemWarningModel
                 {
@@ -782,7 +734,7 @@ namespace SmartStore.Admin.Controllers
                     model.Add(new SystemWarningModel
                     {
                         Level = SystemWarningLevel.Warning,
-                        Text = string.Format(_localizationService.GetResource("Admin.System.Warnings.DirectoryPermission.Wrong"), WindowsIdentity.GetCurrent().Name, dir)
+                        Text = string.Format(_localizationService.GetResource("Admin.System.Warnings.DirectoryPermission.Wrong"), Environment.UserName, dir)
                     });
                     dirPermissionsOk = false;
                 }
@@ -805,7 +757,7 @@ namespace SmartStore.Admin.Controllers
                     model.Add(new SystemWarningModel
                     {
                         Level = SystemWarningLevel.Warning,
-                        Text = string.Format(_localizationService.GetResource("Admin.System.Warnings.FilePermission.Wrong"), WindowsIdentity.GetCurrent().Name, file)
+                        Text = string.Format(_localizationService.GetResource("Admin.System.Warnings.FilePermission.Wrong"), Environment.UserName, file)
                     });
                     filePermissionsOk = false;
                 }
@@ -928,15 +880,15 @@ namespace SmartStore.Admin.Controllers
             model.DeleteExportedFiles.NumberOfDeletedFiles = 0;
             model.DeleteExportedFiles.NumberOfDeletedFolders = 0;
 
-            var appPath = Request.PhysicalApplicationPath;
+            var appPath = CommonHelper.MapPath("~/");
 
             string[] paths = new string[]
             {
-                appPath + @"Exchange\",
-                appPath + @"App_Data\Tenants\{0}\ExportProfiles\".FormatInvariant(DataSettings.Current.TenantName)
+                Path.Combine(appPath, "Exchange"),
+                Path.Combine(appPath, "App_Data", "Tenants", DataSettings.Current.TenantName, "ExportProfiles")
             };
 
-            foreach (var path in paths)
+            foreach (var path in paths.Where(System.IO.Directory.Exists))
             {
                 foreach (var fullPath in System.IO.Directory.GetFiles(path))
                 {
@@ -984,7 +936,7 @@ namespace SmartStore.Admin.Controllers
 
             var infoImportProfiles = new DirectoryInfo(CommonHelper.MapPath(DataSettings.Current.TenantPath + "/" + "ImportProfiles"));
 
-            foreach (var infoSubFolder in infoImportProfiles.GetDirectories())
+            foreach (var infoSubFolder in infoImportProfiles.Exists ? infoImportProfiles.GetDirectories() : Array.Empty<DirectoryInfo>())
             {
                 if (!importProfileFolders.Contains(infoSubFolder.Name))
                 {
@@ -996,7 +948,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ActionName("Maintenance"), ValidateInput(false)]
+        [HttpPost, ActionName("Maintenance")]
         [FormValueRequired("execute-sql-query")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.System.Maintenance.Execute)]
@@ -1004,10 +956,10 @@ namespace SmartStore.Admin.Controllers
         {
             if (model.SqlQuery.HasValue())
             {
-                var dbContext = EngineContext.Current.Resolve<IDbContext>();
                 try
                 {
-                    dbContext.ExecuteSqlThroughSmo(model.SqlQuery);
+                    // Runs through the EF Core connection on SQL Server and PostgreSQL; GO lines separate batches.
+                    _services.DbContext.ExecuteSqlThroughSmo(model.SqlQuery);
 
                     NotifySuccess(T("Admin.System.Maintenance.SqlQuery.Succeeded"));
                 }
@@ -1020,18 +972,17 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [ChildActionOnly]
+        // Child action of the navbar.
         public ActionResult LanguageSelector()
         {
             var model = new LanguageSelectorModel();
-            model.CurrentLanguage = _services.WorkContext.WorkingLanguage.ToModel();
-            model.AvailableLanguages = _languageService
-                 .GetAllLanguages(storeId: _services.StoreContext.CurrentStore.Id)
-                 .Select(x => x.ToModel())
-                 .ToList();
+            model.CurrentLanguage = _services.WorkContext.WorkingLanguage;
+            model.AvailableLanguages = _languageService.GetAllLanguages(storeId: _services.StoreContext.CurrentStore.Id);
             return PartialView(model);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult LanguageSelected(int customerlanguage)
         {
             var language = _languageService.GetLanguageById(customerlanguage);
@@ -1049,16 +1000,11 @@ namespace SmartStore.Admin.Controllers
         {
             _services.Cache.Clear();
 
-            HttpContext.Cache.RemoveByPattern("*");
-
-            return new JsonResult
+            return Json(new
             {
-                Data = new
-                {
-                    Success = true,
-                    Message = T("Admin.Common.TaskSuccessfullyProcessed").Text
-                }
-            };
+                Success = true,
+                Message = T("Admin.Common.TaskSuccessfullyProcessed").Text
+            });
         }
 
         [HttpPost]
@@ -1068,13 +1014,11 @@ namespace SmartStore.Admin.Controllers
         {
             _dbCache.Clear();
 
-            return new JsonResult { 
-                Data = new
-                {
-                    Success = true,
-                    Message = T("Admin.Common.TaskSuccessfullyProcessed").Text
-                }
-            };
+            return Json(new
+            {
+                Success = true,
+                Message = T("Admin.Common.TaskSuccessfullyProcessed").Text
+            });
         }
 
         [HttpPost]
@@ -1082,16 +1026,17 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.System.Maintenance.Execute)]
         public ActionResult RestartApplication()
         {
+            // Stops the host through IHostApplicationLifetime; IIS, the service manager or the container starts it again.
             _services.WebHelper.RestartAppDomain();
 
-            return new JsonResult();
+            return Json(new { Success = true });
         }
 
         #endregion
 
         #region Generic Attributes
 
-        [ChildActionOnly]
+        // Child action (Order and Topic edit pages).
         public ActionResult GenericAttributes(string entityName, int entityId)
         {
             ViewBag.EntityName = entityName;
@@ -1100,7 +1045,7 @@ namespace SmartStore.Admin.Controllers
             return PartialView();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         public ActionResult GenericAttributesSelect(string entityName, int entityId, GridCommand command)
         {
             var model = new GridModel<GenericAttributeModel>
@@ -1118,7 +1063,7 @@ namespace SmartStore.Admin.Controllers
                 {
                     var attributes = _genericAttributeService.GetAttributesForEntity(entityId, entityName);
 
-                    model.Data = attributes
+                    var rows = attributes
                         .Where(x => x.StoreId == storeId || x.StoreId == 0)
                         .OrderBy(x => x.Key)
                         .Select(x => new GenericAttributeModel
@@ -1131,17 +1076,16 @@ namespace SmartStore.Admin.Controllers
                         })
                         .ToList();
 
-                    model.Total = model.Data.Count();
+                    model.Data = rows;
+                    model.Total = rows.Count;
                 }
             }
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult GenericAttributeAdd(GenericAttributeModel model, GridCommand command)
         {
             model.Key = model.Key.TrimSafe();
@@ -1178,13 +1122,14 @@ namespace SmartStore.Admin.Controllers
             else
             {
                 var modelStateErrorMessages = ModelState.Values.SelectMany(x => x.Errors).Select(x => x.ErrorMessage);
-                return Content(modelStateErrorMessages.FirstOrDefault());
+                return BadRequest(modelStateErrorMessages.FirstOrDefault());
             }
 
             return GenericAttributesSelect(model.EntityName, model.EntityId, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult GenericAttributeUpdate(GenericAttributeModel model, GridCommand command)
         {
             model.Key = model.Key.TrimSafe();
@@ -1232,11 +1177,16 @@ namespace SmartStore.Admin.Controllers
             return GenericAttributesSelect(model.EntityName, model.EntityId, command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult GenericAttributeDelete(int id, string entityName, GridCommand command)
         {
             var infos = GetGenericAttributesInfos(entityName);
             var attr = _genericAttributeService.GetAttributeById(id);
+            if (attr == null)
+            {
+                return NotFound();
+            }
 
             if (infos.UpdatePermission.HasValue() && !Services.Permissions.Authorize(infos.UpdatePermission))
             {
