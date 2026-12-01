@@ -1,5 +1,4 @@
-﻿@using Telerik.Web.Mvc.UI
-@{  
+﻿@{  
     ViewBag.Title = T("Admin.Catalog.Attributes.ProductAttributes").Text;
 }
 <div class="section-header">
@@ -15,12 +14,12 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<ProductAttributeModel>()
+	@(Html.SmartStore().Grid<ProductAttributeModel>()
 		.Name("productattributes-grid")
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
-				.ClientTemplate("<a href='Edit/<#= Id #>'><#= Name #></a>");
+				.ClientTemplate("<a href='Edit/<#= Id #>'><#: Name #></a>");
 			columns.Bound(x => x.Alias);
 			columns.Bound(x => x.AllowFiltering)
 				.Width(200)

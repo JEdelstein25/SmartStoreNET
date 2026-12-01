@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Html;
@@ -13,7 +15,7 @@ using SmartStore.Services.Localization;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -80,7 +82,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.ProductReview.Read)]
         public ActionResult List(GridCommand command, ProductReviewListModel model)
         {
@@ -110,10 +112,7 @@ namespace SmartStore.Admin.Controllers
                 return m;
             });
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Catalog.ProductReview.Read)]

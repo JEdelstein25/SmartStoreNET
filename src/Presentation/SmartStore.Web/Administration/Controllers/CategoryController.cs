@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Collections;
 using SmartStore.Core;
@@ -26,8 +28,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
-using Telerik.Web.Mvc.UI;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -225,7 +226,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Category.Read)]
         public ActionResult List(GridCommand command, CategoryListModel model)
         {
@@ -235,19 +236,16 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = categories.Select(x =>
             {
                 var categoryModel = x.ToModel();
+                // Plain names: the grid encodes the path, and the alias has its own column.
                 categoryModel.Breadcrumb = x.GetCategoryPath(
                     _categoryService,
-                    languageId: _workContext.WorkingLanguage.Id,
-                    aliasPattern: "<span class='badge badge-secondary'>{0}</span>").NaIfEmpty();
+                    languageId: _workContext.WorkingLanguage.Id).NaIfEmpty();
                 return categoryModel;
             });
 
             gridModel.Total = categories.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         // Ajax
@@ -306,7 +304,7 @@ namespace SmartStore.Admin.Controllers
                 };
             }
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         [Permission(Permissions.Catalog.Category.Read)]
@@ -328,7 +326,7 @@ namespace SmartStore.Admin.Controllers
         }
 
         // Ajax.
-        [AcceptVerbs(HttpVerbs.Post)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Category.Read)]
         public ActionResult TreeLoadChildren(TreeViewItem node, CategoryTreeModel model)
         {
@@ -354,7 +352,9 @@ namespace SmartStore.Admin.Controllers
 
                 var item = new TreeViewItem
                 {
-                    Text = x.Alias.HasValue() ? "{0} <span class='badge badge-secondary'>{1}</span>".FormatCurrent(text, x.Alias) : text,
+                    Text = x.Alias.HasValue()
+                        ? "{0} <span class='badge badge-secondary'>{1}</span>".FormatCurrent(System.Net.WebUtility.HtmlEncode(text), System.Net.WebUtility.HtmlEncode(x.Alias))
+                        : text,
                     Encoded = x.Alias.IsEmpty(),
                     Value = x.Id.ToString(),
                     LoadOnDemand = childCount > 0,
@@ -366,7 +366,7 @@ namespace SmartStore.Admin.Controllers
                 return item;
             });
 
-            return new JsonResult { Data = children };
+            return Json(children);
         }
 
         // Ajax.
@@ -449,10 +449,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Category.Create)]
-        public ActionResult Create(CategoryModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(CategoryModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -557,10 +556,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing"), FormValueRequired("save")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Category.Update)]
-        public ActionResult Edit(CategoryModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(CategoryModel model, bool continueEditing, IFormCollection form)
         {
             var category = _categoryService.GetCategoryById(model.Id);
             if (category == null || category.Deleted)
@@ -633,7 +631,6 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [ValidateInput(false)]
         [HttpPost]
         [ActionName("Edit"), FormValueRequired("inherit-acl-into-children")]
         [ValidateAntiForgeryToken]
@@ -645,7 +642,6 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("Edit", "Category", new { id = model.Id });
         }
 
-        [ValidateInput(false)]
         [HttpPost]
         [ActionName("Edit"), FormValueRequired("inherit-stores-into-children")]
         [ValidateAntiForgeryToken]
@@ -678,7 +674,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Products
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Category.Read)]
         public ActionResult ProductList(GridCommand command, int categoryId)
         {
@@ -716,13 +712,10 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = productCategories.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Category.EditProduct)]
         public ActionResult ProductUpdate(GridCommand command, CategoryModel.CategoryProductModel model)
         {
@@ -736,7 +729,7 @@ namespace SmartStore.Admin.Controllers
             return ProductList(command, productCategory.CategoryId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Category.EditProduct)]
         public ActionResult ProductDelete(int id, GridCommand command)
         {

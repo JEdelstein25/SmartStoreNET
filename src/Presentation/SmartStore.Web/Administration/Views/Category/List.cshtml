@@ -53,7 +53,7 @@
 </div>
 
 <div class="mt-2">
-	@(Html.Telerik().Grid<CategoryModel>()
+	@(Html.SmartStore().Grid<CategoryModel>()
 		.Name("categories-grid")
 		.ClientEvents(events => events
 			.OnDataBinding("onDataBinding")
@@ -68,13 +68,11 @@
 				.HeaderHtmlAttributes(new { style = "text-align:center" });
 			columns.Bound(x => x.Breadcrumb)
 				.Title(T("Admin.Catalog.Products.Categories.Fields.Category").Text)
-				.Template(x => Html.ActionLink(x.Breadcrumb, "Edit", new { id = x.Id }))
-				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#= Breadcrumb #></a>");
+				.ClientTemplate("<a href=\"Edit/<#= Id #>\"><#: Breadcrumb #></a>");
 			columns.Bound(x => x.FullName);
 			columns.Bound(x => x.Alias);
 			columns.Bound(x => x.Published)
 				.Width(160)
-				.Template(item => @Html.SymbolForBool(item.Published))
 				.ClientTemplate(@Html.SymbolForBool("Published"))
 				.Centered();
 			columns.Bound(x => x.DisplayOrder)
@@ -82,7 +80,6 @@
 				.Centered();
 			columns.Bound(x => x.LimitedToStores)
 				.Width(160)
-				.Template(item => @Html.SymbolForBool(item.LimitedToStores))
 				.ClientTemplate(@Html.SymbolForBool("LimitedToStores"))
 				.Hidden(Model.IsSingleStoreMode)
 				.Centered();
@@ -101,7 +98,7 @@
 		//search button
 		$('#btnSearch').click(function () {
 			//search
-			var grid = $('#categories-grid').data('tGrid');
+			var grid = $('#categories-grid').data('smartGrid');
 			grid.currentPage = 1; //new search. Set page size to 1
 			grid.ajaxRequest();
 			$('.checkboxGroups').attr('checked', false).change();

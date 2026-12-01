@@ -35,23 +35,6 @@
     <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
-    <!-- #60 Catalog -->
-    <Compile Remove="Controllers/CategoryController.cs" />
-    <Compile Remove="Controllers/ManufacturerController.cs" />
-    <Compile Remove="Controllers/ProductAttributeController.cs" />
-    <Compile Remove="Controllers/SpecificationAttributeController.cs" />
-    <Compile Remove="Controllers/ProductReviewController.cs" />
-    <Compile Remove="Controllers/CheckoutAttributeController.cs" />
-    <Compile Remove="Models/Catalog/Category*.cs" /> <!-- #59 ported the product models in Models/Catalog -->
-    <Compile Remove="Models/Catalog/Manufacturer*.cs" />
-    <Compile Remove="Models/Catalog/SpecificationAttribute*.cs" />
-    <Content Remove="Views/Category/**" />
-    <Content Remove="Views/Manufacturer/**" />
-    <Content Remove="Views/ProductAttribute/**" />
-    <Content Remove="Views/SpecificationAttribute/**" />
-    <Content Remove="Views/ProductReview/**" />
-    <Content Remove="Views/CheckoutAttribute/**" />
-
     <!-- #63 Content and marketing -->
     <Compile Remove="Controllers/BlogController.cs" />
     <Compile Remove="Controllers/NewsController.cs" />

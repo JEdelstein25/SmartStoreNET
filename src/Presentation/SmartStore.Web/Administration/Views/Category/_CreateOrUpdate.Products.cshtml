@@ -1,0 +1,90 @@
+@model CategoryModel
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> CategoryProductsGridCommands =
+	@<text>
+    @(Html.SmartStore().EntityPicker()
+        .IconCssClass("fa fa-plus")
+        .HtmlAttribute("class", "btn btn-warning")
+        .Caption(T("Admin.Catalog.Categories.Products.AddNew").Text.EncodeJsString('\'', false))
+        .OnSelectionCompleted("PickProducts_Completed"))
+
+    @if (Model.ShowRuleApplyButton)
+    {
+        <button type="button" id="btnReapplyRules" class="btn btn-secondary" data-url="@Url.Action("ApplyRules", new { id = Model.Id })" data-ask="@T("Admin.Common.AskToProceed")">
+            <i class="fa fa-play"></i>
+            <span>@T("Admin.Rules.ReapplyRules")</span>
+        </button>
+    }
+	</text>;
+}
+
+    @if (Model.Id > 0)
+    {
+        <div class="adminContent">
+            <div class="adminRow">
+                <div class="adminTitle">
+                    @Html.SmartLabelFor(model => model.SelectedRuleSetIds)
+                </div>
+                <div class="adminData">
+                    @Html.EditorFor(model => model.SelectedRuleSetIds)
+                    @Html.ValidationMessageFor(model => model.SelectedRuleSetIds)
+                </div>
+            </div>
+        </div>
+        if (Model.SelectedRuleSetIds.Any())
+        {
+            <div class="alert alert-info">
+                @T("Admin.Catalog.Categories.ProductListDescription")
+            </div>
+        }
+        <div>
+            @(Html.SmartStore().Grid<CategoryModel.CategoryProductModel>()
+                .Name("products-grid")
+                .DataKeys(keys => { keys.Add(x => x.Id); })
+                .DataBinding(dataBinding =>
+                {
+                    dataBinding.Ajax()
+                        .Select("ProductList", "Category", new { categoryId = Model.Id })
+                        .Update("ProductUpdate", "Category")
+                        .Delete("ProductDelete", "Category");
+                })
+                .Columns(columns =>
+                {
+                    columns.Bound(x => x.ProductName)
+                        .ReadOnly()
+                        .ClientTemplate(Html.LabeledProductName("ProductId", "ProductName"));
+                    columns.Bound(x => x.Sku)
+                        .ReadOnly();
+                    columns.Bound(x => x.Published)
+                        .ReadOnly()
+                        .ClientTemplate(Html.SymbolForBool("Published"))
+                        .Centered();
+                    columns.Bound(x => x.IsFeaturedProduct)
+                        .ClientTemplate(Html.SymbolForBool("IsFeaturedProduct"))
+                        .Centered();
+                    columns.Bound(x => x.DisplayOrder1)
+                        .Centered();
+                    columns.Bound(x => x.IsSystemMapping)
+                        .ReadOnly()
+                        .ClientTemplate(Html.SymbolForBool("IsSystemMapping"))
+                        .Centered();
+                    columns.Command(commands =>
+                    {
+                        commands.Edit().Localize(T);
+                        commands.Delete().Localize(T);
+                    })
+                    .HtmlAttributes(new { align = "right" });
+                })
+                .ToolBar(commands => commands.Template(CategoryProductsGridCommands(null)))
+                .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
+                .PreserveGridState()
+                .EnableCustomBinding(true))
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-warning">
+            @T("Admin.SaveBeforeEdit")
+        </div>
+    }

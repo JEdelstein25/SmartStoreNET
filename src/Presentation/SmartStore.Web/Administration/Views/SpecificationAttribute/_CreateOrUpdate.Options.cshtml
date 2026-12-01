@@ -1,0 +1,63 @@
+@using SmartStore.Core.Search.Facets;
+@model SpecificationAttributeModel
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> SpecificationAttributeOptionGridCommands =
+	@<text>
+	<button type="submit" id="btnAddNewOption" name="btnAddNewOption" class="btn btn-below"
+			onclick="javascript:openPopup('@(Url.Action("OptionCreatePopup", "SpecificationAttribute", new { specificationAttributeId = Model.Id, btnId = "btnRefresh", formId = "specificationattribute-form" }))', true); return false;">
+		<i class="fa fa-plus"></i>
+		<span>@T("Admin.Catalog.Attributes.SpecificationAttributes.Options.AddNew")</span>
+	</button>
+	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+	</text>;
+}
+
+	@if (Model.Id > 0)
+	{
+		<div>
+			@(Html.SmartStore().Grid<SpecificationAttributeOptionModel>()
+				.Name("specificationattributeoptions-grid")
+				.DataKeys(x =>
+				{
+					x.Add(y => y.Id).RouteKey("optionId");
+					x.Add(y => y.SpecificationAttributeId).RouteKey("specificationAttributeId");
+				})
+				.Columns(columns =>
+				{
+					columns.Bound(x => x.Name)
+					    .ReadOnly()
+					    .ClientTemplate(
+						// NameString is HTML-encoded by the controller.
+						"<# if(Color && Color.length > 0) {#>" +
+						"<span class=\"color-container\"><span class=\"color\" style=\"background:<#: Color #>\">&nbsp;</span></span>" +
+						"<# } #>" +
+						"<span><#= NameString #></span>")
+						.Width("50%");
+					columns.Bound(x => x.Alias);
+					columns.Bound(x => x.NumberValue)
+						.Width(180)
+						.Centered();
+					columns.Bound(x => x.DisplayOrder)
+						.Width(180)
+						.Centered();
+					columns.Command(commands =>
+					{
+						commands.Custom("edit-spec-attr").Text(T("Common.Edit"));
+						commands.Delete().Localize(T);
+					})
+					.HtmlAttributes(new { align = "right" });
+				})
+				.ToolBar(commands => commands.Template(SpecificationAttributeOptionGridCommands(null)))
+				.DataBinding(dataBinding =>
+					dataBinding.Ajax().Select("OptionList", "SpecificationAttribute", new { specificationAttributeId = Model.Id })
+					.Delete("OptionDelete", "SpecificationAttribute"))
+				.EnableCustomBinding(true))
+		</div>
+	}
+	else
+	{
+		<div class="alert alert-warning">
+			@T("Admin.SaveBeforeEdit")
+		</div>
+    }

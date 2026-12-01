@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -13,7 +15,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -131,7 +133,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Attribute.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -145,10 +147,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = data.PagedForCommand(command);
             gridModel.Total = data.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Catalog.Attribute.Create)]
@@ -296,7 +295,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Specification attribute options
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Attribute.Read)]
         public ActionResult OptionList(int specificationAttributeId, GridCommand command)
         {
@@ -306,16 +305,13 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = options.Select(x =>
             {
                 var model = x.ToModel();
-                model.NameString = Server.HtmlEncode(x.Color.IsEmpty() ? x.Name : $"{x.Name} - {x.Color}");
+                model.NameString = System.Net.WebUtility.HtmlEncode(x.Color.IsEmpty() ? x.Name : $"{x.Name} - {x.Color}");
 
                 return model;
             });
             gridModel.Total = options.Count();
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Catalog.Attribute.EditOption)]
@@ -394,7 +390,7 @@ namespace SmartStore.Admin.Controllers
             }
 
             var model = sao.ToModel();
-            model.NameString = Server.HtmlEncode(sao.Color.IsEmpty() ? sao.Name : $"{sao.Name} - {sao.Color}");
+            model.NameString = System.Net.WebUtility.HtmlEncode(sao.Color.IsEmpty() ? sao.Name : $"{sao.Name} - {sao.Color}");
 
             AddLocales(_languageService, model.Locales, (locale, languageId) =>
             {
@@ -441,7 +437,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Attribute.EditOption)]
         public ActionResult OptionDelete(int optionId, int specificationAttributeId, GridCommand command)
         {
@@ -453,7 +449,7 @@ namespace SmartStore.Admin.Controllers
         }
 
         // Ajax.
-        [AcceptVerbs(HttpVerbs.Get)]
+        [HttpGet]
         public ActionResult GetOptionsByAttributeId(int attributeId)
         {
             var options = _specificationAttributeService.GetSpecificationAttributeOptionsBySpecificationAttribute(attributeId);
@@ -461,13 +457,13 @@ namespace SmartStore.Admin.Controllers
                 from o in options
                 select new { id = o.Id, name = o.Name, text = o.Name };
 
-            return Json(result.ToList(), JsonRequestBehavior.AllowGet);
+            return Json(result.ToList());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Attribute.Update)]
-        public ActionResult SetAttributeValue(string pk, string value, string name, FormCollection form)
+        public ActionResult SetAttributeValue(string pk, string value, string name, IFormCollection form)
         {
             var success = false;
             var message = string.Empty;

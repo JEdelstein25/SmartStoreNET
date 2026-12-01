@@ -48,10 +48,11 @@
 }
 
 <div class="category-tree-container mt-3">
-    @(Html.Telerik().TreeView()
+    @(Html.SmartStore().TreeView()
             .Name("category-treeview")
-            .ClientEvents(events => events.OnNodeDropped("onNodeDropped").OnDataBinding("onDataBinding"))
-            .DataBinding(dataBinding => dataBinding.Ajax().Enabled(true).Select("TreeLoadChildren", "Category"))
+            .OnNodeDropped("onNodeDropped")
+            .OnDataBinding("onDataBinding")
+            .DataBinding("TreeLoadChildren", "Category", new { area = "Admin" })
             .ShowLines(true)
             .DragAndDrop(Model.CanEdit))
 </div>
@@ -59,14 +60,14 @@
 <script>
     $(function() {
 		$('#btnSearch').click(function () {
-			var tree = $('#category-treeview').data('tTreeView');
+			var tree = $('#category-treeview').data('smartTreeView');
 			tree.ajaxRequest();
 			return false;
 		});
 	});
 
 	function onNodeDropped(e) {
-		var treeview = $('#category-treeview').data("tTreeView");
+		var treeview = $('#category-treeview').data("smartTreeView");
 
 		var item = treeview.getItemValue(e.item);
 		var destination = treeview.getItemValue(e.destinationItem);
@@ -78,7 +79,7 @@
 
 		$.ajax({
 			cache:false,
-			url: "@Url.Action("TreeDrop")",
+			url: "@Url.Action("TreeDrop", "Category", new { area = "Admin" })",
 			data: data,
 			type: "POST",
 			success: function () {

@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Discounts;
@@ -29,26 +30,22 @@ namespace SmartStore.Admin.Models.Catalog
         public int GridPageSize { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.FullName")]
         public string FullName { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.Description")]
-        [AllowHtml]
         public string Description { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.BottomDescription")]
-        [AllowHtml]
         public string BottomDescription { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.ExternalLink")]
-        [AllowHtml, UIHint("Link")]
+        [UIHint("Link")]
         public string ExternalLink { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.BadgeText")]
-        [AllowHtml]
         public string BadgeText { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.BadgeStyle")]
@@ -59,24 +56,19 @@ namespace SmartStore.Admin.Models.Catalog
         public string Alias { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.CategoryTemplate")]
-        [AllowHtml]
         public int CategoryTemplateId { get; set; }
         public IList<SelectListItem> AvailableCategoryTemplates { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaKeywords")]
-        [AllowHtml]
         public string MetaKeywords { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaDescription")]
-        [AllowHtml]
         public string MetaDescription { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaTitle")]
-        [AllowHtml]
         public string MetaTitle { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.SeName")]
-        [AllowHtml]
         public string SeName { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.Parent")]
@@ -196,38 +188,30 @@ namespace SmartStore.Admin.Models.Catalog
         public int LanguageId { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.FullName")]
         public string FullName { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.Description")]
-        [AllowHtml]
         public string Description { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.BottomDescription")]
-        [AllowHtml]
         public string BottomDescription { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Categories.Fields.BadgeText")]
-        [AllowHtml]
         public string BadgeText { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaKeywords")]
-        [AllowHtml]
         public string MetaKeywords { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaDescription")]
-        [AllowHtml]
         public string MetaDescription { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.MetaTitle")]
-        [AllowHtml]
         public string MetaTitle { get; set; }
 
         [SmartResourceDisplayName("Admin.Configuration.Seo.SeName")]
-        [AllowHtml]
         public string SeName { get; set; }
     }
 

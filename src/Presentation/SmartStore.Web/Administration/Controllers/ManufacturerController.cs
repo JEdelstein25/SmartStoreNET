@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Collections;
 using SmartStore.Core;
@@ -23,7 +25,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -200,7 +202,7 @@ namespace SmartStore.Admin.Controllers
                 };
             }
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -220,7 +222,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Manufacturer.Read)]
         public ActionResult List(GridCommand command, ManufacturerListModel model)
         {
@@ -231,10 +233,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = manufacturers.Select(x => x.ToModel());
             gridModel.Total = manufacturers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         #endregion
@@ -256,10 +255,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Manufacturer.Create)]
-        public ActionResult Create(ManufacturerModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(ManufacturerModel model, bool continueEditing, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -335,10 +333,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Manufacturer.Update)]
-        public ActionResult Edit(ManufacturerModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(ManufacturerModel model, bool continueEditing, IFormCollection form)
         {
             var manufacturer = _manufacturerService.GetManufacturerById(model.Id);
             if (manufacturer == null || manufacturer.Deleted)
@@ -415,7 +412,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Products
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Manufacturer.Read)]
         public ActionResult ProductList(GridCommand command, int manufacturerId)
         {
@@ -448,13 +445,10 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = productManufacturers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Manufacturer.EditProduct)]
         public ActionResult ProductUpdate(GridCommand command, ManufacturerModel.ManufacturerProductModel model)
         {
@@ -468,7 +462,7 @@ namespace SmartStore.Admin.Controllers
             return ProductList(command, productManufacturer.ManufacturerId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Manufacturer.EditProduct)]
         public ActionResult ProductDelete(int id, GridCommand command)
         {

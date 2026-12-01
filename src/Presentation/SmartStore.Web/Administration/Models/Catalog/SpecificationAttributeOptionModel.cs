@@ -1,8 +1,9 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Web.Framework;
@@ -22,11 +23,10 @@ namespace SmartStore.Admin.Models.Catalog
         public int SpecificationAttributeId { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
         public string NameString { get; set; }
 
-        [AllowHtml, SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Alias")]
+        [SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Alias")]
         public string Alias { get; set; }
 
         [SmartResourceDisplayName("Common.DisplayOrder")]
@@ -41,7 +41,7 @@ namespace SmartStore.Admin.Models.Catalog
         public decimal NumberValue { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.ColorSquaresRgb")]
-        [AllowHtml, UIHint("Color")]
+        [UIHint("Color")]
         public string Color { get; set; }
 
         [UIHint("Media"), AdditionalMetadata("album", "catalog")]
@@ -54,10 +54,9 @@ namespace SmartStore.Admin.Models.Catalog
         public int LanguageId { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
-        [AllowHtml, SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Alias")]
+        [SmartResourceDisplayName("Admin.Catalog.Attributes.SpecificationAttributes.Options.Fields.Alias")]
         public string Alias { get; set; }
     }
 
