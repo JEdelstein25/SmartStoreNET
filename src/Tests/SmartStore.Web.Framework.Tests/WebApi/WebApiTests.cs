@@ -1,9 +1,8 @@
 ﻿using System;
 using NUnit.Framework;
-using SmartStore.Tests;
 using SmartStore.Web.Framework.WebApi.Security;
 
-namespace SmartStore.Web.MVC.Tests.Framework.WebApi
+namespace SmartStore.Web.Framework.Tests.WebApi
 {
     [TestFixture]
     public class WebApiTests
@@ -28,7 +27,7 @@ namespace SmartStore.Web.MVC.Tests.Framework.WebApi
         {
             DateTime dt;
 
-            _hmacAuth.ParseTimestamp(timestamp, out dt).ShouldBeTrue();
+            Assert.That(_hmacAuth.ParseTimestamp(timestamp, out dt), Is.True);
         }
     }
 }

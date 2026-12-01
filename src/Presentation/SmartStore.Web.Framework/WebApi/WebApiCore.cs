@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 
 namespace SmartStore.Web.Framework.WebApi
 {
@@ -13,6 +13,12 @@ namespace SmartStore.Web.Framework.WebApi
         public static string RouteNameUploads => "WebApi.Uploads";
         public static string MostRecentOdataPath => "odata/v1";
         public static string PluginSystemName => "SmartStore.WebApi";
+
+        /// <summary>
+        /// The name of the HMAC authentication scheme that <c>AddSmartStoreWebApiAuthentication()</c> registers
+        /// and <see cref="Security.WebApiAuthenticateAttribute"/> applies.
+        /// </summary>
+        public const string AuthenticationScheme = "SmartStore.WebApi";
 
         /// <see cref="http://tools.ietf.org/html/rfc6648"/>
         public static class Header

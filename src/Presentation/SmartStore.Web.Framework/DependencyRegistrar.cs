@@ -89,6 +89,7 @@ using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Theming;
+using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
 
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
@@ -115,8 +116,9 @@ namespace SmartStore.Web.Framework
             builder.RegisterModule(new LocalizationModule());
             builder.RegisterModule(new MessagingModule());
             builder.RegisterModule(new WebModule(typeFinder));
-            // #159 and section #22: the WebApiModule registered the API controllers and WebApiConfigurationPublisher,
-            // and injected the Repository and Service properties of WebApiEntityController<,> (see git history).
+            // Section #22 registers the API controllers, WebApiConfigurationPublisher and the Repository and Service
+            // properties of WebApiEntityController<,> in the WebApi plugin (see git history of the former WebApiModule).
+            builder.RegisterModule(new WebApiModule());
             builder.RegisterModule(new UiModule());
             builder.RegisterModule(new IOModule());
             builder.RegisterModule(new PackagingModule());
@@ -724,6 +726,16 @@ namespace SmartStore.Web.Framework
             {
                 pageHelperRegistration.PropertiesAutowired(PropertyWiringOptions.None);
             }
+        }
+    }
+
+    internal class WebApiModule : Module
+    {
+        protected override void Load(ContainerBuilder builder)
+        {
+            // Read by the HMAC authentication handler and the WebApi plugin; both keep their data in IMemoryCache.
+            builder.RegisterType<WebApiCachingControllingData>().SingleInstance();
+            builder.RegisterType<WebApiCachingUserData>().SingleInstance();
         }
     }
 

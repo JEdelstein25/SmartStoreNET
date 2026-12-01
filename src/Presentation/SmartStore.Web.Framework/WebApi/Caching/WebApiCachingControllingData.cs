@@ -1,57 +1,68 @@
-﻿using System.Web;
-using System.Web.Caching;
-using SmartStore.Core.Infrastructure;
+using System;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Plugins;
 
 namespace SmartStore.Web.Framework.WebApi.Caching
 {
-    public static class WebApiCachingControllingData
+    /// <summary>
+    /// The Web API settings and plugin state that every API request reads, cached without expiration until <see cref="Remove"/>.
+    /// Registered as a singleton.
+    /// </summary>
+    public class WebApiCachingControllingData
     {
-        private static readonly object _lock = new object();
+        private readonly object _lock = new object();
+        private readonly IMemoryCache _cache;
+        private readonly IServiceScopeFactory _scopeFactory;
+
+        public WebApiCachingControllingData(IMemoryCache cache, IServiceScopeFactory scopeFactory)
+        {
+            _cache = cache;
+            _scopeFactory = scopeFactory;
+        }
 
         public static string Key { get; } = "WebApiControllingData";
 
-        public static void Remove()
+        public void Remove()
         {
-            try
-            {
-                HttpRuntime.Cache.Remove(Key);
-            }
-            catch { }
+            _cache.Remove(Key);
         }
 
-        public static WebApiControllingCacheData Data()
+        public WebApiControllingCacheData Data()
         {
-            var data = HttpRuntime.Cache[Key] as WebApiControllingCacheData;
-            if (data == null)
+            if (_cache.TryGetValue(Key, out WebApiControllingCacheData data))
             {
-                lock (_lock)
-                {
-                    data = HttpRuntime.Cache[Key] as WebApiControllingCacheData;
-
-                    if (data == null)
-                    {
-                        var engine = EngineContext.Current;
-                        var plugin = engine.Resolve<IPluginFinder>().GetPluginDescriptorBySystemName(WebApiGlobal.PluginSystemName);
-                        var settings = engine.Resolve<WebApiSettings>();
-
-                        data = new WebApiControllingCacheData
-                        {
-                            ValidMinutePeriod = settings.ValidMinutePeriod,
-                            NoRequestTimestampValidation = settings.NoRequestTimestampValidation,
-                            AllowEmptyMd5Hash = settings.AllowEmptyMd5Hash,
-                            LogUnauthorized = settings.LogUnauthorized,
-                            ApiUnavailable = (plugin == null || !plugin.Installed),
-                            PluginVersion = (plugin == null ? "1.0" : plugin.Version.ToString()),
-                            MaxTop = settings.MaxTop,
-                            MaxExpansionDepth = settings.MaxExpansionDepth
-                        };
-
-                        HttpRuntime.Cache.Add(Key, data, null, Cache.NoAbsoluteExpiration, Cache.NoSlidingExpiration, CacheItemPriority.NotRemovable, null);
-                    }
-                }
+                return data;
             }
-            return data;
+
+            lock (_lock)
+            {
+                if (_cache.TryGetValue(Key, out data))
+                {
+                    return data;
+                }
+
+                using (var scope = _scopeFactory.CreateScope())
+                {
+                    var plugin = scope.ServiceProvider.GetRequiredService<IPluginFinder>().GetPluginDescriptorBySystemName(WebApiGlobal.PluginSystemName);
+                    var settings = scope.ServiceProvider.GetRequiredService<WebApiSettings>();
+
+                    data = new WebApiControllingCacheData
+                    {
+                        ValidMinutePeriod = settings.ValidMinutePeriod,
+                        NoRequestTimestampValidation = settings.NoRequestTimestampValidation,
+                        AllowEmptyMd5Hash = settings.AllowEmptyMd5Hash,
+                        LogUnauthorized = settings.LogUnauthorized,
+                        ApiUnavailable = (plugin == null || !plugin.Installed),
+                        PluginVersion = (plugin == null ? "1.0" : plugin.Version.ToString()),
+                        MaxTop = settings.MaxTop,
+                        MaxExpansionDepth = settings.MaxExpansionDepth
+                    };
+                }
+
+                _cache.Set(Key, data, new MemoryCacheEntryOptions { Priority = CacheItemPriority.NeverRemove });
+                return data;
+            }
         }
     }
 
