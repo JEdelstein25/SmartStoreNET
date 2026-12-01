@@ -23,6 +23,9 @@
   <LocaleResource Name="ConnectionStringWrongFormat">
     <Value>Wrong SQL connection string format</Value>
   </LocaleResource>
+  <LocaleResource Name="DataProviderNotSupported">
+    <Value>The database '{0}' is not supported. Choose SQL Server or PostgreSQL.</Value>
+  </LocaleResource>
   <LocaleResource Name="CreateDatabaseIfDoesNotExist">
     <Value>Create database if it doesn't exist</Value>
   </LocaleResource>
@@ -74,11 +77,11 @@
   <LocaleResource Name="SqlAuthentication">
     <Value>Use SQL Server account</Value>
   </LocaleResource>
-  <LocaleResource Name="SqlCompact">
-    <Value>SQL Server Compact (not suitable in production mode)</Value>
+  <LocaleResource Name="PostgreSql">
+    <Value>Use PostgreSQL database</Value>
   </LocaleResource>
   <LocaleResource Name="SqlServerName">
-    <Value>SQL Server name</Value>
+    <Value>Database server name</Value>
   </LocaleResource>
   <LocaleResource Name="SqlServerPassword">
     <Value>SQL Password</Value>
