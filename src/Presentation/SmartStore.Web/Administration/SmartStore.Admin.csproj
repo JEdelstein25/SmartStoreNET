@@ -30,7 +30,6 @@
   -->
   <ItemGroup>
     <!-- Models used by the shared code below. -->
-    <Compile Remove="MappingExtensions.cs" /> <!-- maps to the models of every task; move a ported model's region into MappingExtensions.{ModelFolder}.cs -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
     <!-- #65 System -->
