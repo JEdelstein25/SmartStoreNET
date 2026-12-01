@@ -221,7 +221,7 @@ namespace SmartStore.Admin.Controllers
                 _customerActivityService.InsertActivity("EditGiftCard", _services.Localization.GetResource("ActivityLog.EditGiftCard"), giftCard.GiftCardCouponCode);
 
                 NotifySuccess(_services.Localization.GetResource("Admin.GiftCards.Updated"));
-                return continueEditing ? RedirectToAction("Edit", giftCard.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = giftCard.Id }) : RedirectToAction("List");
             }
 
             //If we got this far, something failed, redisplay form

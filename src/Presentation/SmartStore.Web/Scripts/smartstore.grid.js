@@ -158,7 +158,7 @@
 
             var config = {
                 layout: 'fitColumns',
-                index: opts.dataKey || 'Id',
+                index: opts.dataKeys.length ? opts.dataKeys[0].field : 'Id',
                 placeholder: texts.noRecords,
                 columns: _.map(opts.columns, function (col) { return self._createColumn(col); }),
                 headerSortTristate: !!opts.allowUnsort,
@@ -419,11 +419,11 @@
                 }
             });
 
-            if (!editing.isNew && opts.dataKey) {
-                values[opts.dataKey] = data[opts.dataKey];
-                if (opts.routeKey && opts.routeKey !== opts.dataKey) {
-                    values[opts.routeKey] = data[opts.dataKey];
-                }
+            if (!editing.isNew) {
+                $.each(opts.dataKeys, function (i, key) {
+                    values[key.field] = data[key.field];
+                    values[key.routeKey] = data[key.field];
+                });
             }
 
             var e = this.raise('save', { mode: editing.isNew ? 'insert' : 'edit', values: values, dataItem: data, row: editing.row.getElement() });
@@ -458,8 +458,16 @@
                 return;
             }
 
+            // Every data key under its route key, as Telerik posted them.
             var values = {};
-            values[opts.routeKey || opts.dataKey || 'id'] = data[opts.dataKey || 'Id'];
+            if (opts.dataKeys.length) {
+                $.each(opts.dataKeys, function (i, key) {
+                    values[key.routeKey] = data[key.field];
+                });
+            }
+            else {
+                values.id = data.Id;
+            }
 
             return this._post(opts.urls['delete'], values).then(function () {
                 return self.ajaxRequest();

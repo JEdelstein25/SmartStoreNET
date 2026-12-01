@@ -380,7 +380,7 @@ namespace SmartStore.Admin.Controllers
                 _customerActivityService.InsertActivity("EditManufacturer", T("ActivityLog.EditManufacturer"), manufacturer.Name);
 
                 NotifySuccess(T("Admin.Catalog.Manufacturers.Updated"));
-                return continueEditing ? RedirectToAction("Edit", manufacturer.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = manufacturer.Id }) : RedirectToAction("List");
             }
 
             // If we got this far, something failed, redisplay form.

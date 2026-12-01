@@ -162,6 +162,8 @@ publish/
 
 # NuGet Packages
 *.nupkg
+# except packages built by NuGet.Core 2.x that the packaging tests install
+!src/Tests/SmartStore.Core.Tests/Files/Packaging/*.nupkg
 # The packages folder can be ignored because of Package Restore
 **/packages/*
 # except build/, which is used as an MSBuild target.

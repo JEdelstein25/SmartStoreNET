@@ -160,7 +160,7 @@ namespace SmartStore.Admin.Controllers
             _orderService.UpdateRecurringPayment(payment);
 
             NotifySuccess(T("Admin.RecurringPayments.Updated"));
-            return continueEditing ? RedirectToAction("Edit", payment.Id) : RedirectToAction("List");
+            return continueEditing ? RedirectToAction("Edit", new { id = payment.Id }) : RedirectToAction("List");
         }
 
         [HttpPost, ActionName("Delete")]

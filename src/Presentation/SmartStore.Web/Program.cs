@@ -105,10 +105,11 @@ namespace SmartStore.Web
             services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = MaxRequestSize);
             services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = MaxRequestSize);
 
-            // Behind a reverse proxy, the URL the client saw (the Web API signs it). Only trusted proxies may set it.
+            // Behind a reverse proxy, the client's address (IsLocal and the admin IP allowlist check it) and the URL the client saw
+            // (the Web API signs it). Only trusted proxies may set them.
             services.Configure<ForwardedHeadersOptions>(o =>
             {
-                o.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+                o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
                 ConfigureTrustedProxies(o, builder.Configuration.GetSection("sm:ForwardedHeaders"));
             });
 
