@@ -35,6 +35,36 @@ jobs:
     defaults:
       run:
         shell: bash
+    # Databases for SmartStore.Data.Tests, Linux only: Windows runners cannot run service
+    # containers, and an empty image skips the service there. The passwords are throwaway
+    # values for these CI containers only.
+    services:
+      sqlserver:
+        image: ${{ matrix.os == 'ubuntu-latest' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "CiOnly-Sql2022!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'CiOnly-Sql2022!' -C -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 20s
+      postgres:
+        image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:18' || '' }}
+        env:
+          POSTGRES_USER: smartstore
+          POSTGRES_PASSWORD: ci-only-postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartstore -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
@@ -92,3 +122,44 @@ jobs:
             echo "Skipped ${#skipped[@]} project(s):"
             for p in "${skipped[@]}"; do echo "  $p"; done
           } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The step above runs SmartStore.Data.Tests without a database, which skips the
+      # persistence tests. Here they run on each database from the service containers.
+      - name: Test SmartStore.Data.Tests on SQL Server and PostgreSQL
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          SMARTSTORE_TEST_SQLSERVER: "Server=localhost,1433;User Id=sa;Password=CiOnly-Sql2022!;TrustServerCertificate=True"
+          SMARTSTORE_TEST_POSTGRES: "Host=localhost;Port=5432;Username=smartstore;Password=ci-only-postgres;Database=postgres"
+        run: |
+          set -euo pipefail
+          project=Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj
+
+          # The project and every project it references, transitively, as listed in the slnx.
+          closure=() queue=("$project")
+          while [ ${#queue[@]} -gt 0 ]; do
+            path=${queue[0]} queue=("${queue[@]:1}")
+            printf '%s\n' "${closure[@]}" | grep -Fxq "$path" && continue
+            closure+=("$path")
+            dir=$(dirname "$path")
+            for ref in $(grep -o 'ProjectReference Include="[^"]*"' "src/$path" | sed 's/^ProjectReference Include="//; s/"$//' | tr '\\' '/'); do
+              queue+=("$(realpath -m --relative-to=src "src/$dir/$ref")")
+            done
+          done
+
+          for path in "${closure[@]}"; do
+            if printf '%s\n' "$BUILD_MAY_FAIL" | grep -Fxq "$path"; then
+              echo "::warning::Skipping the SQL Server and PostgreSQL runs of $project: $path is listed in BUILD_MAY_FAIL"
+              exit 0
+            fi
+          done
+
+          for db in sqlserver postgres; do
+            echo "::group::$project on $db"
+            SMARTSTORE_TEST_DB=$db dotnet test "src/$project" --configuration Release --no-build \
+              --logger "console;verbosity=normal" 2>&1 | tee "/tmp/data-tests-$db.log"
+            echo "::endgroup::"
+            if grep -q "Skipping the database tests" "/tmp/data-tests-$db.log"; then
+              echo "::error::$project skipped its database tests on $db"
+              exit 1
+            fi
+          done
