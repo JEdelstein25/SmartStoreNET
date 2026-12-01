@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using SmartStore.Core.Domain.Catalog;
@@ -22,6 +22,7 @@ using SmartStore.Services.Security;
 using SmartStore.Services.Seo;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Plugins;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Media;
 using SmartStore.Web.Models.Order;
 

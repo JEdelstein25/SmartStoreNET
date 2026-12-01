@@ -1,4 +1,4 @@
-﻿@model IEnumerable<OrderDetailsModel>
+@model IEnumerable<OrderDetailsModel>
 
 @using SmartStore.Core.Domain.Catalog;
 @using SmartStore.Web.Models.Order;
@@ -16,10 +16,10 @@
 }
 
 @functions {
-	private IHtmlString JoinValues(string[] values, string separator = " ")
+	private IHtmlContent JoinValues(string[] values, string separator = " ")
 	{
 		var normalized = values.Where(x => x.HasValue());
-		return MvcHtmlString.Create(String.Join(separator, normalized));
+		return new HtmlString(String.Join(separator, normalized));
 	}
 }
 
@@ -165,10 +165,10 @@
 					{
 						var item = order.Items[i];
 						<tbody>
-							@OrderLine(item, order.ShowSku)
+							@{ OrderLine(item, order.ShowSku); }
 							@if (item.ProductType == ProductType.BundledProduct)
 							{
-								@BundleItems(item, order.ShowSku)
+								BundleItems(item, order.ShowSku);
 							}
 						</tbody>
 					}
@@ -323,90 +323,94 @@
 </div>
 
 
-@helper OrderLine(OrderDetailsModel.OrderItemModel item, bool showSku)
-{
-	<tr>
-		<td>
-			<div @Html.LanguageAttributes(item.ProductName)>
-				@item.ProductName
-			</div>
-			@if (item.AttributeInfo.HasValue())
-			{
-				<div class="attributes text-small">
-					@Html.Raw(item.AttributeInfo)
+@{
+	void OrderLine(OrderDetailsModel.OrderItemModel item, bool showSku)
+	{
+		<tr>
+			<td>
+				<div @Html.LanguageAttributes(item.ProductName)>
+					@item.ProductName
 				</div>
-			}
-		</td>
-		@if (showSku)
-		{
-			<td>
-				@item.Sku
-			</td>
-		}
-		<td class="text-center">
-			@item.Quantity
-            @item.QuantityUnit
-		</td>
-		<td class="text-right">
-			@item.UnitPrice
-		</td>
-		<td class="text-right">
-			@item.SubTotal
-		</td>
-	</tr>
-}
-
-@helper BundleItems(OrderDetailsModel.OrderItemModel parentItem, bool showSku)
-{
-	if (parentItem.BundleItems == null)
-	{
-		return;
-	}
-
-	foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
-	{
-		<tr class="child-row">
-			<td>
-				<div class="associated-product">
-					<div dir="auto">
-						@item.ProductName
+				@if (item.AttributeInfo.HasValue())
+				{
+					<div class="attributes text-small">
+						@Html.Raw(item.AttributeInfo)
 					</div>
-					@if (item.AttributeInfo.HasValue())
-					{
-						<div class="attributes text-small">
-							@Html.Raw(item.AttributeInfo)
-						</div>
-					}
-				</div>
+				}
 			</td>
 			@if (showSku)
 			{
-				<td>&nbsp;</td>
+				<td>
+					@item.Sku
+				</td>
 			}
-			<td class="text-center text-small">
-				@if (parentItem.BundlePerItemShoppingCart)
-				{
-					<text>@item.Quantity</text>
-				}
-				else
-				{
-					<text>&nbsp;</text>
-				}
+			<td class="text-center">
+				@item.Quantity
+	            @item.QuantityUnit
 			</td>
 			<td class="text-right">
-				@if (!String.IsNullOrWhiteSpace(item.PriceWithDiscount))
-				{
-					<span class="text-small">
-						@Html.Raw(item.PriceWithDiscount)
-					</span>
-				}
-				else
-				{
-					<text>&nbsp;</text>
-				}
+				@item.UnitPrice
 			</td>
-			<td>&nbsp;</td>
+			<td class="text-right">
+				@item.SubTotal
+			</td>
 		</tr>
+	}
+}
+
+@{
+	void BundleItems(OrderDetailsModel.OrderItemModel parentItem, bool showSku)
+	{
+		if (parentItem.BundleItems == null)
+		{
+			return;
+		}
+
+		foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
+		{
+			<tr class="child-row">
+				<td>
+					<div class="associated-product">
+						<div dir="auto">
+							@item.ProductName
+						</div>
+						@if (item.AttributeInfo.HasValue())
+						{
+							<div class="attributes text-small">
+								@Html.Raw(item.AttributeInfo)
+							</div>
+						}
+					</div>
+				</td>
+				@if (showSku)
+				{
+					<td>&nbsp;</td>
+				}
+				<td class="text-center text-small">
+					@if (parentItem.BundlePerItemShoppingCart)
+					{
+						<text>@item.Quantity</text>
+					}
+					else
+					{
+						<text>&nbsp;</text>
+					}
+				</td>
+				<td class="text-right">
+					@if (!String.IsNullOrWhiteSpace(item.PriceWithDiscount))
+					{
+						<span class="text-small">
+							@Html.Raw(item.PriceWithDiscount)
+						</span>
+					}
+					else
+					{
+						<text>&nbsp;</text>
+					}
+				</td>
+				<td>&nbsp;</td>
+			</tr>
+		}
 	}
 }
 

@@ -124,6 +124,19 @@ namespace SmartStore.Web.Framework.Session
             }
         }
 
+        /// <summary>
+        /// Writes the objects the request read or set to <see cref="ISession"/>. <c>UseSmartSession()</c> calls it before the
+        /// session middleware commits: a response without a body, such as a redirect, starts only after that commit,
+        /// so its OnStarting callback would write too late.
+        /// </summary>
+        public static void Save(HttpContext context)
+        {
+            if (context.Items.TryGetValue(_itemsKey, out var obj) && obj is SessionObjectAccessor accessor)
+            {
+                accessor.SaveAsync();
+            }
+        }
+
         private Task SaveAsync()
         {
             foreach (var entry in _entries)
