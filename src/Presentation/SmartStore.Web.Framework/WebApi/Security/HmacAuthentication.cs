@@ -1,8 +1,12 @@
 ﻿using System;
+using System.Buffers;
 using System.Globalization;
+using System.IO;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace SmartStore.Web.Framework.WebApi.Security
 {
@@ -53,6 +57,36 @@ namespace SmartStore.Web.Framework.WebApi.Security
                 }
             }
             return result;
+        }
+
+        /// <summary>
+        /// Creates a base64 encoded hash for a content read from the stream's current position to its end,
+        /// without holding the content in memory. Returns the same string as <see cref="CreateContentMd5Hash(byte[])"/> for the same bytes.
+        /// </summary>
+        public async Task<string> CreateContentMd5HashAsync(Stream content, CancellationToken cancellationToken = default)
+        {
+            if (content == null)
+                return "";
+
+            using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+            var buffer = ArrayPool<byte>.Shared.Rent(81920);
+            try
+            {
+                long length = 0;
+                int read;
+                while ((read = await content.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+                {
+                    md5.AppendData(buffer, 0, read);
+                    length += read;
+                }
+
+                // An empty content has no hash, as in the byte[] overload.
+                return length > 0 ? Convert.ToBase64String(md5.GetHashAndReset()) : "";
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
         /// <summary>Creates a base64 encoded HMAC-SHA256 signature.</summary>
