@@ -27,7 +27,8 @@ namespace SmartStore.GoogleMerchantCenter
                     .Name("tab-gmc")
                     .Icon("fab fa-google fa-lg fa-fw")
                     .LinkHtmlAttributes(new { data_tab_name = "GMC" })
-                    .Route("SmartStore.GoogleMerchantCenter", new { action = "ProductEditTab", productId = productId })
+                    // Endpoint routing generates a named route's URL only with its area and controller (product edit is in Admin).
+                    .Route("SmartStore.GoogleMerchantCenter", new { action = "ProductEditTab", controller = "FeedGoogleMerchantCenter", area = GoogleMerchantCenterFeedPlugin.SystemName, productId })
                     .Ajax();
             }
         }

@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Common;
 using SmartStore.GoogleMerchantCenter.Models;
@@ -11,10 +12,11 @@ using SmartStore.GoogleMerchantCenter.Services;
 using SmartStore.Services.DataExchange.Export;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.GoogleMerchantCenter.Controllers
 {
+    [Area("SmartStore.GoogleMerchantCenter")]
     [AdminAuthorize]
     public class FeedGoogleMerchantCenterController : PluginControllerBase
     {
@@ -32,7 +34,7 @@ namespace SmartStore.GoogleMerchantCenter.Controllers
             _exportService = exportService;
         }
 
-        public ActionResult ProductEditTab(int productId)
+        public IActionResult ProductEditTab(int productId)
         {
             var culture = CultureInfo.InvariantCulture;
             var model = new GoogleProductModel { ProductId = productId };
@@ -125,12 +127,12 @@ namespace SmartStore.GoogleMerchantCenter.Controllers
                 .Select(x => new SelectListItem { Value = x, Text = x })
                 .ToList();
 
-            var result = PartialView(model);
-            result.ViewData.TemplateInfo = new TemplateInfo { HtmlFieldPrefix = "CustomProperties[GMC]" };
-            return result;
+            // Product edit posts the tab's fields as CustomProperties[GMC].*, which ModelBoundEvent hands to Events.
+            ViewData.TemplateInfo.HtmlFieldPrefix = "CustomProperties[GMC]";
+            return PartialView(model);
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var model = new FeedGoogleMerchantCenterModel();
 
@@ -141,24 +143,24 @@ namespace SmartStore.GoogleMerchantCenter.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult GoogleProductList(GridCommand command, string searchProductName, string touched)
+        [HttpPost]
+        public IActionResult GoogleProductList(GridCommand command, string searchProductName, string touched)
         {
-            return new JsonResult
-            {
-                Data = _googleFeedService.GetGridModel(command, searchProductName, touched)
-            };
+            // GridCommand.Page is 1-based, GetGridProducts takes a 0-based page index.
+            var products = _googleFeedService.GetGridProducts(Math.Max(command.Page - 1, 0), command.PageSize, searchProductName, touched);
+
+            return Json(new GridModel<GoogleProductModel>(products, products.TotalCount));
         }
 
         [HttpPost]
-        public ActionResult GoogleProductEdit(int pk, string name, string value)
+        public IActionResult GoogleProductEdit(int pk, string name, string value)
         {
             _googleFeedService.Upsert(pk, name, value);
 
             return new EmptyResult();
         }
 
-        public JsonResult GetGoogleCategories(string search, int? page)
+        public IActionResult GetGoogleCategories(string search, int? page)
         {
             page = page ?? 1;
             const int take = 100;
@@ -176,16 +178,11 @@ namespace SmartStore.GoogleMerchantCenter.Controllers
                 .Take(take)
                 .ToList();
 
-            return new JsonResult
+            return Json(new
             {
-                Data = new
-                {
-                    hasMoreItems,
-                    results = items
-                },
-                MaxJsonLength = int.MaxValue,
-                JsonRequestBehavior = JsonRequestBehavior.AllowGet
-            };
+                hasMoreItems,
+                results = items
+            });
         }
     }
 }

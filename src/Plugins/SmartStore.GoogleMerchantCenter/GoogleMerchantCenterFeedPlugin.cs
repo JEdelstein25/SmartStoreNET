@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Routing;
+﻿using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Plugins;
 using SmartStore.Data.Setup.Plugins;
 using SmartStore.GoogleMerchantCenter.Data;
@@ -33,7 +33,7 @@ namespace SmartStore.GoogleMerchantCenter
         {
             actionName = "Configure";
             controllerName = "FeedGoogleMerchantCenter";
-            routeValues = new RouteValueDictionary { { "Namespaces", "SmartStore.GoogleMerchantCenter.Controllers" }, { "area", SystemName } };
+            routeValues = new RouteValueDictionary { { "area", SystemName } };
         }
 
         /// <summary>
