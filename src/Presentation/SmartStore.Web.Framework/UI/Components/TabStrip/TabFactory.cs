@@ -1,14 +1,14 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class TabFactory : IHideObjectMembers
     {
         private readonly IList<Tab> _items;
-        private readonly HtmlHelper _htmlHelper;
+        private readonly IHtmlHelper _htmlHelper;
 
-        public TabFactory(IList<Tab> items, HtmlHelper htmlHelper)
+        public TabFactory(IList<Tab> items, IHtmlHelper htmlHelper)
         {
             Guard.NotNull(htmlHelper, nameof(htmlHelper));
 

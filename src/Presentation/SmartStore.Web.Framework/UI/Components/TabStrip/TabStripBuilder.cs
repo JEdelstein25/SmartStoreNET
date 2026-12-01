@@ -1,12 +1,13 @@
 ﻿using System;
-using System.Web.Mvc;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class TabStripBuilder<TModel> : ComponentBuilder<TabStrip, TabStripBuilder<TModel>, TModel>
     {
-        public TabStripBuilder(TabStrip Component, HtmlHelper<TModel> htmlHelper)
+        public TabStripBuilder(TabStrip Component, IHtmlHelper<TModel> htmlHelper)
             : base(Component, htmlHelper)
         {
         }
@@ -39,7 +40,7 @@ namespace SmartStore.Web.Framework.UI
                 return this;
             }
 
-            return this.TabContentHeaderContent(x => new HelperResult(writer => writer.Write(value)));
+            return this.TabContentHeaderContent(new HtmlString(value));
         }
 
         public TabStripBuilder<TModel> TabContentHeaderContent(Func<dynamic, HelperResult> value)
@@ -47,7 +48,7 @@ namespace SmartStore.Web.Framework.UI
             return this.TabContentHeaderContent(value(null));
         }
 
-        public TabStripBuilder<TModel> TabContentHeaderContent(HelperResult value)
+        public TabStripBuilder<TModel> TabContentHeaderContent(IHtmlContent value)
         {
             base.Component.TabContentHeaderContent = value;
             return this;

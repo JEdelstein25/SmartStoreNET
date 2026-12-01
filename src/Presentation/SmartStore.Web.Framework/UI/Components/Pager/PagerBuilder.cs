@@ -1,11 +1,11 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class PagerBuilder<TModel> : NavigatableComponentBuilder<Pager, PagerBuilder<TModel>, TModel>
     {
-        public PagerBuilder(Pager component, HtmlHelper<TModel> htmlHelper)
+        public PagerBuilder(Pager component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
         }

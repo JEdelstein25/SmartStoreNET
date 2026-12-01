@@ -1,15 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework.UI
 {
     public static class DataListExtensions
     {
-        public static IHtmlString DataList<T>(this HtmlHelper helper, IEnumerable<T> items, int columns,
+        public static IHtmlContent DataList<T>(this IHtmlHelper helper, IEnumerable<T> items, int columns,
             Func<T, HelperResult> template, int gridColumns = 12)
             where T : class
         {
@@ -56,7 +56,7 @@ namespace SmartStore.Web.Framework.UI
             return new HtmlString(sb.ToString());
         }
 
-        //public static IHtmlString DataList<T>(this HtmlHelper helper, IEnumerable<T> items, int columns,
+        //public static IHtmlContent DataList<T>(this IHtmlHelper helper, IEnumerable<T> items, int columns,
         //    Func<T, HelperResult> template) 
         //    where T : class
         //{

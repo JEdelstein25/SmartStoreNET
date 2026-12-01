@@ -1,24 +1,19 @@
 ﻿using System;
 using System.Linq.Expressions;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class EntityPickerBuilder<TModel> : ComponentBuilder<EntityPicker, EntityPickerBuilder<TModel>, TModel>
     {
-        public EntityPickerBuilder(EntityPicker component, HtmlHelper<TModel> htmlHelper)
+        public EntityPickerBuilder(EntityPicker component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
             WithRenderer(new ViewBasedComponentRenderer<EntityPicker>("EntityPicker"));
-            DialogUrl(UrlHelper.GenerateUrl(
-                null,
-                "Picker",
-                "Entity",
-                new RouteValueDictionary { { "area", "" } },
-                RouteTable.Routes,
-                htmlHelper.ViewContext.RequestContext,
-                false));
+            DialogUrl(htmlHelper.ViewContext.GetUrlHelper().Action("Picker", "Entity", new { area = "" }));
         }
 
         public EntityPickerBuilder<TModel> EntityType(string value)
@@ -68,12 +63,13 @@ namespace SmartStore.Web.Framework.UI
         {
             Guard.NotNull(expression, nameof(expression));
 
-            return For(ExpressionHelper.GetExpressionText(expression));
+            var expressionProvider = this.HtmlHelper.ViewContext.HttpContext.RequestServices.GetRequiredService<ModelExpressionProvider>();
+            return For(expressionProvider.GetExpressionText(expression));
         }
 
         public EntityPickerBuilder<TModel> For(string expression)
         {
-            base.Component.TargetInputSelector = "#" + this.HtmlHelper.ViewContext.ViewData.TemplateInfo.GetFullHtmlFieldId(expression);
+            base.Component.TargetInputSelector = "#" + this.HtmlHelper.GenerateIdFromName(this.HtmlHelper.ViewData.TemplateInfo.GetFullHtmlFieldName(expression));
             return this;
         }
 

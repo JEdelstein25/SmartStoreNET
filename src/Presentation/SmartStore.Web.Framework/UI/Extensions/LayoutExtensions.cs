@@ -1,140 +1,146 @@
-﻿using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
-using SmartStore.Core.Infrastructure;
+﻿using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Localization;
 
 namespace SmartStore.Web.Framework.UI
 {
     public static class LayoutExtensions
     {
+        private static IPageAssetsBuilder GetPageAssetsBuilder(IHtmlHelper html)
+        {
+            return html.ViewContext.HttpContext.RequestServices.GetRequiredService<IPageAssetsBuilder>();
+        }
+
         #region TitleParts
 
-        public static void AddTitleParts(this HtmlHelper html, params string[] parts)
+        public static void AddTitleParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddTitleParts(parts);
         }
 
-        public static void AppendTitleParts(this HtmlHelper html, params string[] parts)
+        public static void AppendTitleParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendTitleParts(parts);
         }
 
-        public static MvcHtmlString SmartTitle(this HtmlHelper html, bool addDefaultTitle, params string[] parts)
+        public static IHtmlContent SmartTitle(this IHtmlHelper html, bool addDefaultTitle, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             html.AppendTitleParts(parts);
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateTitle(addDefaultTitle));
+            return new HtmlString(pageAssetsBuilder.GenerateTitle(addDefaultTitle));
         }
 
         #endregion
 
         #region MetaDescriptionParts
 
-        public static void AddMetaDescriptionParts(this HtmlHelper html, params string[] parts)
+        public static void AddMetaDescriptionParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddMetaDescriptionParts(parts);
         }
 
-        public static void AppendMetaDescriptionParts(this HtmlHelper html, params string[] parts)
+        public static void AppendMetaDescriptionParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendMetaDescriptionParts(parts);
         }
 
-        public static MvcHtmlString SmartMetaDescription(this HtmlHelper html, params string[] parts)
+        public static IHtmlContent SmartMetaDescription(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             html.AppendMetaDescriptionParts(parts);
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateMetaDescription().AttributeEncode());
+            return new HtmlString(pageAssetsBuilder.GenerateMetaDescription().AttributeEncode());
         }
 
         #endregion
 
         #region MetaKeywordParts
 
-        public static void AddMetaKeywordParts(this HtmlHelper html, params string[] parts)
+        public static void AddMetaKeywordParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddMetaKeywordParts(parts);
         }
 
-        public static void AppendMetaKeywordParts(this HtmlHelper html, params string[] parts)
+        public static void AppendMetaKeywordParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendMetaKeywordParts(parts);
         }
 
-        public static MvcHtmlString SmartMetaKeywords(this HtmlHelper html, params string[] parts)
+        public static IHtmlContent SmartMetaKeywords(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             html.AppendMetaKeywordParts(parts);
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateMetaKeywords().AttributeEncode());
+            return new HtmlString(pageAssetsBuilder.GenerateMetaKeywords().AttributeEncode());
         }
 
         #endregion
 
         #region MetaMisc
 
-        public static MvcHtmlString SmartMetaRobots(this HtmlHelper html)
+        public static IHtmlContent SmartMetaRobots(this IHtmlHelper html)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateMetaRobots());
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
+            return new HtmlString(pageAssetsBuilder.GenerateMetaRobots());
         }
 
         #endregion
 
         #region ScriptParts
 
-        public static void AddScriptParts(this HtmlHelper html, params string[] parts)
+        public static void AddScriptParts(this IHtmlHelper html, params string[] parts)
         {
             AddScriptParts(html, ResourceLocation.Foot, false, parts);
         }
 
-        public static void AddScriptParts(this HtmlHelper html, ResourceLocation location, params string[] parts)
+        public static void AddScriptParts(this IHtmlHelper html, ResourceLocation location, params string[] parts)
         {
             AddScriptParts(html, location, false, parts);
         }
 
-        public static void AddScriptParts(this HtmlHelper html, bool excludeFromBundling, params string[] parts)
+        public static void AddScriptParts(this IHtmlHelper html, bool excludeFromBundling, params string[] parts)
         {
             AddScriptParts(html, ResourceLocation.Foot, excludeFromBundling, parts);
         }
 
-        public static void AddScriptParts(this HtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
+        public static void AddScriptParts(this IHtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddScriptParts(location, excludeFromBundling, parts);
         }
 
-        public static void AppendScriptParts(this HtmlHelper html, params string[] parts)
+        public static void AppendScriptParts(this IHtmlHelper html, params string[] parts)
         {
             AppendScriptParts(html, ResourceLocation.Foot, false, parts);
         }
 
-        public static void AppendScriptParts(this HtmlHelper html, ResourceLocation location, params string[] parts)
+        public static void AppendScriptParts(this IHtmlHelper html, ResourceLocation location, params string[] parts)
         {
             AppendScriptParts(html, location, false, parts);
         }
 
-        public static void AppendScriptParts(this HtmlHelper html, bool excludeFromBundling, params string[] parts)
+        public static void AppendScriptParts(this IHtmlHelper html, bool excludeFromBundling, params string[] parts)
         {
             AppendScriptParts(html, ResourceLocation.Foot, excludeFromBundling, parts);
         }
 
-        public static void AppendScriptParts(this HtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
+        public static void AppendScriptParts(this IHtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendScriptParts(location, excludeFromBundling, parts);
         }
 
-        public static MvcHtmlString SmartScripts(this HtmlHelper html, UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
+        public static IHtmlContent SmartScripts(this IHtmlHelper html, IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateScripts(urlHelper, location, enableBundling));
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
+            return new HtmlString(pageAssetsBuilder.GenerateScripts(urlHelper, location, enableBundling));
         }
 
         /// <summary>
@@ -154,18 +160,18 @@ namespace SmartStore.Web.Framework.UI
         /// <param name="pattern">The pattern to match, e.g. 'lang-*.js'. The wildcard char MUST exist.</param>
         /// <param name="fallbackCulture">Optional.</param>
         /// <returns></returns>
-        public static MvcHtmlString LocalizationScript(this HtmlHelper html, string culture, string virtualPath, string pattern, string fallbackCulture = "en")
+        public static IHtmlContent LocalizationScript(this IHtmlHelper html, string culture, string virtualPath, string pattern, string fallbackCulture = "en")
         {
-            var fileResolver = EngineContext.Current.Resolve<ILocalizationFileResolver>();
+            var fileResolver = html.ViewContext.HttpContext.RequestServices.GetRequiredService<ILocalizationFileResolver>();
             var result = fileResolver.Resolve(culture, virtualPath, pattern, true, fallbackCulture);
 
             if (result != null)
             {
-                return MvcHtmlString.Create("<script src='{0}' charset='UTF-8'></script>".FormatInvariant(result.VirtualPath));
+                return new HtmlString("<script src='{0}' charset='UTF-8'></script>".FormatInvariant(result.VirtualPath));
             }
             else
             {
-                return MvcHtmlString.Empty;
+                return HtmlString.Empty;
             }
         }
 
@@ -173,159 +179,159 @@ namespace SmartStore.Web.Framework.UI
 
         #region CssFileParts
 
-        public static void AddCssFileParts(this HtmlHelper html, params string[] parts)
+        public static void AddCssFileParts(this IHtmlHelper html, params string[] parts)
         {
             AddCssFileParts(html, ResourceLocation.Head, false, parts);
         }
 
-        public static void AddCssFileParts(this HtmlHelper html, ResourceLocation location, params string[] parts)
+        public static void AddCssFileParts(this IHtmlHelper html, ResourceLocation location, params string[] parts)
         {
             AddCssFileParts(html, location, false, parts);
         }
 
-        public static void AddCssFileParts(this HtmlHelper html, bool excludeFromBundling, params string[] parts)
+        public static void AddCssFileParts(this IHtmlHelper html, bool excludeFromBundling, params string[] parts)
         {
             AddCssFileParts(html, ResourceLocation.Head, excludeFromBundling, parts);
         }
 
-        public static void AddCssFileParts(this HtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
+        public static void AddCssFileParts(this IHtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddCssFileParts(location, excludeFromBundling, parts);
         }
 
-        public static void AppendCssFileParts(this HtmlHelper html, params string[] parts)
+        public static void AppendCssFileParts(this IHtmlHelper html, params string[] parts)
         {
             AppendCssFileParts(html, ResourceLocation.Head, false, parts);
         }
 
-        public static void AppendCssFileParts(this HtmlHelper html, ResourceLocation location, params string[] parts)
+        public static void AppendCssFileParts(this IHtmlHelper html, ResourceLocation location, params string[] parts)
         {
             AppendCssFileParts(html, location, false, parts);
         }
 
-        public static void AppendCssFileParts(this HtmlHelper html, bool excludeFromBundling, params string[] parts)
+        public static void AppendCssFileParts(this IHtmlHelper html, bool excludeFromBundling, params string[] parts)
         {
             AppendCssFileParts(html, ResourceLocation.Head, excludeFromBundling, parts);
         }
 
-        public static void AppendCssFileParts(this HtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
+        public static void AppendCssFileParts(this IHtmlHelper html, ResourceLocation location, bool excludeFromBundling, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendCssFileParts(location, excludeFromBundling, parts);
         }
 
-        public static MvcHtmlString SmartCssFiles(this HtmlHelper html, UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
+        public static IHtmlContent SmartCssFiles(this IHtmlHelper html, IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateCssFiles(urlHelper, location, enableBundling));
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
+            return new HtmlString(pageAssetsBuilder.GenerateCssFiles(urlHelper, location, enableBundling));
         }
 
         #endregion
 
         #region CustomHeadParts
 
-        public static void AddCustomHeadParts(this HtmlHelper html, params string[] parts)
+        public static void AddCustomHeadParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddCustomHeadParts(parts);
         }
 
-        public static void AppendCustomHeadParts(this HtmlHelper html, params string[] parts)
+        public static void AppendCustomHeadParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendCustomHeadParts(parts);
         }
 
-        public static MvcHtmlString CustomHead(this HtmlHelper html, params string[] parts)
+        public static IHtmlContent CustomHead(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             html.AppendCustomHeadParts(parts);
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateCustomHead());
+            return new HtmlString(pageAssetsBuilder.GenerateCustomHead());
         }
 
         #endregion
 
         #region CanonicalUrlParts
 
-        public static void AddCanonicalUrlParts(this HtmlHelper html, params string[] parts)
+        public static void AddCanonicalUrlParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddCanonicalUrlParts(parts);
         }
 
-        public static void AppendCanonicalUrlParts(this HtmlHelper html, params string[] parts)
+        public static void AppendCanonicalUrlParts(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AppendCanonicalUrlParts(parts);
         }
 
-        public static MvcHtmlString CanonicalUrls(this HtmlHelper html, params string[] parts)
+        public static IHtmlContent CanonicalUrls(this IHtmlHelper html, params string[] parts)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             html.AppendCanonicalUrlParts(parts);
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateCanonicalUrls());
+            return new HtmlString(pageAssetsBuilder.GenerateCanonicalUrls());
         }
 
         #endregion
 
         #region LinkParts
 
-        public static void AddLinkPart(this HtmlHelper html, string rel, string href, string type = null, string media = null, string sizes = null, string hreflang = null)
+        public static void AddLinkPart(this IHtmlHelper html, string rel, string href, string type = null, string media = null, string sizes = null, string hreflang = null)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddLinkPart(rel, href, type, media, sizes, hreflang);
         }
 
-        public static void AddLinkPart(this HtmlHelper html, string rel, string href, object htmlAttributes)
+        public static void AddLinkPart(this IHtmlHelper html, string rel, string href, object htmlAttributes)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddLinkPart(rel, href, htmlAttributes);
         }
 
-        public static void AddLinkPart(this HtmlHelper html, string rel, string href, RouteValueDictionary htmlAttributes)
+        public static void AddLinkPart(this IHtmlHelper html, string rel, string href, RouteValueDictionary htmlAttributes)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddLinkPart(rel, href, htmlAttributes);
         }
 
-        public static MvcHtmlString LinkRels(this HtmlHelper html)
+        public static IHtmlContent LinkRels(this IHtmlHelper html)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
-            return MvcHtmlString.Create(pageAssetsBuilder.GenerateLinkRels());
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
+            return new HtmlString(pageAssetsBuilder.GenerateLinkRels());
         }
 
         #endregion
 
         #region Body
 
-        public static void AddBodyAttribute(this HtmlHelper html, string name, object value)
+        public static void AddBodyAttribute(this IHtmlHelper html, string name, object value)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddBodyAttribute(name, value);
         }
 
-        public static void AddBodyCssClass(this HtmlHelper html, string cssClassName)
+        public static void AddBodyCssClass(this IHtmlHelper html, string cssClassName)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.AddBodyCssClass(cssClassName);
         }
 
-        public static IHtmlString BodyAttributes(this HtmlHelper html)
+        public static IHtmlContent BodyAttributes(this IHtmlHelper html)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             return html.Attrs(pageAssetsBuilder.BodyAttributes);
         }
 
-        public static void SetHtmlId(this HtmlHelper html, string htmlId)
+        public static void SetHtmlId(this IHtmlHelper html, string htmlId)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             pageAssetsBuilder.SetHtmlId(htmlId);
         }
 
-        public static MvcHtmlString HtmlId(this HtmlHelper html)
+        public static IHtmlContent HtmlId(this IHtmlHelper html)
         {
-            var pageAssetsBuilder = EngineContext.Current.Resolve<IPageAssetsBuilder>();
+            var pageAssetsBuilder = GetPageAssetsBuilder(html);
             var result = pageAssetsBuilder.GenerateHtmlId();
 
             try
@@ -334,7 +340,7 @@ namespace SmartStore.Web.Framework.UI
             }
             catch { }
 
-            return MvcHtmlString.Create(result);
+            return new HtmlString(result);
         }
 
         #endregion

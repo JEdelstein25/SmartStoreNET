@@ -9,6 +9,7 @@ using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Utilities.ObjectPools;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Localization
 {
@@ -75,8 +76,7 @@ namespace SmartStore.Web.Framework.Localization
 
             var script = sb.ToStringAndReturn();
 
-            // #156 (UI/IPageAssetsBuilder.cs): restore once IPageAssetsBuilder compiles.
-            // filterContext.HttpContext.RequestServices.GetRequiredService<IPageAssetsBuilder>().AppendCustomHeadParts(script);
+            filterContext.HttpContext.RequestServices.GetRequiredService<IPageAssetsBuilder>().AppendCustomHeadParts(script);
         }
 
         /// <summary>

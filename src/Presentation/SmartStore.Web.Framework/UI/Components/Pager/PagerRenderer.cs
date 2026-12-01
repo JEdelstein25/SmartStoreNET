@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.Routing;
-using System.Web.UI;
+using Microsoft.AspNetCore.Routing;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -163,7 +162,7 @@ namespace SmartStore.Web.Framework.UI
             // paramName is "page" by default, but could also be "pagenumber"
             pager.ModifyParam(pageNumber);
 
-            return pager.GenerateUrl(this.ViewContext.RequestContext);
+            return pager.GenerateUrl(this.Url);
         }
 
         protected override void WriteHtmlCore(HtmlTextWriter writer)

@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.UI;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.UI
@@ -24,7 +24,6 @@ namespace SmartStore.Web.Framework.UI
             var hasContent = tab.Items.Any(x => x.Content != null || x.Ajax);
             var isTabbable = tab.Position != TabsPosition.Top;
             var isStacked = tab.Position == TabsPosition.Left || tab.Position == TabsPosition.Right;
-            var urlHelper = new UrlHelper(this.ViewContext.RequestContext);
 
             if (tab.Items.Count == 0)
                 return;
@@ -39,7 +38,7 @@ namespace SmartStore.Web.Framework.UI
             if (tab.SmartTabSelection)
             {
                 tab.HtmlAttributes.AppendCssClass("tabs-autoselect");
-                tab.HtmlAttributes.Add("data-tabselector-href", urlHelper.Action("SetSelectedTab", "Common", new { area = "admin" }));
+                tab.HtmlAttributes.Add("data-tabselector-href", Url.Action("SetSelectedTab", "Common", new { area = "admin" }));
             }
 
             if (isStacked)
@@ -214,8 +213,8 @@ namespace SmartStore.Web.Framework.UI
                 return null;
             }
 
-            var rememberedTab = (SelectedTabInfo)ViewContext.TempData["SelectedTab." + tab.Id];
-            if (rememberedTab != null && rememberedTab.Path.Equals(ViewContext.HttpContext.Request.RawUrl, StringComparison.OrdinalIgnoreCase))
+            var rememberedTab = ViewContext.TempData["SelectedTab." + tab.Id] as SelectedTabInfo;
+            if (rememberedTab != null && rememberedTab.Path.Equals(ViewContext.HttpContext.Request.GetEncodedPathAndQuery(), StringComparison.OrdinalIgnoreCase))
             {
                 // get tab to select
                 var tabToSelect = GetTabById(rememberedTab.TabId);
@@ -326,7 +325,7 @@ namespace SmartStore.Web.Framework.UI
                 else
                 {
                     // no content, create real link instead
-                    var url = item.GenerateUrl(base.ViewContext.RequestContext).NullEmpty();
+                    var url = item.GenerateUrl(this.Url).NullEmpty();
 
                     if (url == null)
                     {
@@ -364,8 +363,7 @@ namespace SmartStore.Web.Framework.UI
                     }
                     else if (item.ImageUrl.HasValue())
                     {
-                        var url = new UrlHelper(this.ViewContext.RequestContext);
-                        writer.AddAttribute("src", url.Content(item.ImageUrl));
+                        writer.AddAttribute("src", Url.Content(item.ImageUrl));
                         writer.AddAttribute("alt", "Icon");
                         writer.RenderBeginTag("img");
                         writer.RenderEndTag(); // img

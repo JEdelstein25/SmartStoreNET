@@ -1,10 +1,10 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class TabBuilder : NavigationItemtWithContentBuilder<Tab, TabBuilder>
     {
-        public TabBuilder(Tab item, HtmlHelper htmlHelper)
+        public TabBuilder(Tab item, IHtmlHelper htmlHelper)
             : base(item, htmlHelper)
         {
         }

@@ -1,4 +1,4 @@
-﻿using System.Web.UI;
+﻿using System.Text.Encodings.Web;
 
 namespace SmartStore.Web.Framework.UI
 {
@@ -128,7 +128,7 @@ namespace SmartStore.Web.Framework.UI
 
             if (win.Content != null)
             {
-                win.Content.WriteTo(writer);
+                win.Content.WriteTo(writer, HtmlEncoder.Default);
             }
             else if (win.ContentUrl.HasValue())
             {
@@ -146,7 +146,7 @@ namespace SmartStore.Web.Framework.UI
             writer.RenderBeginTag("div");
 
             //writer.WriteLine(win.FooterContent.ToString());
-            win.FooterContent.WriteTo(writer);
+            win.FooterContent.WriteTo(writer, HtmlEncoder.Default);
 
             writer.RenderEndTag(); // div.modal-body
         }

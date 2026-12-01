@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Media;
@@ -9,7 +10,7 @@ namespace SmartStore.Web.Framework.UI
 {
     public class FileUploaderBuilder<TModel> : ComponentBuilder<FileUploader, FileUploaderBuilder<TModel>, TModel>
     {
-        public FileUploaderBuilder(FileUploader component, HtmlHelper<TModel> htmlHelper)
+        public FileUploaderBuilder(FileUploader component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
             WithRenderer(new ViewBasedComponentRenderer<FileUploader>("FileUploader"));
@@ -73,7 +74,7 @@ namespace SmartStore.Web.Framework.UI
 
         public FileUploaderBuilder<TModel> TypeFilter(string value)
         {
-            var mediaTypeResolver = EngineContext.Current.Resolve<IMediaTypeResolver>();
+            var mediaTypeResolver = this.HtmlHelper.ViewContext.HttpContext.RequestServices.GetRequiredService<IMediaTypeResolver>();
             var extensions = mediaTypeResolver.ParseTypeFilter(value);
 
             base.Component.HtmlAttributes["data-accept"] = "." + String.Join(",.", extensions);

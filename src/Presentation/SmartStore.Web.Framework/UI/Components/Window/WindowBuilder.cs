@@ -1,14 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
-using System.Web.WebPages;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Razor;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class WindowBuilder<TModel> : ComponentBuilder<Window, WindowBuilder<TModel>, TModel>
     {
-        public WindowBuilder(Window Component, HtmlHelper<TModel> htmlHelper)
+        public WindowBuilder(Window Component, IHtmlHelper<TModel> htmlHelper)
             : base(Component, htmlHelper)
         {
         }
@@ -33,7 +34,7 @@ namespace SmartStore.Web.Framework.UI
 
         public WindowBuilder<TModel> Content(string value)
         {
-            return this.Content(x => new HelperResult(writer => writer.Write(value)));
+            return this.Content(new HtmlString(value));
         }
 
         public WindowBuilder<TModel> Content(Func<dynamic, HelperResult> value)
@@ -41,7 +42,7 @@ namespace SmartStore.Web.Framework.UI
             return this.Content(value(null));
         }
 
-        public WindowBuilder<TModel> Content(HelperResult value)
+        public WindowBuilder<TModel> Content(IHtmlContent value)
         {
             this.Component.Content = value;
             return this;
@@ -49,7 +50,7 @@ namespace SmartStore.Web.Framework.UI
 
         public WindowBuilder<TModel> FooterContent(string value)
         {
-            return this.FooterContent(x => new HelperResult(writer => writer.Write(value)));
+            return this.FooterContent(new HtmlString(value));
         }
 
         public WindowBuilder<TModel> FooterContent(Func<dynamic, HelperResult> value)
@@ -57,7 +58,7 @@ namespace SmartStore.Web.Framework.UI
             return this.FooterContent(value(null));
         }
 
-        public WindowBuilder<TModel> FooterContent(HelperResult value)
+        public WindowBuilder<TModel> FooterContent(IHtmlContent value)
         {
             this.Component.FooterContent = value;
             return this;

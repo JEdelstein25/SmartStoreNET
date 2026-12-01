@@ -91,12 +91,13 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Routing;
 using SmartStore.Web.Framework.Theming;
+using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
 
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
 // with the task that ports them: #120 Telerik grid, #149 controllers and filters, #151 routing,
-// #152 localization helpers, #154 theming, #155 bundling and assets, #156 UI components,
+// #152 localization helpers, #154 theming, #155 bundling and assets,
 // #157 menus and widgets, #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
 {
@@ -262,7 +263,7 @@ namespace SmartStore.Web.Framework
 
             builder.RegisterType<DateTimeHelper>().As<IDateTimeHelper>().InstancePerLifetimeScope();
             builder.RegisterType<XmlSitemapGenerator>().As<IXmlSitemapGenerator>().InstancePerLifetimeScope();
-            // #156: builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerLifetimeScope();
+            // #155 (UI/PageAssetsBuilder.cs): builder.RegisterType<PageAssetsBuilder>().As<IPageAssetsBuilder>().InstancePerLifetimeScope();
 
             builder.RegisterType<ScheduleTaskService>().As<IScheduleTaskService>().InstancePerLifetimeScope();
             builder.RegisterType<SyncMappingService>().As<ISyncMappingService>().InstancePerLifetimeScope();
@@ -751,12 +752,13 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<ThemeContext>().As<IThemeContext>().InstancePerLifetimeScope();
             builder.RegisterType<ThemeVariablesService>().As<IThemeVariablesService>().InstancePerLifetimeScope();
 
-            // #156: UI component renderers, breadcrumb and icons.
-            // builder.RegisterType<TabStripRenderer>().As<ComponentRenderer<TabStrip>>();
-            // builder.RegisterType<PagerRenderer>().As<ComponentRenderer<Pager>>();
-            // builder.RegisterType<WindowRenderer>().As<ComponentRenderer<Window>>();
-            // builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerLifetimeScope();
-            // builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();
+            // register UI component renderers
+            builder.RegisterType<TabStripRenderer>().As<ComponentRenderer<TabStrip>>();
+            builder.RegisterType<PagerRenderer>().As<ComponentRenderer<Pager>>();
+            builder.RegisterType<WindowRenderer>().As<ComponentRenderer<Window>>();
+
+            builder.RegisterType<DefaultBreadcrumb>().As<IBreadcrumb>().InstancePerLifetimeScope();
+            builder.RegisterType<IconExplorer>().As<IIconExplorer>().SingleInstance();
 
             // #157: widgets and menus. The module took the type finder for the menu types (see git history):
             // builder.RegisterType<WidgetProvider>().As<IWidgetProvider>().InstancePerLifetimeScope();

@@ -1,23 +1,28 @@
 ﻿using System;
 using System.ComponentModel;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
+using SmartStore.Core.Localization;
+using SmartStore.Services.Localization;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class ComponentFactory<TModel> : IHideObjectMembers
     {
-        public ComponentFactory(HtmlHelper<TModel> helper)
+        public ComponentFactory(IHtmlHelper<TModel> helper)
         {
             this.HtmlHelper = helper;
         }
 
         [EditorBrowsable(EditorBrowsableState.Never)]
-        public HtmlHelper<TModel> HtmlHelper
+        public IHtmlHelper<TModel> HtmlHelper
         {
             get;
             set;
         }
+
+        private IServiceProvider Services => this.HtmlHelper.ViewContext.HttpContext.RequestServices;
 
         #region Builders
 
@@ -57,7 +62,7 @@ namespace SmartStore.Web.Framework.UI
         public virtual PagerBuilder<TModel> Pager(IPageable model)
         {
             Guard.NotNull(model, nameof(model));
-            return new PagerBuilder<TModel>(new Pager(), this.HtmlHelper).Model(model);
+            return new PagerBuilder<TModel>(new Pager(Services.GetService<ILocalizationService>()), this.HtmlHelper).Model(model);
         }
 
         public virtual EntityPickerBuilder<TModel> EntityPicker()
@@ -67,13 +72,10 @@ namespace SmartStore.Web.Framework.UI
 
         public virtual FileUploaderBuilder<TModel> FileUploader()
         {
-            return new FileUploaderBuilder<TModel>(new FileUploader(), this.HtmlHelper);
+            return new FileUploaderBuilder<TModel>(new FileUploader(Services.GetService<Localizer>()), this.HtmlHelper);
         }
 
-        public virtual MenuBuilder<TModel> Menu()
-        {
-            return new MenuBuilder<TModel>(new Menu(), this.HtmlHelper).WithRenderer(new MenuRenderer());
-        }
+        // Menu(): the menu builder renders the menu as a view component (#157).
 
         #endregion
     }

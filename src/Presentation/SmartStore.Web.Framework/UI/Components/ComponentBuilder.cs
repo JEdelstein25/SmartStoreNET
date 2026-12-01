@@ -1,19 +1,21 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
-using SmartStore.Core.Infrastructure;
+using System.IO;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.UI
 {
-    public abstract class ComponentBuilder<TComponent, TBuilder, TModel> : IHtmlString, IHideObjectMembers
+    public abstract class ComponentBuilder<TComponent, TBuilder, TModel> : IHtmlContent, IHideObjectMembers
         where TComponent : Component
         where TBuilder : ComponentBuilder<TComponent, TBuilder, TModel>
     {
         private ComponentRenderer<TComponent> _renderer;
 
-        protected ComponentBuilder(TComponent component, HtmlHelper<TModel> htmlHelper)
+        protected ComponentBuilder(TComponent component, IHtmlHelper<TModel> htmlHelper)
         {
             Guard.NotNull(component, nameof(component));
             Guard.NotNull(htmlHelper, nameof(htmlHelper));
@@ -22,7 +24,7 @@ namespace SmartStore.Web.Framework.UI
             this.HtmlHelper = htmlHelper;
         }
 
-        protected internal HtmlHelper<TModel> HtmlHelper
+        protected internal IHtmlHelper<TModel> HtmlHelper
         {
             get;
             private set;
@@ -45,7 +47,7 @@ namespace SmartStore.Web.Framework.UI
             {
                 if (_renderer == null)
                 {
-                    _renderer = EngineContext.Current.ContainerManager.Resolve<ComponentRenderer<TComponent>>();
+                    _renderer = this.HtmlHelper.ViewContext.HttpContext.RequestServices.GetRequiredService<ComponentRenderer<TComponent>>();
                     EnrichRenderer(_renderer);
                 }
                 return _renderer;
@@ -140,6 +142,11 @@ namespace SmartStore.Web.Framework.UI
         public string ToHtmlString()
         {
             return this.Renderer.ToHtmlString();
+        }
+
+        public void WriteTo(TextWriter writer, HtmlEncoder encoder)
+        {
+            this.Renderer.WriteTo(writer, encoder);
         }
 
         public override string ToString()

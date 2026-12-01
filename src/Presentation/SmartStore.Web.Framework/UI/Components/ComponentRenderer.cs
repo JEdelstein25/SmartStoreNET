@@ -1,13 +1,17 @@
 ﻿using System;
 using System.IO;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.UI;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 namespace SmartStore.Web.Framework.UI
 {
-    public abstract class ComponentRenderer<TComponent> : IHtmlString where TComponent : Component
+    public abstract class ComponentRenderer<TComponent> : IHtmlContent where TComponent : Component
     {
+        private IUrlHelper _urlHelper;
+
         protected ComponentRenderer()
         {
         }
@@ -23,7 +27,7 @@ namespace SmartStore.Web.Framework.UI
             set;
         }
 
-        protected internal HtmlHelper HtmlHelper
+        protected internal IHtmlHelper HtmlHelper
         {
             get;
             internal set;
@@ -40,6 +44,11 @@ namespace SmartStore.Web.Framework.UI
             get;
             internal set;
         }
+
+        /// <summary>
+        /// The URL helper of the view (MVC 5's <c>new UrlHelper(ViewContext.RequestContext)</c>).
+        /// </summary>
+        protected IUrlHelper Url => _urlHelper ??= ViewContext.GetUrlHelper();
 
         public virtual void VerifyState()
         {
@@ -58,28 +67,27 @@ namespace SmartStore.Web.Framework.UI
 
         public virtual void Render()
         {
-            WriteHtml(ViewContext.Writer);
+            WriteTo(ViewContext.Writer, HtmlEncoder.Default);
         }
 
         public virtual string ToHtmlString()
         {
             using (var stringWriter = new StringWriter())
             {
-                WriteHtml(stringWriter);
-                var str = stringWriter.ToString();
-                return str;
+                WriteTo(stringWriter, HtmlEncoder.Default);
+                return stringWriter.ToString();
             }
         }
 
-        protected void WriteHtml(TextWriter writer)
+        public virtual void WriteTo(TextWriter writer, HtmlEncoder encoder)
         {
             this.VerifyState();
             this.Component.Id = SanitizeId(this.Component.Id);
 
-            using (var htmlWriter = new HtmlTextWriter(writer))
-            {
-                WriteHtmlCore(htmlWriter);
-            }
+            // Not disposed: disposing would not close the inner writer anyway, which may be the view's writer.
+            var htmlWriter = new HtmlTextWriter(writer);
+            WriteHtmlCore(htmlWriter);
+            htmlWriter.Flush();
         }
 
         protected virtual void WriteHtmlCore(HtmlTextWriter writer)

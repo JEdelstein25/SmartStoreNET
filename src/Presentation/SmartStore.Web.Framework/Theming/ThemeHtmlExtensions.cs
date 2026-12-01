@@ -1,12 +1,14 @@
 ﻿using System.IO;
 using System.Linq;
 using System.Text;
-using System.Web.Mvc;
-using System.Web.Mvc.Html;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
-using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Themes;
 using SmartStore.Services.Localization;
+using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.Theming
 {
@@ -15,14 +17,15 @@ namespace SmartStore.Web.Framework.Theming
 
         #region ThemeVars
 
-        public static MvcHtmlString ThemeVarLabel(this HtmlHelper html, ThemeVariableInfo info, string hint = null)
+        public static IHtmlContent ThemeVarLabel(this IHtmlHelper html, ThemeVariableInfo info, string hint = null)
         {
             Guard.NotNull(info, "info");
 
             var result = new StringBuilder();
             var resKey = "ThemeVar.{0}.{1}".FormatInvariant(info.Manifest.ThemeName, info.Name);
-            var langId = EngineContext.Current.Resolve<IWorkContext>().WorkingLanguage.Id;
-            var locService = EngineContext.Current.Resolve<ILocalizationService>();
+            var services = html.ViewContext.HttpContext.RequestServices;
+            var langId = services.GetRequiredService<IWorkContext>().WorkingLanguage.Id;
+            var locService = services.GetRequiredService<ILocalizationService>();
 
             var displayName = locService.GetResource(resKey, langId, false, "", true);
 
@@ -33,17 +36,17 @@ namespace SmartStore.Web.Framework.Theming
             }
 
             result.Append("<div class='ctl-label'>");
-            result.Append(html.Label(html.NameForThemeVar(info), displayName.NullEmpty() ?? "$" + info.Name, new { @class = "x-col-form-label" }));
+            result.Append(html.Label(html.NameForThemeVar(info), displayName.NullEmpty() ?? "$" + info.Name, new { @class = "x-col-form-label" }).ToHtmlString());
             if (hint.HasValue())
             {
                 result.Append(html.Hint(hint).ToHtmlString());
             }
             result.Append("</div>");
 
-            return MvcHtmlString.Create(result.ToString());
+            return new HtmlString(result.ToString());
         }
 
-        public static MvcHtmlString ThemeVarEditor(this HtmlHelper html, ThemeVariableInfo info, object value)
+        public static IHtmlContent ThemeVarEditor(this IHtmlHelper html, ThemeVariableInfo info, object value)
         {
             Guard.NotNull(info, "info");
 
@@ -65,7 +68,7 @@ namespace SmartStore.Web.Framework.Theming
             var isValidColor = info.Type == ThemeVariableType.Color
                 && ((strValue.HasValue() && ThemeVarsRepository.IsValidColor(strValue)) || (strValue.IsEmpty() && ThemeVarsRepository.IsValidColor(info.DefaultValue)));
 
-            MvcHtmlString control;
+            IHtmlContent control;
 
             if (isValidColor)
             {
@@ -73,14 +76,14 @@ namespace SmartStore.Web.Framework.Theming
             }
             else if (info.Type == ThemeVariableType.Boolean)
             {
-                var locService = EngineContext.Current.Resolve<ILocalizationService>();
+                var locService = html.ViewContext.HttpContext.RequestServices.GetRequiredService<ILocalizationService>();
                 control = html.CheckBox(expression, strValue.ToBool());
                 var custom = "<label class='switch'>{0}<span class='switch-toggle' data-on='{1}' data-off='{2}'></span></label>".FormatInvariant(
-                    control.ToString(),
+                    control.ToHtmlString(),
                     locService.GetResource("Common.On").Truncate(3),
                     locService.GetResource("Common.Off").Truncate(3));
 
-                control = MvcHtmlString.Create(custom);
+                control = new HtmlString(custom);
             }
             else if (info.Type == ThemeVariableType.Select)
             {
@@ -94,23 +97,23 @@ namespace SmartStore.Web.Framework.Theming
             return control;
         }
 
-        public static MvcHtmlString ThemeVarChainInfo(this HtmlHelper html, ThemeVariableInfo info)
+        public static IHtmlContent ThemeVarChainInfo(this IHtmlHelper html, ThemeVariableInfo info)
         {
             Guard.NotNull(info, "info");
 
-            var currentTheme = ThemeHelper.ResolveCurrentTheme();
+            var currentTheme = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IThemeContext>().CurrentTheme;
 
             if (currentTheme != info.Manifest)
             {
                 // the variable is inherited from a base theme: display an info badge
                 var chainInfo = "<span class='themevar-chain-info'><i class='fa fa-chain fa-flip-horizontal'></i><span class='pl-1'>{0}</span></span>".FormatCurrent(info.Manifest.ThemeName);
-                return MvcHtmlString.Create(chainInfo);
+                return new HtmlString(chainInfo);
             }
 
-            return MvcHtmlString.Empty;
+            return HtmlString.Empty;
         }
 
-        private static MvcHtmlString ThemeVarSelectEditor(HtmlHelper html, ThemeVariableInfo info, string expression, string value)
+        private static IHtmlContent ThemeVarSelectEditor(IHtmlHelper html, ThemeVariableInfo info, string expression, string value)
         {
             var manifest = info.Manifest;
 
@@ -132,14 +135,14 @@ namespace SmartStore.Web.Framework.Theming
             return html.DropDownList(expression, selectList, new { placeholder = info.DefaultValue, @class = "form-control" });
         }
 
-        public static string NameForThemeVar(this HtmlHelper html, ThemeVariableInfo info)
+        public static string NameForThemeVar(this IHtmlHelper html, ThemeVariableInfo info)
         {
             return "values[{0}]".FormatInvariant(info.Name);
         }
 
-        public static string IdForThemeVar(this HtmlHelper html, ThemeVariableInfo info)
+        public static string IdForThemeVar(this IHtmlHelper html, ThemeVariableInfo info)
         {
-            return TagBuilder.CreateSanitizedId(html.NameForThemeVar(info));
+            return TagBuilder.CreateSanitizedId(html.NameForThemeVar(info), "_");
         }
 
         #endregion
@@ -147,9 +150,9 @@ namespace SmartStore.Web.Framework.Theming
 
         #region Href & Path
 
-        public static string ThemeAwareContent(this UrlHelper url, string path)
+        public static string ThemeAwareContent(this IUrlHelper url, string path)
         {
-            var themeContext = EngineContext.Current.Resolve<IThemeContext>();
+            var themeContext = url.ActionContext.HttpContext.RequestServices.GetRequiredService<IThemeContext>();
             var currentTheme = themeContext.CurrentTheme;
             if (currentTheme == null)
             {
@@ -159,7 +162,7 @@ namespace SmartStore.Web.Framework.Theming
             return url.ThemeAwareContent(currentTheme, path);
         }
 
-        public static string ThemeAwareContent(this UrlHelper url, ThemeManifest manifest, string path)
+        public static string ThemeAwareContent(this IUrlHelper url, ThemeManifest manifest, string path)
         {
             path = EnsurePath(path);
 
@@ -169,7 +172,7 @@ namespace SmartStore.Web.Framework.Theming
                 return url.Content(manifest.Location + "/" + Path.Combine(manifest.ThemeName, path));
             }
 
-            fullPath = url.RequestContext.HttpContext.Server.MapPath("~/" + path);
+            fullPath = CommonHelper.MapPath("~/" + path);
             if (File.Exists(fullPath))
             {
                 return url.Content("~/" + path);
@@ -178,9 +181,9 @@ namespace SmartStore.Web.Framework.Theming
             return string.Empty;
         }
 
-        public static string ThemePath(this HtmlHelper html, string path)
+        public static string ThemePath(this IHtmlHelper html, string path)
         {
-            var themeContext = EngineContext.Current.Resolve<IThemeContext>();
+            var themeContext = html.ViewContext.HttpContext.RequestServices.GetRequiredService<IThemeContext>();
             var currentTheme = themeContext.CurrentTheme;
             if (currentTheme == null)
             {
@@ -190,7 +193,7 @@ namespace SmartStore.Web.Framework.Theming
             return html.ThemePath(currentTheme, path);
         }
 
-        public static string ThemePath(this HtmlHelper html, ThemeManifest manifest, string path)
+        public static string ThemePath(this IHtmlHelper html, ThemeManifest manifest, string path)
         {
             path = EnsurePath(path);
             return "{0}{1}/{2}".FormatCurrent(manifest.Location, manifest.ThemeName, path);
