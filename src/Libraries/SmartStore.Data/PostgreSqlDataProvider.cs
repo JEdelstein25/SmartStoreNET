@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Npgsql;
 
 namespace SmartStore.Data
@@ -12,6 +13,9 @@ namespace SmartStore.Data
                 .UseNpgsql(connectionString, o => o.CommandTimeout(ObjectContextBase.CommandTimeoutInSeconds))
                 // Some navigations, e.g. Product.SampleDownload, are not virtual and therefore never lazy-loaded, as in EF6.
                 .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations());
+
+            // Inline DateTime.UtcNow must compare with the timestamp without time zone columns.
+            ((IDbContextOptionsBuilderInfrastructure)builder).AddOrUpdateExtension(new PostgreSqlUtcNowTranslator.OptionsExtension());
         }
 
         public virtual DbConnection CreateConnection(string connectionString)
