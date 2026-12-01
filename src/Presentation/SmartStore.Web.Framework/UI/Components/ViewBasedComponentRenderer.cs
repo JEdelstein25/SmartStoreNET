@@ -25,11 +25,6 @@ namespace SmartStore.Web.Framework.UI
             return "Components/" + _viewName;
         }
 
-        public override void Render()
-        {
-            HtmlHelper.RenderPartialAsync(GetViewName(), Component).GetAwaiter().GetResult();
-        }
-
         public override void WriteTo(TextWriter writer, HtmlEncoder encoder)
         {
             HtmlHelper.PartialAsync(GetViewName(), Component).GetAwaiter().GetResult().WriteTo(writer, encoder);
