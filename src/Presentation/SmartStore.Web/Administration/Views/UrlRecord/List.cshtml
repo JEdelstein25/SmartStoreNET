@@ -1,6 +1,5 @@
 ﻿@model UrlRecordListModel
 @using SmartStore.Admin.Models.UrlRecord;
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.System.SeNames").Text;
 }
@@ -53,7 +52,7 @@
 	</div>
 
 	<div>
-		@(Html.Telerik().Grid<UrlRecordModel>()
+		@(Html.SmartStore().Grid<UrlRecordModel>()
 			.Name("urlrecord-grid")
 			.Columns(columns =>
 			{
@@ -79,7 +78,6 @@
 					.Centered()
 					.ClientTemplate("<a href='<#= EntityUrl #>'><#= EntityId #></a>");
 				columns.Bound(x => x.IsActive)
-					.Template(item => @Html.SymbolForBool(item.IsActive))
 					.ClientTemplate(@Html.SymbolForBool("IsActive"))
 					.Width(100)
 					.Centered();
@@ -98,7 +96,7 @@
 
 	$(function () {
 		$('#btnSearch').click(function () {
-			var grid = $('#urlrecord-grid').data('tGrid');
+			var grid = $('#urlrecord-grid').data('smartGrid');
 			grid.currentPage = 1; //new search. Set page size to 1
 			grid.ajaxRequest();
 			//clear selected checkboxes
@@ -132,7 +130,7 @@
 					},
 					complete: function (data) {
 						//reload grid
-						var grid = $('#urlrecord-grid').data('tGrid');
+						var grid = $('#urlrecord-grid').data('smartGrid');
 						grid.currentPage = 1; //new search. Set page size to 1
 						grid.ajaxRequest();
 						//clear selected checkboxes
@@ -177,7 +175,7 @@
 
 	function onRowDataBound(e) {
 		if (!e.dataItem.IsActive) {
-			$(e.row).find('td').wrapInner('<span class="muted" />');
+			$(e.row).find('.tabulator-cell').wrapInner('<span class="muted" />');
 		}
 	}
 
@@ -213,7 +211,7 @@
 		$('#@Html.FieldIdFor(model => model.EntityName)').val(entityName);
 		$('#@Html.FieldIdFor(model => model.EntityId)').val(entityId).blur();
 
-		var grid = $('#urlrecord-grid').data('tGrid');
+		var grid = $('#urlrecord-grid').data('smartGrid');
 		grid.currentPage = 1;
 		grid.ajaxRequest();
 	}

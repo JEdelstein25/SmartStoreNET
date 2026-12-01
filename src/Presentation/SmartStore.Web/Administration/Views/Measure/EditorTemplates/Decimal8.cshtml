@@ -1,9 +1,8 @@
 @model System.Decimal
-@using Telerik.Web.Mvc.UI
 
-@(Html.Telerik().NumericTextBox<decimal>()
+@(Html.SmartStore().NumericTextBox<decimal>()
         .Name(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty))
+        .HtmlAttribute("id", Html.IdForModel())
         .Value(Model)
         .DecimalDigits(8)   //Display 8 digits
 )
-

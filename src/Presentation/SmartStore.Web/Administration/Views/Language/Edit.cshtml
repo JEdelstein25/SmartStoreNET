@@ -1,5 +1,4 @@
 ﻿@model LanguageModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.Configuration.Languages.EditLanguageDetails").Text;
 }
@@ -33,7 +32,7 @@
         </div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdate", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdate", Model);
 }
 @Html.DeleteConfirmation("language-delete")
 
@@ -50,8 +49,8 @@
 
         @Html.SmartStore().TabStrip().Name("language-import-tab").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
         {
-            x.Add().Text(T("Admin.Configuration.Languages.XmlFile").Text).Content(TabImportXmlFile()).Selected(true);
-            x.Add().Text(T("Common.Download").Text).Content(TabImportDownload());
+            x.Add().Text(T("Admin.Configuration.Languages.XmlFile").Text).Content(Helper(TabImportXmlFile)).Selected(true);
+            x.Add().Text(T("Common.Download").Text).Content(Helper(TabImportDownload));
             EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "language-import-tab", this.Html, this.Model));
         })
 		
@@ -89,15 +88,21 @@
     .Render();
 }
 
-@helper TabImportXmlFile()
+@functions {
+void TabImportXmlFile()
 {
+<text>
     <div class="form-group">
         <input type="file" id="importxmlfile" name="importxmlfile" class="form-control-file" accept=".xml" />
     </div>
+</text>
+}
 }
 
-@helper TabImportDownload()
+@functions {
+void TabImportDownload()
 {
+<text>
     <div>
         @if (Model.AvailableDownloadLanguages.Any())
         {
@@ -135,6 +140,8 @@
             </div>
         }
     </div>
+</text>
+}
 }
 
 <script>

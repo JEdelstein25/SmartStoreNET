@@ -1,0 +1,24 @@
+@inherits SmartStore.Web.Framework.Theming.WebViewPage<dynamic>
+@using Microsoft.AspNetCore.Html
+<tabs>@(Html.SmartStore().TabStrip().Name("helper-tabs").SmartTabSelection(false).Items(x =>
+{
+    x.Add().Text("Info").Selected(true).Content(Helper(TabInfo));
+    x.Add().Text("Async").Content(Helper(TabAsync));
+}))</tabs>
+<after></after>
+
+@functions {
+    // Like MVC 5's @helper TabInfo() with an Html.LocalizedEditor template inside, which a @<text> delegate cannot nest.
+    void TabInfo()
+    {
+        Func<dynamic, object> cell = @<td>@item</td>;
+        <table><tr>@cell("a & b")</tr></table>
+    }
+
+    async Task TabAsync()
+    {
+        await Task.Yield();
+        // Larger than the response writer's buffer.
+        <p class="big">@(new string('x', 40000))</p>
+    }
+}

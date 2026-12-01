@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
 
@@ -8,7 +8,7 @@ namespace SmartStore.Admin.Models.UrlRecord
 {
     public partial class UrlRecordModel : EntityModelBase
     {
-        [Required, AllowHtml, SmartResourceDisplayName("Admin.System.SeNames.Name")]
+        [Required, SmartResourceDisplayName("Admin.System.SeNames.Name")]
         public string Slug { get; set; }
 
         [Required, SmartResourceDisplayName("Admin.System.SeNames.EntityName")]

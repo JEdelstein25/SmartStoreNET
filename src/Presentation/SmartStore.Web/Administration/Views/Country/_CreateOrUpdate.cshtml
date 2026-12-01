@@ -1,5 +1,4 @@
 ﻿@model CountryModel
-@using Telerik.Web.Mvc.UI;
 
 @Html.AntiForgeryToken()
 @Html.ValidationSummary(true)
@@ -7,14 +6,16 @@
 
 @Html.SmartStore().TabStrip().Name("country-edit").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
 {
-    x.Add().Text(T("Admin.Configuration.Countries.Info").Text).Content(TabInfo()).Selected(true);
-    x.Add().Text("{0} ({1})".FormatInvariant(T("Admin.Configuration.Countries.States"), Model.NumberOfStates)).Content(TabStates());
+    x.Add().Text(T("Admin.Configuration.Countries.Info").Text).Content(Helper(TabInfo)).Selected(true);
+    x.Add().Text("{0} ({1})".FormatInvariant(T("Admin.Configuration.Countries.States"), Model.NumberOfStates)).Content(Helper(TabStates));
     
     EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "country-edit", this.Html, this.Model));
 })
 
-@helper TabInfo()
-{        
+@functions {
+void TabInfo()
+{
+<text>        
     @(Html.LocalizedEditor<CountryModel, CountryLocalizedModel>("country-info-localized",
         @<table class="adminContent">
             <tr>
@@ -154,14 +155,17 @@
 			</td>
 		</tr>
     </table>
+</text>
+}
 }
 
-@helper TabStates()
+@functions {
+void TabStates()
 {
 	if (Model.Id > 0)
 	{
 		<div>
-			@(Html.Telerik().Grid<StateProvinceModel>()
+			@(Html.SmartStore().Grid<StateProvinceModel>()
                 .Name("states-grid")
                 .DataKeys(x =>
                 {
@@ -179,7 +183,6 @@
                     columns.Bound(x => x.Abbreviation)
                         .Centered();
                     columns.Bound(x => x.Published)
-                        .Template(item => Html.SymbolForBool(item.Published))
                         .ClientTemplate(Html.SymbolForBool("Published"))
                         .Centered();
                     columns.Bound(x => x.DisplayOrder)
@@ -190,7 +193,7 @@
                         commands.Delete().Localize(T);
                     }).HtmlAttributes(new { align = "right" });
                 })
-                .ToolBar(commands => commands.Template(StateProvinceGridCommands))
+                .ToolBar(commands => commands.Template(Helper(StateProvinceGridCommands)))
                 .ClientEvents(x => x.OnError("grid_onError"))
                 .EnableCustomBinding(true))
 		</div>
@@ -204,15 +207,14 @@
 
 				$('#btnRefresh').click(function () {
 					var optionsGrid = $("#states-grid");
-					optionsGrid.data('tGrid').ajaxRequest();
+					optionsGrid.data('smartGrid').ajaxRequest();
 					return false;
 				});
 
-				$('#states-grid').on('click', '.t-grid-edit-region', function (e) {
+				$('#states-grid').on('click', '.grid-cmd-edit-region', function (e) {
 					e.preventDefault();
-					var grid = $('#states-grid').data('tGrid');
-                    var tr = $(this).closest('tr');
-                    var id = grid.dataItem(tr).Id;
+					var grid = $('#states-grid').data('smartGrid');
+                    var id = grid.dataItem(this).Id;
 					var href = '@Url.Content("~/Admin/Country/StateEditPopup/")' + id + '?btnId=btnRefresh&formId=country-form';
 
 					openPopup(href);
@@ -232,12 +234,17 @@
 		@T("Admin.Configuration.Countries.States.SaveBeforeEdit")
 	}
 }
+}
 
-@helper StateProvinceGridCommands(Grid<StateProvinceModel> grid)
+@functions {
+void StateProvinceGridCommands()
 {
-	<button type="button" id="btnAddNewState" name="btnAddNewState" class="t-button t-grid-add">
+<text>
+	<button type="button" id="btnAddNewState" name="btnAddNewState" class="btn">
 		<i class="fa fa-plus"></i>
 		<span>@T("Admin.Configuration.Countries.States.AddNew")</span>
 	</button>
 	<input type="submit" id="btnRefresh" name="btnRefresh" class="d-none" />
+</text>
+}
 }
