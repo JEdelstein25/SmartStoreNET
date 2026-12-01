@@ -3,26 +3,30 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Web;
-using System.Web.Hosting;
-using System.Web.Mvc;
-using System.Web.Optimization;
-using System.Web.Routing;
-using System.Web.WebPages;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Seo;
-using SmartStore.Core.Domain.Themes;
 using SmartStore.Services.Localization;
 using SmartStore.Utilities.ObjectPools;
+using SmartStore.Web.Framework.Bundling;
+using SmartStore.Web.Framework.Theming.Assets;
 
 namespace SmartStore.Web.Framework.UI
 {
     public partial class PageAssetsBuilder : IPageAssetsBuilder
     {
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IWebHostEnvironment _hostEnvironment;
         private readonly SeoSettings _seoSettings;
-        private readonly ThemeSettings _themeSettings;
         private readonly IBundleBuilder _bundleBuilder;
+        private readonly BundleCollection _bundles;
+        private readonly AssetFileProvider _fileProvider;
 
         private List<string> _titleParts;
         private List<string> _metaDescriptionParts;
@@ -38,15 +42,19 @@ namespace SmartStore.Web.Framework.UI
 
         public PageAssetsBuilder(
             SeoSettings seoSettings,
-            ThemeSettings themeSettings,
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
+            IWebHostEnvironment hostEnvironment,
             IStoreContext storeContext,
-            IBundleBuilder bundleBuilder)
+            IBundleBuilder bundleBuilder,
+            BundleCollection bundles,
+            AssetFileProvider fileProvider)
         {
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
+            _hostEnvironment = hostEnvironment;
             _seoSettings = seoSettings;
-            _themeSettings = themeSettings;
             _bundleBuilder = bundleBuilder;
+            _bundles = bundles;
+            _fileProvider = fileProvider;
 
             var bodyHtmlId = storeContext.CurrentStore.HtmlBodyId;
             if (bodyHtmlId.HasValue())
@@ -273,14 +281,14 @@ namespace SmartStore.Web.Framework.UI
 
             var descriptors = parts.Select(x => new WebAssetDescriptor
             {
-                ExcludeFromBundling = excludeFromBundling || !x.StartsWith("~") || BundleTable.Bundles.GetBundleFor(x) != null,
+                ExcludeFromBundling = excludeFromBundling || !x.StartsWith("~") || _bundles.GetBundleFor(x) != null,
                 Part = x
             });
 
             AddPartsCore(ref assetDescriptors, descriptors, append);
         }
 
-        public string GenerateScripts(UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
+        public string GenerateScripts(IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
         {
             if (_scriptParts == null || !_scriptParts.TryGetValue(location, out var parts) || parts == null || parts.Count == 0)
                 return string.Empty;
@@ -290,9 +298,6 @@ namespace SmartStore.Web.Framework.UI
                 enableBundling = this.BundlingEnabled;
             }
 
-            var prevEnableOptimizations = BundleTable.EnableOptimizations;
-            BundleTable.EnableOptimizations = enableBundling.Value;
-
             var bundledParts = parts.Where(x => !x.ExcludeFromBundling && x.Part.HasValue()).Select(x => x.Part).Distinct(StringComparer.OrdinalIgnoreCase);
             var nonBundledParts = parts.Where(x => x.ExcludeFromBundling && x.Part.HasValue()).Select(x => x.Part).Distinct(StringComparer.OrdinalIgnoreCase);
 
@@ -300,26 +305,24 @@ namespace SmartStore.Web.Framework.UI
 
             if (bundledParts.Any())
             {
-                sb.AppendLine(_bundleBuilder.Build(BundleType.Script, bundledParts));
+                sb.AppendLine(_bundleBuilder.Build(BundleType.Script, bundledParts, enableBundling.Value));
             }
 
             if (nonBundledParts.Any())
             {
                 foreach (var path in nonBundledParts)
                 {
-                    sb.AppendFormat("<script src=\"{0}\" type=\"text/javascript\"></script>", Scripts.Url(TryFindMinFile(path)).ToString());
+                    sb.AppendFormat("<script src=\"{0}\" type=\"text/javascript\"></script>", urlHelper.Content(TryFindMinFile(path)));
                     sb.Append(Environment.NewLine);
                 }
             }
-
-            BundleTable.EnableOptimizations = prevEnableOptimizations;
 
             return sb.ToStringAndReturn();
         }
 
         private string TryFindMinFile(string path)
         {
-            if (_httpContext.IsDebuggingEnabled)
+            if (_hostEnvironment.IsDevelopment())
             {
                 // return path as is in debug mode
                 return path;
@@ -329,13 +332,13 @@ namespace SmartStore.Web.Framework.UI
             {
                 try
                 {
-                    if (!_httpContext.Request.IsUrlLocalToHost(key))
+                    if (!key.StartsWith("~/"))
                     {
                         // no need to look for external files
                         return key;
                     }
 
-                    if (BundleTable.Bundles.GetBundleFor(key) != null)
+                    if (_bundles.GetBundleFor(key) != null)
                     {
                         // no need to seek min files for real bundles.
                         return key;
@@ -349,7 +352,7 @@ namespace SmartStore.Web.Framework.UI
                     }
 
                     var minPath = "{0}.min{1}".FormatInvariant(key.Substring(0, key.Length - extension.Length), extension);
-                    if (HostingEnvironment.VirtualPathProvider.FileExists(minPath))
+                    if (_fileProvider.GetFileInfo(minPath.TrimStart('~')).Exists)
                     {
                         return minPath;
                     }
@@ -378,14 +381,14 @@ namespace SmartStore.Web.Framework.UI
 
             var descriptors = parts.Select(x => new WebAssetDescriptor
             {
-                ExcludeFromBundling = excludeFromBundling || !x.StartsWith("~") || BundleTable.Bundles.GetBundleFor(x) != null,
+                ExcludeFromBundling = excludeFromBundling || !x.StartsWith("~") || _bundles.GetBundleFor(x) != null,
                 Part = x
             });
 
             AddPartsCore(ref assetDescriptors, descriptors, append);
         }
 
-        public string GenerateCssFiles(UrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
+        public string GenerateCssFiles(IUrlHelper urlHelper, ResourceLocation location, bool? enableBundling = null)
         {
             if (_cssParts == null || !_cssParts.TryGetValue(location, out var parts) || parts == null || parts.Count == 0)
                 return string.Empty;
@@ -395,9 +398,6 @@ namespace SmartStore.Web.Framework.UI
                 enableBundling = this.BundlingEnabled;
             }
 
-            var prevEnableOptimizations = BundleTable.EnableOptimizations;
-            BundleTable.EnableOptimizations = enableBundling.Value;
-
             var bundledParts = parts.Where(x => !x.ExcludeFromBundling && x.Part.HasValue()).Select(x => x.Part).Distinct(StringComparer.OrdinalIgnoreCase);
             var nonBundledParts = parts.Where(x => x.ExcludeFromBundling && x.Part.HasValue()).Select(x => x.Part).Distinct(StringComparer.OrdinalIgnoreCase);
 
@@ -405,19 +405,17 @@ namespace SmartStore.Web.Framework.UI
 
             if (bundledParts.Any())
             {
-                sb.AppendLine(_bundleBuilder.Build(BundleType.Stylesheet, bundledParts));
+                sb.AppendLine(_bundleBuilder.Build(BundleType.Stylesheet, bundledParts, enableBundling.Value));
             }
 
             if (nonBundledParts.Any())
             {
                 foreach (var path in nonBundledParts)
                 {
-                    sb.AppendFormat("<link href=\"{0}\" rel=\"stylesheet\" type=\"text/css\" />", Styles.Url(TryFindMinFile(path)).ToString());
+                    sb.AppendFormat("<link href=\"{0}\" rel=\"stylesheet\" type=\"text/css\" />", urlHelper.Content(TryFindMinFile(path)));
                     sb.Append(Environment.NewLine);
                 }
             }
-
-            BundleTable.EnableOptimizations = prevEnableOptimizations;
 
             return sb.ToStringAndReturn();
         }
@@ -426,12 +424,8 @@ namespace SmartStore.Web.Framework.UI
         {
             get
             {
-                if (_themeSettings.BundleOptimizationEnabled > 0)
-                {
-                    return _themeSettings.BundleOptimizationEnabled == 2;
-                }
-
-                return !HttpContext.Current.IsDebuggingEnabled;
+                var httpContext = _httpContextAccessor.HttpContext;
+                return httpContext == null || AssetOptimization.IsEnabled(httpContext.RequestServices);
             }
         }
 
@@ -465,10 +459,14 @@ namespace SmartStore.Web.Framework.UI
 
             foreach (var part in _linkParts)
             {
-                var tag = new TagBuilder("link");
+                var tag = new TagBuilder("link") { TagRenderMode = TagRenderMode.SelfClosing };
                 tag.MergeAttributes(part, true);
 
-                sb.AppendLine(tag.ToString(TagRenderMode.SelfClosing));
+                using (var writer = new StringWriter())
+                {
+                    tag.WriteTo(writer, HtmlEncoder.Default);
+                    sb.AppendLine(writer.ToString());
+                }
             }
 
             return sb.ToStringAndReturn();

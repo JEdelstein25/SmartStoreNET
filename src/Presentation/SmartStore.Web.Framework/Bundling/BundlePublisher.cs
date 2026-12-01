@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Optimization;
 using SmartStore.Core.Infrastructure;
 
 namespace SmartStore.Web.Framework.Bundling

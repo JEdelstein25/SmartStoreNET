@@ -1,0 +1,8 @@
+// Theme variables of the working theme and store (the virtual import the app serves).
+@import '~/.app/themevars.scss';
+
+$brand: #111111 !default;
+
+@import '_partial.scss';
+
+.brand { color: $brand; }
