@@ -73,7 +73,8 @@
 		}
 	}
 
-	private string Path
+	// Not named Path: a page member that hides RazorPageBase.Path makes ASP.NET Core fail to create the page.
+	private string UploadPath
 	{
 		get
 		{
@@ -167,7 +168,7 @@
 					.UploadUrl(Url.Action("AsyncUpload", "Download", new { minimalMode = MinimalMode, fieldName = FieldName, entityId = EntityId, entityName = EntityName, area = "Admin" }))
 					.DeleteUrl(Url.Action("DeleteDownload", "Download", new { minimalMode = MinimalMode, fieldName = FieldName, downloadId = Model, area = "Admin" }))
 					.Multifile(false)
-					.Path(Path)
+					.Path(UploadPath)
 					.TypeFilter(string.Join("|", catalogSettings.FileUploadAllowedExtensions.Select(x => x.Trim()).ToList()))
 					.UploadText(hasFile ? fileName : T("Common.Fileuploader.Upload").Text)
 					.HasTemplatePreview(true)

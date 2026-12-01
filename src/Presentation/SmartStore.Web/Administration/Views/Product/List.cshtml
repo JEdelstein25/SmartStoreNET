@@ -1,4 +1,4 @@
-﻿@model ProductListModel
+@model ProductListModel
 @{
 	var allString = T("Admin.Common.All").Text;
 
@@ -92,7 +92,7 @@
 	</div>
 
 	<div>
-		@(Html.Telerik().Grid<ProductModel>()
+		@(Html.SmartStore().Grid<ProductModel>()
 			.Name("products-grid")
 			.Columns(columns =>
 			{
@@ -157,7 +157,7 @@
 			//search button
 			$('#search-products').click(function () {
 				//search
-				var grid = $('#products-grid').data('tGrid');
+				var grid = $('#products-grid').data('smartGrid');
 				grid.currentPage = 1; //new search. Set page size to 1
 				grid.ajaxRequest();
 				//clear selected checkboxes
@@ -216,7 +216,7 @@
 					ask: @T("Admin.Common.AskToProceed").JsText,
 					data: { selectedIds: selectedIds, __RequestVerificationToken: token },
 					callbackSuccess: function (data) {
-						var grid = $('#products-grid').data('tGrid');
+						var grid = $('#products-grid').data('smartGrid');
 						grid.currentPage = 1;
 						grid.ajaxRequest();
 						$('.checkboxGroups').attr('checked', false).change();

@@ -1,4 +1,4 @@
-﻿@using SmartStore.Core.Domain.Catalog;
+@using SmartStore.Core.Domain.Catalog;
 @model ProductModel
 
 <script>
@@ -232,31 +232,30 @@
 
         @if (Model.Id > 0)
         {
-            <script>
-				function onTierPriceEdit(e) {
-					if (e.mode == "edit") {
-						$('#Store')
-							.data('select-selected-id', e.dataItem['StoreId'])
-							.data('select-init-text', e.dataItem['Store'])
-							.val(e.dataItem['StoreId'])
-							.trigger('change');
+				var tierPriceStores = new List<SelectListItem> { new SelectListItem { Value = "0", Text = T("Admin.Common.StoresAll").Text } };
+				tierPriceStores.AddRange((IEnumerable<SelectListItem>)ViewBag.AvailableStores);
 
-						$('#CustomerRole')
-							.data('select-selected-id', e.dataItem['CustomerRoleId'])
-							.data('select-init-text', e.dataItem['CustomerRole'])
-							.val(e.dataItem['CustomerRoleId'])
-							.trigger('change');
+				var tierPriceCustomerRoles = new List<SelectListItem> { new SelectListItem { Value = "0", Text = T("Admin.Catalog.Products.TierPrices.Fields.CustomerRole.AllRoles").Text } };
+				tierPriceCustomerRoles.AddRange((IEnumerable<SelectListItem>)ViewBag.AvailableCustomerRoles);
 
-						$('#CalculationMethod')
-							.data('select-selected-id', e.dataItem['CalculationMethodId'])
-							.data('select-init-text', e.dataItem['CalculationMethod'])
-							.val(e.dataItem['CalculationMethodId'])
-							.trigger('change');
-					}
-                }
-            </script>
+				var tierPriceCalculationMethods = new List<SelectListItem>
+				{
+					new SelectListItem { Value = ((int)TierPriceCalculationMethod.Fixed).ToString(), Text = T("Admin.Product.Price.Tierprices.Fixed").Text },
+					new SelectListItem { Value = ((int)TierPriceCalculationMethod.Adjustment).ToString(), Text = T("Admin.Product.Price.Tierprices.Adjustment").Text },
+					new SelectListItem { Value = ((int)TierPriceCalculationMethod.Percental).ToString(), Text = T("Admin.Product.Price.Tierprices.Percental").Text }
+				};
+
+			<script>
+				// The store, customer role and calculation method columns edit the ids; the insert and update actions read them
+				// from Store, CustomerRole and CalculationMethod, as Telerik's editor templates posted them.
+				function onTierPriceSave(e) {
+					e.values.Store = e.values.StoreId;
+					e.values.CustomerRole = e.values.CustomerRoleId;
+					e.values.CalculationMethod = e.values.CalculationMethodId;
+				}
+			</script>
 			
-			@(Html.Telerik().Grid<ProductModel.TierPriceModel>()
+			@(Html.SmartStore().Grid<ProductModel.TierPriceModel>()
 				.Name("tierprices-grid")
 				.DataKeys(keys =>
 				{
@@ -279,9 +278,21 @@
 						.Format("{0:0.00}")
 						.Width(120)
 						.RightAlign();
-					columns.Bound(x => x.CalculationMethod).Width("20%");
-					columns.Bound(x => x.Store).Width("25%");
-					columns.Bound(x => x.CustomerRole).Width("20%");
+					columns.Bound(x => x.CalculationMethodId)
+						.Title(T("Admin.Catalog.Products.TierPrices.Fields.CalculationMethod").Text)
+						.Editor(tierPriceCalculationMethods)
+						.ClientTemplate("<#: CalculationMethod #>")
+						.Width("20%");
+					columns.Bound(x => x.StoreId)
+						.Title(T("Admin.Catalog.Products.TierPrices.Fields.Store").Text)
+						.Editor(tierPriceStores)
+						.ClientTemplate("<#: Store #>")
+						.Width("25%");
+					columns.Bound(x => x.CustomerRoleId)
+						.Title(T("Admin.Catalog.Products.TierPrices.Fields.CustomerRole").Text)
+						.Editor(tierPriceCustomerRoles)
+						.ClientTemplate("<#: CustomerRole #>")
+						.Width("20%");
 					columns.Command(commands =>
 					{
 						commands.Edit().Localize(T);
@@ -291,7 +302,8 @@
 					.HtmlAttributes(new { align = "right" });
 				})
 				.ToolBar(commands => commands.Insert())
-				.ClientEvents(events => events.OnEdit("onTierPriceEdit"))
+				.ClientEvents(events => events.OnSave("onTierPriceSave"))
+				.Editable(editing => editing.Mode(GridEditMode.InLine))
 				.EnableCustomBinding(true))
         }
         else

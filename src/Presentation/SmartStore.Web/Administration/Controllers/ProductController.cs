@@ -4,9 +4,11 @@ using System.ComponentModel;
 using System.Data;
 using System.Linq;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Autofac;
-using NuGet;
+using NuGet.Versioning;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Collections;
 using SmartStore.ComponentModel;
@@ -48,7 +50,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -534,7 +536,7 @@ namespace SmartStore.Admin.Controllers
 
                 if (model.ProductUrl.IsEmpty())
                 {
-                    model.ProductUrl = Url.RouteUrl("Product", new { SeName = product.GetSeName() }, Request.Url.Scheme);
+                    model.ProductUrl = Url.RouteUrl("Product", new { SeName = product.GetSeName() }, Request.Scheme);
                 }
 
                 // Downloads.
@@ -895,7 +897,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductList(GridCommand command, ProductListModel model)
         {
@@ -1005,10 +1007,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = products.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [HttpPost, ActionName("List")]
@@ -1060,16 +1059,15 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.Create)]
-        public ActionResult Create(ProductModel model, bool continueEditing, FormCollection form)
+        public ActionResult Create(ProductModel model, bool continueEditing, IFormCollection form)
         {
             if (model.DownloadFileVersion.HasValue() && model.DownloadId != null)
             {
                 try
                 {
-                    var test = new SemanticVersion(model.DownloadFileVersion).ToString();
+                    var test = NuGetVersion.Parse(model.DownloadFileVersion).ToString();
                 }
                 catch
                 {
@@ -1111,7 +1109,7 @@ namespace SmartStore.Admin.Controllers
                     var selectedTab = TempData["SelectedTab.product-edit"] as SmartStore.Web.Framework.UI.SelectedTabInfo;
                     if (selectedTab != null)
                     {
-                        selectedTab.Path = Url.Action("Edit", new System.Web.Routing.RouteValueDictionary { { "id", product.Id } });
+                        selectedTab.Path = Url.Action("Edit", new Microsoft.AspNetCore.Routing.RouteValueDictionary { { "id", product.Id } });
                     }
                 }
 
@@ -1160,10 +1158,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.Update)]
-        public ActionResult Edit(ProductModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(ProductModel model, bool continueEditing, IFormCollection form)
         {
             var product = _productService.GetProductById(model.Id);
             if (product == null)
@@ -1208,7 +1205,7 @@ namespace SmartStore.Admin.Controllers
             {
                 try
                 {
-                    var test = new SemanticVersion(testVersion).ToString();
+                    var test = NuGetVersion.Parse(testVersion).ToString();
 
                     // Insert versioned downloads here so they won't be saved if version ain't correct.
                     // If NewVersionDownloadId has value
@@ -1318,7 +1315,7 @@ namespace SmartStore.Admin.Controllers
 
 
         [NonAction]
-        protected void MapModelToProduct(ProductModel model, Product product, FormCollection form, out bool nameChanged)
+        protected void MapModelToProduct(ProductModel model, Product product, IFormCollection form, out bool nameChanged)
         {
             if (model.LoadedTabs == null || model.LoadedTabs.Length == 0)
             {
@@ -1394,11 +1391,48 @@ namespace SmartStore.Admin.Controllers
                     locale.BundleTitleText = product.GetLocalized(x => x.BundleTitleText, languageId, false, false);
                 });
 
+                PrepareGridEditorLists(tabName);
+
                 return PartialView(viewPath.NullEmpty() ?? "_CreateOrUpdate." + tabName, model);
             }
             catch (Exception ex)
             {
                 return Content("Error while loading template: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// The grid's inline editor shows a list of fixed values (Telerik loaded the editor templates' choices by AJAX),
+        /// so the tabs whose grids edit a category, manufacturer, store, customer role or attribute get their choices here.
+        /// </summary>
+        private void PrepareGridEditorLists(string tabName)
+        {
+            switch (tabName.ToLowerInvariant())
+            {
+                case "categories":
+                    ViewBag.AvailableCategories = _categoryService.GetCategoryTree(includeHidden: true)
+                        .FlattenNodes(false)
+                        .Select(x => new SelectListItem { Text = x.GetCategoryNameIndented(), Value = x.Id.ToString() })
+                        .ToList();
+                    break;
+                case "manufacturers":
+                    ViewBag.AvailableManufacturers = _manufacturerService.GetAllManufacturers(true)
+                        .Select(x => new SelectListItem { Text = x.Name, Value = x.Id.ToString() })
+                        .ToList();
+                    break;
+                case "price":
+                    ViewBag.AvailableStores = _storeService.GetAllStores()
+                        .Select(x => new SelectListItem { Text = x.Name, Value = x.Id.ToString() })
+                        .ToList();
+                    ViewBag.AvailableCustomerRoles = _customerService.GetAllCustomerRoles(true)
+                        .Select(x => new SelectListItem { Text = x.Name, Value = x.Id.ToString() })
+                        .ToList();
+                    break;
+                case "attributes":
+                    ViewBag.AvailableProductAttributes = _productAttributeService.GetAllProductAttributes(0, int.MaxValue)
+                        .Select(x => new SelectListItem { Text = x.Name, Value = x.Id.ToString() })
+                        .ToList();
+                    break;
             }
         }
 
@@ -1467,7 +1501,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Product categories
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductCategoryList(GridCommand command, int productId)
         {
@@ -1494,13 +1528,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = productCategoriesModel;
             model.Total = productCategoriesModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditCategory)]
         public ActionResult ProductCategoryInsert(GridCommand command, ProductModel.ProductCategoryModel model)
         {
@@ -1524,7 +1555,7 @@ namespace SmartStore.Admin.Controllers
             return ProductCategoryList(command, model.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditCategory)]
         public ActionResult ProductCategoryUpdate(GridCommand command, ProductModel.ProductCategoryModel model)
         {
@@ -1551,7 +1582,7 @@ namespace SmartStore.Admin.Controllers
             return ProductCategoryList(command, productCategory.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditCategory)]
         public ActionResult ProductCategoryDelete(int id, GridCommand command)
         {
@@ -1567,7 +1598,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Product manufacturers
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductManufacturerList(GridCommand command, int productId)
         {
@@ -1592,13 +1623,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = productManufacturersModel;
             model.Total = productManufacturersModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditManufacturer)]
         public ActionResult ProductManufacturerInsert(GridCommand command, ProductModel.ProductManufacturerModel model)
         {
@@ -1622,7 +1650,7 @@ namespace SmartStore.Admin.Controllers
             return ProductManufacturerList(command, model.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditManufacturer)]
         public ActionResult ProductManufacturerUpdate(GridCommand command, ProductModel.ProductManufacturerModel model)
         {
@@ -1649,7 +1677,7 @@ namespace SmartStore.Admin.Controllers
             return ProductManufacturerList(command, productManufacturer.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditManufacturer)]
         public ActionResult ProductManufacturerDelete(int id, GridCommand command)
         {
@@ -1665,7 +1693,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Related products
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult RelatedProductList(GridCommand command, int productId)
         {
@@ -1694,13 +1722,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = relatedProductsModel;
             model.Total = relatedProductsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditPromotion)]
         public ActionResult RelatedProductUpdate(GridCommand command, ProductModel.RelatedProductModel model)
         {
@@ -1712,7 +1737,7 @@ namespace SmartStore.Admin.Controllers
             return RelatedProductList(command, relatedProduct.ProductId1);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditPromotion)]
         public ActionResult RelatedProductDelete(int id, GridCommand command)
         {
@@ -1756,7 +1781,7 @@ namespace SmartStore.Admin.Controllers
             return new EmptyResult();
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditPromotion)]
         public ActionResult CreateAllMutuallyRelatedProducts(int productId)
@@ -1769,17 +1794,14 @@ namespace SmartStore.Admin.Controllers
                 message = T("Admin.Common.CreateMutuallyAssociationsResult", count);
             }
 
-            return new JsonResult
-            {
-                Data = new { Message = message }
-            };
+            return Json(new { Message = message });
         }
 
         #endregion
 
         #region Cross-sell products
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult CrossSellProductList(GridCommand command, int productId)
         {
@@ -1807,13 +1829,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = crossSellProductsModel;
             model.Total = crossSellProductsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditPromotion)]
         public ActionResult CrossSellProductDelete(int id, GridCommand command)
         {
@@ -1849,7 +1868,7 @@ namespace SmartStore.Admin.Controllers
             return new EmptyResult();
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditPromotion)]
         public ActionResult CreateAllMutuallyCrossSellProducts(int productId)
@@ -1862,17 +1881,14 @@ namespace SmartStore.Admin.Controllers
                 message = T("Admin.Common.CreateMutuallyAssociationsResult", count);
             }
 
-            return new JsonResult
-            {
-                Data = new { Message = message }
-            };
+            return Json(new { Message = message });
         }
 
         #endregion
 
         #region Associated products
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult AssociatedProductList(GridCommand command, int productId)
         {
@@ -1901,13 +1917,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = associatedProductsModel;
             model.Total = associatedProductsModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditAssociatedProduct)]
         public ActionResult AssociatedProductUpdate(GridCommand command, ProductModel.AssociatedProductModel model)
         {
@@ -1919,7 +1932,7 @@ namespace SmartStore.Admin.Controllers
             return AssociatedProductList(command, associatedProduct.ParentGroupedProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditAssociatedProduct)]
         public ActionResult AssociatedProductDelete(int id, GridCommand command)
         {
@@ -2037,18 +2050,18 @@ namespace SmartStore.Admin.Controllers
                 }
             }
         }
-        private void SaveFilteredAttributes(ProductBundleItem bundleItem, FormCollection form)
+        private void SaveFilteredAttributes(ProductBundleItem bundleItem, IFormCollection form)
         {
             _productAttributeService.DeleteProductBundleItemAttributeFilter(bundleItem);
 
-            var allFilterKeys = form.AllKeys.Where(x => x.HasValue() && x.StartsWith(ProductBundleItemAttributeModel.AttributeControlPrefix));
+            var allFilterKeys = form.Keys.Where(x => x.HasValue() && x.StartsWith(ProductBundleItemAttributeModel.AttributeControlPrefix));
 
             foreach (var key in allFilterKeys)
             {
                 int attributeId = key.Substring(ProductBundleItemAttributeModel.AttributeControlPrefix.Length).ToInt();
-                string preSelectId = form[ProductBundleItemAttributeModel.PreSelectControlPrefix + attributeId.ToString()].EmptyNull();
+                string preSelectId = form[ProductBundleItemAttributeModel.PreSelectControlPrefix + attributeId.ToString()].ToString().EmptyNull();
 
-                foreach (var valueId in form[key].SplitSafe(","))
+                foreach (var valueId in form[key].ToString().SplitSafe(","))
                 {
                     var attributeFilter = new ProductBundleItemAttributeFilter()
                     {
@@ -2063,7 +2076,7 @@ namespace SmartStore.Admin.Controllers
             }
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult BundleItemList(GridCommand command, int productId)
         {
@@ -2091,10 +2104,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = bundleItemsModel;
             model.Total = bundleItemsModel.Count;
 
-            return new JsonResult { Data = model };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditBundle)]
         public ActionResult BundleItemDelete(int id, GridCommand command)
         {
@@ -2161,10 +2174,9 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditBundle)]
-        public ActionResult BundleItemEditPopup(string btnId, string formId, bool continueEditing, ProductBundleItemModel model, FormCollection form)
+        public ActionResult BundleItemEditPopup(string btnId, string formId, bool continueEditing, ProductBundleItemModel model, IFormCollection form)
         {
             ViewBag.CloseWindow = !continueEditing;
 
@@ -2251,10 +2263,10 @@ namespace SmartStore.Admin.Controllers
             catch (Exception ex)
             {
                 NotifyError(ex.Message);
-                return new HttpStatusCodeResult(501, ex.Message);
+                return StatusCode(501, ex.Message);
             }
 
-            return Json(new { success = true, response }, JsonRequestBehavior.AllowGet);
+            return Json(new { success = true, response });
         }
 
         [HttpPost]
@@ -2318,7 +2330,7 @@ namespace SmartStore.Admin.Controllers
                 success,
                 response,
                 message = T("Admin.Product.Picture.Added").JsText.ToString()
-            }, JsonRequestBehavior.AllowGet);
+            });
         }
 
         [HttpPost]
@@ -2340,7 +2352,7 @@ namespace SmartStore.Admin.Controllers
             //}
 
             NotifySuccess(T("Admin.Catalog.Products.ProductPictures.Delete.Success"));
-            return new HttpStatusCodeResult(200);
+            return StatusCode(200);
         }
 
         #endregion
@@ -2380,7 +2392,7 @@ namespace SmartStore.Admin.Controllers
             return Json(new { success, message });
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductSpecAttrList(GridCommand command, int productId)
         {
@@ -2428,13 +2440,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = productSpecModel;
             model.Total = productSpecModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditAttribute)]
         public ActionResult ProductSpecAttrUpdate(int psaId, ProductSpecificationAttributeModel model, GridCommand command)
         {
@@ -2448,7 +2457,7 @@ namespace SmartStore.Admin.Controllers
             return ProductSpecAttrList(command, psa.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditAttribute)]
         public ActionResult ProductSpecAttrDelete(int psaId, GridCommand command)
         {
@@ -2470,7 +2479,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductTags(GridCommand command)
         {
@@ -2494,13 +2503,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = tags.PagedForCommand(command);
             model.Total = tags.Count();
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditTag)]
         public ActionResult ProductTagDelete(int id, GridCommand command)
         {
@@ -2517,7 +2523,7 @@ namespace SmartStore.Admin.Controllers
             var productTag = _productTagService.GetProductTagById(id);
             if (productTag == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ProductTagModel
@@ -2544,7 +2550,7 @@ namespace SmartStore.Admin.Controllers
             var productTag = _productTagService.GetProductTagById(model.Id);
             if (productTag == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (ModelState.IsValid)
@@ -2574,7 +2580,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult LowStockReportList(GridCommand command)
         {
@@ -2591,10 +2597,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = allProducts.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         #endregion
@@ -2630,7 +2633,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult BulkEditSelect(GridCommand command, BulkEditListModel model)
         {
@@ -2681,19 +2684,18 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = products.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [AcceptVerbs(HttpVerbs.Post)]
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        /// <summary>
+        /// Saves the rows the BulkEdit page changed and deleted on the client, in one request.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.Update)]
-        public ActionResult BulkEditSave(GridCommand command,
+        public ActionResult BulkEditSave(
             [Bind(Prefix = "updated")] IEnumerable<BulkEditProductModel> updatedProducts,
-            [Bind(Prefix = "deleted")] IEnumerable<BulkEditProductModel> deletedProducts,
-            BulkEditListModel model)
+            [Bind(Prefix = "deleted")] IEnumerable<BulkEditProductModel> deletedProducts)
         {
             if (updatedProducts != null)
             {
@@ -2745,14 +2747,15 @@ namespace SmartStore.Admin.Controllers
                 }
             }
 
-            return BulkEditSelect(command, model);
+            // The page reloads the grid after saving.
+            return Json(new { Success = true });
         }
 
         #endregion
 
         #region Tier prices
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditTierPrice)]
         public ActionResult TierPriceList(GridCommand command, int productId)
         {
@@ -2841,13 +2844,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = tierPricesModel;
             model.Total = tierPricesModel.Count();
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditTierPrice)]
         public ActionResult TierPriceInsert(GridCommand command, ProductModel.TierPriceModel model)
         {
@@ -2873,7 +2873,7 @@ namespace SmartStore.Admin.Controllers
             return TierPriceList(command, model.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditTierPrice)]
         public ActionResult TierPriceUpdate(GridCommand command, ProductModel.TierPriceModel model)
         {
@@ -2892,7 +2892,7 @@ namespace SmartStore.Admin.Controllers
             return TierPriceList(command, tierPrice.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditTierPrice)]
         public ActionResult TierPriceDelete(int id, GridCommand command)
         {
@@ -2912,7 +2912,7 @@ namespace SmartStore.Admin.Controllers
 
         #region Product variant attributes
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductVariantAttributeList(GridCommand command, int productId)
         {
@@ -2956,13 +2956,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = productVariantAttributesModel;
             model.Total = productVariantAttributesModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult ProductVariantAttributeInsert(GridCommand command, ProductModel.ProductVariantAttributeModel model)
         {
@@ -2994,7 +2991,7 @@ namespace SmartStore.Admin.Controllers
             return ProductVariantAttributeList(command, model.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult ProductVariantAttributeUpdate(GridCommand command, ProductModel.ProductVariantAttributeModel model)
         {
@@ -3021,7 +3018,7 @@ namespace SmartStore.Admin.Controllers
             return ProductVariantAttributeList(command, pva.ProductId);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult ProductVariantAttributeDelete(int id, GridCommand command)
         {
@@ -3058,7 +3055,7 @@ namespace SmartStore.Admin.Controllers
                 }
             }
 
-            return new JsonResult { Data = string.Empty };
+            return Json(string.Empty);
         }
 
         #endregion
@@ -3087,7 +3084,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductAttributeValueList(int productVariantAttributeId, GridCommand command)
         {
@@ -3104,7 +3101,7 @@ namespace SmartStore.Admin.Controllers
                     Id = x.Id,
                     ProductVariantAttributeId = x.ProductVariantAttributeId,
                     Name = x.Name,
-                    NameString = Server.HtmlEncode(x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color)),
+                    NameString = System.Net.WebUtility.HtmlEncode(x.Color.IsEmpty() ? x.Name : string.Format("{0} - {1}", x.Name, x.Color)),
                     Alias = x.Alias,
                     Color = x.Color,
                     PictureId = x.MediaFileId,
@@ -3138,10 +3135,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = values.Count();
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Catalog.Product.EditVariant)]
@@ -3342,7 +3336,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult ProductAttributeValueDelete(int pvavId, int productVariantAttributeId, GridCommand command)
         {
@@ -3444,7 +3438,7 @@ namespace SmartStore.Admin.Controllers
             ViewBag.IsEdit = isEdit;
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.Read)]
         public ActionResult ProductVariantAttributeCombinationList(GridCommand command, int productId)
         {
@@ -3482,13 +3476,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = productVariantAttributesModel;
             model.Total = allCombinations.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult ProductVariantAttributeCombinationDelete(int id, GridCommand command)
         {
@@ -3522,7 +3513,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult AttributeCombinationCreatePopup(
@@ -3600,10 +3591,10 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditVariant)]
-        public ActionResult AttributeCombinationEditPopup(string btnId, string formId, ProductVariantAttributeCombinationModel model, FormCollection form)
+        public ActionResult AttributeCombinationEditPopup(string btnId, string formId, ProductVariantAttributeCombinationModel model, IFormCollection form)
         {
             if (ModelState.IsValid)
             {
@@ -3628,7 +3619,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult CreateAllAttributeCombinations(ProductVariantAttributeCombinationModel model, int productId)
@@ -3643,10 +3634,10 @@ namespace SmartStore.Admin.Controllers
 
             _productService.UpdateLowestAttributeCombinationPriceProperty(product);
 
-            return new JsonResult { Data = "" };
+            return Json("");
         }
 
-        [HttpPost, ValidateInput(false)]
+        [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Catalog.Product.EditVariant)]
         public ActionResult DeleteAllAttributeCombinations(ProductVariantAttributeCombinationModel model, int productId)
@@ -3661,7 +3652,7 @@ namespace SmartStore.Admin.Controllers
 
             _productService.UpdateLowestAttributeCombinationPriceProperty(product);
 
-            return new JsonResult { Data = "" };
+            return Json("");
         }
 
         [HttpPost]
@@ -3686,27 +3677,21 @@ namespace SmartStore.Admin.Controllers
 
             if (warnings.Count > 0)
             {
-                return new JsonResult
-                {
-                    Data = new
+                return Json(new
                     {
                         Message = warnings[0],
                         HasWarning = true
-                    }
-                };
+                    });
             }
 
-            return new JsonResult
-            {
-                Data = new
+            return Json(new
                 {
                     Message = _localizationService.GetResource(exists ?
                         "Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.CombiExists" :
                         "Admin.Catalog.Products.Variants.ProductVariantAttributes.AttributeCombinations.CombiNotExists"
                     ),
                     HasWarning = exists
-                }
-            };
+                });
         }
 
         #endregion
@@ -3720,16 +3705,14 @@ namespace SmartStore.Admin.Controllers
         {
             var download = _downloadService.GetDownloadById(downloadId);
             if (download == null)
-                return HttpNotFound();
+                return NotFound();
 
             _downloadService.DeleteDownload(download);
             
-            return new JsonResult { 
-                Data = new {
+            return Json(new {
                     success = true,
                     Message = T("Admin.Common.TaskSuccessfullyProcessed").Text
-                } 
-            };
+                });
         }
 
         #endregion

@@ -1,4 +1,3 @@
-﻿@using Telerik.Web.Mvc.UI;
 @model ProductModel
 @{
     Layout = "";
@@ -51,7 +50,7 @@
                     	success: function (data) {
                     		$('#addProductSpec').attr('disabled', false);
                     		if (data.success) {
-                    			$("#specificationattributes-grid").data('tGrid').ajaxRequest();
+                    			$("#specificationattributes-grid").data('smartGrid').ajaxRequest();
                     		}
                     		else {
                     			displayNotification(data.message, 'warning');
@@ -142,8 +141,7 @@
                 }
 
                 function OnGridEdit(e) {
-                    link = $(e.currentTarget).find(".t-grid-edit-row .spec-attr-opt");
-                    initXEditable(link);
+                    initXEditable($(e.row).find(".spec-attr-opt"));
                 }
 
                 function OnGridRowDataBound(e) {
@@ -190,11 +188,9 @@
 							if (response.success) {
 								// we have to overwrite grid data so the correct values are displayed when a value was saved with x-editable
 								// else the data that initialy populated the client template would be displayed
-								var grid = $('#specificationattributes-grid').data('tGrid');
+								var grid = $('#specificationattributes-grid').data('smartGrid');
 
-								// get the index of the tr holding the updated value because the data is stored in an array
-								var index = link.closest("tr").index();
-								var data = grid.data[index];
+								var data = grid.dataItem(link[0]);
 
 								// overwrite data of option id and name
 								data.SpecificationAttributeOptionId = newValue;
@@ -202,7 +198,7 @@
 							}
 							else {
 								displayNotification(response.message, 'warning');
-								$("#specificationattributes-grid").data('tGrid').ajaxRequest();
+								$("#specificationattributes-grid").data('smartGrid').ajaxRequest();
 							}
 						}
 					});
@@ -210,7 +206,7 @@
 				}
             </script>
 
-            @(Html.Telerik().Grid<ProductSpecificationAttributeModel>()
+            @(Html.SmartStore().Grid<ProductSpecificationAttributeModel>()
 				.Name("specificationattributes-grid")
 				.DataKeys(x =>
 				{

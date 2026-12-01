@@ -1,28 +1,23 @@
-﻿@model ProductModel
+@model ProductModel
 
-@using Telerik.Web.Mvc.UI;
 
 @if (Model.Id > 0)
 {
     if (Model.NumberOfAvailableCategories > 0)
     {
-        <script>
-			function onProductCategoryEdit(e) {
-				if (e.mode == "edit") {
-					$('#Category')
-						.data('select-selected-id', e.dataItem['CategoryId'])
-						.data('select-init-text', e.dataItem['Category'])
-						.val(e.dataItem['CategoryId'])
-						.trigger('change');
-				}
-			}
-
-			function onProductCategoryDataBound(e) {
-				$('#Category').selectWrapper({ resetDataUrl: '@Url.Action("AllCategories", "Category")' });
-			}
-        </script>
 		
-		@(Html.Telerik().Grid<ProductModel.ProductCategoryModel>()
+		<script>
+			// The Category column edits CategoryId; the insert and update actions read the chosen id from Category, as Telerik's editor template posted it.
+			function onProductCategorySave(e) {
+				if (!e.values.CategoryId) {
+					e.preventDefault();
+					return;
+				}
+				e.values.Category = e.values.CategoryId;
+			}
+		</script>
+		
+		@(Html.SmartStore().Grid<ProductModel.ProductCategoryModel>()
 			.Name("productcategories-grid")
 			.DataKeys(keys =>
 			{
@@ -38,7 +33,9 @@
 			})
 			.Columns(columns =>
 			{
-				columns.Bound(x => x.Category)
+				columns.Bound(x => x.CategoryId)
+					.Title(T("Admin.Catalog.Products.Categories.Fields.Category").Text)
+					.Editor((IEnumerable<SelectListItem>)ViewBag.AvailableCategories)
 					.Width("50%")
 					.ClientTemplate("<a href=\"" + Url.Content("~/Admin/Category/Edit/") + "<#= CategoryId #>\"><#= Category #></a>");
 				columns.Bound(x => x.IsFeaturedProduct)
@@ -58,10 +55,8 @@
 				.HtmlAttributes(new { align = "right" });
 			})
 			.ToolBar(commands => commands.Insert())
-			.ClientEvents(events => {
-				events.OnEdit("onProductCategoryEdit");
-				events.OnDataBound("onProductCategoryDataBound");
-			})
+			.ClientEvents(events => events.OnSave("onProductCategorySave"))
+			.Editable(editing => editing.Mode(GridEditMode.InLine))
 			.EnableCustomBinding(true))
     }
     else

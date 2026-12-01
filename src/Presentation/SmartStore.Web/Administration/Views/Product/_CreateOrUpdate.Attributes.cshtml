@@ -1,6 +1,26 @@
-﻿@model ProductModel
+@model ProductModel
 
-@using Telerik.Web.Mvc.UI;
+@{
+	Func<object, IHtmlContent> attributeCombinationsGridCommands =
+	@<text>
+	<button class="btn btn-primary btn-sm add-new-combination">
+		@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AddNew")
+	</button>
+
+	<button type="button" id="btnCreateAllCombinations" class="btn btn-secondary btn-sm ml-auto" data-url='@Url.Action("CreateAllAttributeCombinations", new { productId = Model.Id })'
+			data-ask="@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AskToCombineAll")">
+		<i class="fa fa-tasks"></i>
+		<span>@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.CreateAllCombinations")</span>
+	</button>
+
+	<button type="button" id="btnDeleteAllCombinations" class="btn btn-secondary btn-sm" data-url='@Url.Action("DeleteAllAttributeCombinations", new { productId = Model.Id })'
+			data-ask="@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AskToDeleteAll")">
+		<i class="far fa-trash-alt"></i>
+		<span>@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.DeleteAllCombinations")</span>
+	</button>
+	</text>;
+}
+
 
 <div>
     <h4 class="mb-4">@T("Admin.Catalog.Products.ProductVariantAttributes.Attributes")</h4>
@@ -11,24 +31,10 @@
 		{
 			<script>
 				function onProductVariantAttributeEdit(e) {
-					if (e.mode == "edit") {
-						$('#AttributeControlType')
-							.data('select-selected-id', e.dataItem['AttributeControlTypeId'])
-							.data('select-init-text', e.dataItem['AttributeControlType'])
-							.val(e.dataItem['AttributeControlTypeId'])
-							.trigger('change');
-
-						$('#ProductAttribute')
-							.data('select-selected-id', e.dataItem['ProductAttributeId'])
-							.data('select-init-text', e.dataItem['ProductAttribute'])
-							.val(e.dataItem['ProductAttributeId'])
-							.trigger('change');
-					}
-
 					var id = parseInt(e.dataItem['Id']);
 
-					if (id === 0) {
-						$(e.form).find('#IsRequired').prop('checked', true);
+					if (e.mode == 'insert') {
+						$(e.row).find('input[name=IsRequired]').prop('checked', true).trigger('change');
 					}
 					else {
 						var optionsSetsChoice = $('#OptionsSetsContainer' + id);
@@ -41,6 +47,17 @@
 					}
 				}
 
+				// The attribute and control type columns edit the ids; the insert and update actions read them
+				// from ProductAttribute and AttributeControlType, as Telerik's editor templates posted them.
+				function onProductVariantAttributeSave(e) {
+					if (!e.values.ProductAttributeId) {
+						e.preventDefault();
+						return;
+					}
+					e.values.ProductAttribute = e.values.ProductAttributeId;
+					e.values.AttributeControlType = e.values.AttributeControlTypeId || @((int)SmartStore.Core.Domain.Catalog.AttributeControlType.DropdownList);
+				}
+
 				function onProductVariantAttributeRowDataBound(e) {
 					var id = parseInt(e.dataItem['Id']);
 
@@ -50,7 +67,7 @@
 			</script>
 
 			<div>
-				@(Html.Telerik().Grid<ProductModel.ProductVariantAttributeModel>()
+				@(Html.SmartStore().Grid<ProductModel.ProductVariantAttributeModel>()
 					.Name("productvariantattributes-grid")
 					.DataKeys(keys =>
 					{
@@ -66,9 +83,15 @@
 					})
 					.Columns(columns =>
 					{
-						columns.Bound(x => x.ProductAttribute)
+						columns.Bound(x => x.ProductAttributeId)
+							.Title(T("Admin.Catalog.Products.ProductVariantAttributes.Attributes.Fields.Attribute").Text)
+							.Editor((IEnumerable<SelectListItem>)ViewBag.AvailableProductAttributes)
+							.ClientTemplate("<#: ProductAttribute #>")
 							.Width("15%");
-						columns.Bound(x => x.AttributeControlType);
+						columns.Bound(x => x.AttributeControlTypeId)
+							.Title(T("Admin.Catalog.Attributes.AttributeControlType").Text)
+							.Editor(SmartStore.Core.Domain.Catalog.AttributeControlType.DropdownList.ToSelectList(false))
+							.ClientTemplate("<#: AttributeControlType #>");
 						columns.Bound(x => x.TextPrompt);
 						columns.Bound(x => x.CustomData);
 						columns.Bound(x => x.IsRequired)
@@ -95,8 +118,10 @@
 					.ClientEvents(events =>
 					{
 						events.OnEdit("onProductVariantAttributeEdit");
+						events.OnSave("onProductVariantAttributeSave");
 						events.OnRowDataBound("onProductVariantAttributeRowDataBound");
 					})
+					.Editable(editing => editing.Mode(GridEditMode.InLine))
 					.EnableCustomBinding(true))
 				</div>
 				<div class="mt-4">
@@ -151,7 +176,7 @@
                         $('#btnRefreshCombinations').click(function () {
                             //refresh grid
                             var optionsGrid = $("#attributecombinations-grid");
-                            optionsGrid.data('tGrid').ajaxRequest();
+                            optionsGrid.data('smartGrid').ajaxRequest();
 
                             //return false to don't reload a page
                             return false;
@@ -178,7 +203,7 @@
 					}
 				</script>
 				
-				@(Html.Telerik().Grid<ProductVariantAttributeCombinationModel>()
+				@(Html.SmartStore().Grid<ProductVariantAttributeCombinationModel>()
 					.Name("attributecombinations-grid")
 					.DataKeys(keys =>
 					{
@@ -193,7 +218,6 @@
 							.ReadOnly();
 						columns.Bound(x => x.IsActive)
 							.Width(80)
-							.Template(item => @Html.SymbolForBool(item.IsActive))
 							.ClientTemplate(@Html.SymbolForBool("IsActive"))
 							.Centered();
 						columns.Bound(x => x.ProductUrl)
@@ -209,8 +233,7 @@
 							.Centered();
 						columns.Bound(x => x.AllowOutOfStockOrders)
 							.Width(60)
-							.HeaderTemplate("<span class='t-link'><i class=\"fa fa-sort-numeric-up\" title=\"" + @T("admin.catalog.products.productvariantattributes.attributecombinations.fields.allowoutofstockorders").Text + "\"></i></span>")
-							.Template(item => @Html.SymbolForBool(item.AllowOutOfStockOrders))
+							.Title("<i class=\"fa fa-sort-numeric-up\" title=\"" + @T("admin.catalog.products.productvariantattributes.attributecombinations.fields.allowoutofstockorders").Text + "\"></i>")
 							.ClientTemplate(@Html.SymbolForBool("AllowOutOfStockOrders"))
 							.Centered();
 						//columns.Bound(x => x.Id)
@@ -233,7 +256,7 @@
 							.Delete("ProductVariantAttributeCombinationDelete", "Product");
 					})
 					.ClientEvents(events => events.OnRowDataBound("onRowDataBound_Combinations"))
-					.ToolBar(commands => commands.Template(AttributeCombinationsGridCommands))
+					.ToolBar(commands => commands.Template(attributeCombinationsGridCommands(null)))
 					.EnableCustomBinding(true))
             </div>
         }
@@ -252,21 +275,3 @@
     }
 </div>
 
-@helper AttributeCombinationsGridCommands(Grid<ProductVariantAttributeCombinationModel> grid)
-{
-	<button class="t-button t-grid-add add-new-combination">
-		@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AddNew")
-	</button>
-
-	<button type="button" id="btnCreateAllCombinations" class="t-button ml-auto" data-url='@Url.Action("CreateAllAttributeCombinations", new { productId = Model.Id })'
-			data-ask="@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AskToCombineAll")">
-		<i class="fa fa-tasks"></i>
-		<span>@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.CreateAllCombinations")</span>
-	</button>
-
-	<button type="button" id="btnDeleteAllCombinations" class="t-button t-grid-cancel-changes" data-url='@Url.Action("DeleteAllAttributeCombinations", new { productId = Model.Id })'
-			data-ask="@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.AskToDeleteAll")">
-		<i class="far fa-trash-alt"></i>
-		<span>@T("Admin.Catalog.Products.ProductVariantAttributes.AttributeCombinations.DeleteAllCombinations")</span>
-	</button>
-}

@@ -87,62 +87,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Products
-
-        public static ProductModel ToModel(this Product entity)
-        {
-            return MapperFactory.Map<Product, ProductModel>(entity);
-        }
-
-        public static Product ToEntity(this ProductModel model)
-        {
-            return MapperFactory.Map<ProductModel, Product>(model);
-        }
-
-        public static Product ToEntity(this ProductModel model, Product entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Product attributes
-
-        public static ProductAttributeModel ToModel(this ProductAttribute entity)
-        {
-            return MapperFactory.Map<ProductAttribute, ProductAttributeModel>(entity);
-        }
-
-        public static ProductAttribute ToEntity(this ProductAttributeModel model)
-        {
-            return MapperFactory.Map<ProductAttributeModel, ProductAttribute>(model);
-        }
-
-        public static ProductAttribute ToEntity(this ProductAttributeModel model, ProductAttribute entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        public static ProductAttributeOptionModel ToModel(this ProductAttributeOption entity)
-        {
-            return MapperFactory.Map<ProductAttributeOption, ProductAttributeOptionModel>(entity);
-        }
-
-        public static ProductAttributeOption ToEntity(this ProductAttributeOptionModel model)
-        {
-            return MapperFactory.Map<ProductAttributeOptionModel, ProductAttributeOption>(model);
-        }
-
-        public static ProductAttributeOption ToEntity(this ProductAttributeOptionModel model, ProductAttributeOption entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
         #region Specification attributes
 
         public static SpecificationAttributeModel ToModel(this SpecificationAttribute entity)
@@ -208,26 +152,6 @@ namespace SmartStore.Admin
         }
 
         public static CheckoutAttributeValue ToEntity(this CheckoutAttributeValueModel model, CheckoutAttributeValue entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Product bundle items
-
-        public static ProductBundleItemModel ToModel(this ProductBundleItem entity)
-        {
-            return MapperFactory.Map<ProductBundleItem, ProductBundleItemModel>(entity);
-        }
-
-        public static ProductBundleItem ToEntity(this ProductBundleItemModel model)
-        {
-            return MapperFactory.Map<ProductBundleItemModel, ProductBundleItem>(model);
-        }
-
-        public static ProductBundleItem ToEntity(this ProductBundleItemModel model, ProductBundleItem entity)
         {
             MapperFactory.Map(model, entity);
             return entity;
@@ -418,26 +342,6 @@ namespace SmartStore.Admin
         }
 
         public static DeliveryTime ToEntity(this DeliveryTimeModel model, DeliveryTime entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
-        #region Attribute combinations
-
-        public static ProductVariantAttributeCombinationModel ToModel(this ProductVariantAttributeCombination entity)
-        {
-            return MapperFactory.Map<ProductVariantAttributeCombination, ProductVariantAttributeCombinationModel>(entity);
-        }
-
-        public static ProductVariantAttributeCombination ToEntity(this ProductVariantAttributeCombinationModel model)
-        {
-            return MapperFactory.Map<ProductVariantAttributeCombinationModel, ProductVariantAttributeCombination>(model);
-        }
-
-        public static ProductVariantAttributeCombination ToEntity(this ProductVariantAttributeCombinationModel model, ProductVariantAttributeCombination entity)
         {
             MapperFactory.Map(model, entity);
             return entity;
@@ -803,7 +707,6 @@ namespace SmartStore.Admin
             return entity;
         }
 
-
         public static ShippingSettingsModel ToModel(this ShippingSettings entity)
         {
             return MapperFactory.Map<ShippingSettings, ShippingSettingsModel>(entity);
@@ -817,7 +720,6 @@ namespace SmartStore.Admin
             MapperFactory.Map(model, entity);
             return entity;
         }
-
 
         public static ForumSettingsModel ToModel(this ForumSettings entity)
         {
@@ -833,7 +735,6 @@ namespace SmartStore.Admin
             return entity;
         }
 
-
         public static BlogSettingsModel ToModel(this BlogSettings entity)
         {
             return MapperFactory.Map<BlogSettings, BlogSettingsModel>(entity);
@@ -847,7 +748,6 @@ namespace SmartStore.Admin
             MapperFactory.Map(model, entity);
             return entity;
         }
-
 
         public static NewsSettingsModel ToModel(this NewsSettings entity)
         {
@@ -863,7 +763,6 @@ namespace SmartStore.Admin
             return entity;
         }
 
-
         public static CatalogSettingsModel ToModel(this CatalogSettings entity)
         {
             return MapperFactory.Map<CatalogSettings, CatalogSettingsModel>(entity);
@@ -877,7 +776,6 @@ namespace SmartStore.Admin
             MapperFactory.Map(model, entity);
             return entity;
         }
-
 
         public static RewardPointsSettingsModel ToModel(this RewardPointsSettings entity)
         {
@@ -893,7 +791,6 @@ namespace SmartStore.Admin
             return entity;
         }
 
-
         public static OrderSettingsModel ToModel(this OrderSettings entity)
         {
             return MapperFactory.Map<OrderSettings, OrderSettingsModel>(entity);
@@ -908,7 +805,6 @@ namespace SmartStore.Admin
             return entity;
         }
 
-
         public static ShoppingCartSettingsModel ToModel(this ShoppingCartSettings entity)
         {
             return MapperFactory.Map<ShoppingCartSettings, ShoppingCartSettingsModel>(entity);
@@ -922,7 +818,6 @@ namespace SmartStore.Admin
             MapperFactory.Map(model, entity);
             return entity;
         }
-
 
         public static MediaSettingsModel ToModel(this MediaSettings entity)
         {
@@ -996,7 +891,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-
         #region Plugins
 
         public static PluginModel ToModel(this PluginDescriptor entity)
@@ -1005,7 +899,6 @@ namespace SmartStore.Admin
         }
 
         #endregion
-
 
         #region Stores
 

@@ -1,26 +1,17 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using SmartStore.Admin.Controllers;
 using SmartStore.Admin.Infrastructure;
-
-namespace SmartStore.Admin.Controllers
-{
-    // Stands in for the admin ProductController until #59 ports it: same namespace, so the same area convention applies.
-    public class ProductController : Controller
-    {
-        public IActionResult Edit(int id)
-        {
-            var values = RouteData.Values;
-            return Content($"{values["area"]}|{GetType().FullName}|{values["action"]}|{id}");
-        }
-    }
-}
 
 namespace SmartStore.Admin.Tests.Infrastructure
 {
@@ -43,10 +34,25 @@ namespace SmartStore.Admin.Tests.Infrastructure
             builder.WebHost.UseTestServer();
             builder.Services
                 .AddControllers(o => o.Conventions.Add(new AdminAreaConvention()))
+                .AddApplicationPart(typeof(ProductController).Assembly)
                 .AddApplicationPart(typeof(AdminRoutingTests).Assembly);
 
             _app = builder.Build();
             _app.UseRouting();
+
+            // Reports the action the route selected instead of running it, so the real controllers need none of their services.
+            _app.Use(async (context, next) =>
+            {
+                var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+                if (action == null)
+                {
+                    await next(context);
+                    return;
+                }
+
+                await context.Response.WriteAsync($"{context.GetRouteValue("area")}|{action.ControllerTypeInfo.FullName}|{action.ActionName}|{context.GetRouteValue("id")}");
+            });
+
             new RouteProvider().RegisterRoutes(_app);
 
             await _app.StartAsync();
