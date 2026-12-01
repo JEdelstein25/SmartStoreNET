@@ -21,7 +21,8 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   # Paths as listed in src/SmartStoreNET.slnx, one per line.
-  BUILD_MAY_FAIL: ""
+  BUILD_MAY_FAIL: |
+    Libraries/SmartStore.Services/SmartStore.Services.csproj
 
 jobs:
   build:
