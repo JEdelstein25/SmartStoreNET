@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Tests for SmartStore.Web. Public/ (validators, models, routes) and Events/ moved here from SmartStore.Web.MVC.Tests (#78);
+    Tests for SmartStore.Web. Public/ holds the validator, model and route tests, Events/ the event consumer tests;
     Public/Infrastructure/RoutesTests maps the storefront URLs through endpoint routing on a test server.
     Views/SharedTemplatesTests compiles the app's shared views at runtime from the SmartStore.Web folder, as the host does,
     which needs the reference assemblies.
