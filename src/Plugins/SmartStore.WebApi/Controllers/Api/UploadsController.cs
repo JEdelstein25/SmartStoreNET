@@ -1,14 +1,13 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Http;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain;
@@ -25,14 +24,17 @@ using SmartStore.Services.Tasks;
 using SmartStore.Utilities;
 using SmartStore.Utilities.Threading;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.WebApi.Models.Api;
 
 namespace SmartStore.WebApi.Controllers.Api
 {
-    /// <see cref="http://www.asp.net/web-api/overview/advanced/sending-html-form-data,-part-2"/>
-    public class UploadsController : ApiController
+    /// <summary>
+    /// Multipart uploads on api/v1/Uploads/{action}. The non-file fields identify the entity (such as Id or Sku),
+    /// the file parts can carry custom content-disposition parameters (such as PictureId).
+    /// </summary>
+    public class UploadsController : ControllerBase
     {
         private static readonly ReaderWriterLockSlim _rwLock = new ReaderWriterLockSlim();
 
@@ -76,56 +78,40 @@ namespace SmartStore.WebApi.Controllers.Api
 
         [HttpPost, WebApiAuthenticate(Permission = Permissions.Catalog.Product.EditPicture)]
         [WebApiQueryable]
-        public async Task<IHttpActionResult> ProductImages()
+        [RequestSizeLimit(WebApiStartup.MaxUploadSize), RequestFormLimits(MultipartBodyLengthLimit = WebApiStartup.MaxUploadSize)]
+        public async Task<IActionResult> ProductImages()
         {
-            if (!Request.Content.IsMimeMultipartContent())
+            if (!Request.IsMultipartContent())
             {
-                return StatusCode(HttpStatusCode.UnsupportedMediaType);
+                return StatusCode(StatusCodes.Status415UnsupportedMediaType);
             }
 
             Product entity = null;
             string identifier = null;
             var identifiers = new[] { "Id", "Sku", "Gtin", "Mpn" };
             var result = new List<UploadImage>();
-            var provider = new MultipartMemoryStreamProvider();
-
-            try
-            {
-                await Request.Content.ReadAsMultipartAsync(provider);
-            }
-            catch (Exception ex)
-            {
-                return InternalServerError(ex);
-            }
+            var form = await Request.ReadFormAsync(HttpContext.RequestAborted);
 
             // Find product entity.
-            foreach (var content in provider.Contents)
+            foreach (var key in form.Keys.Where(x => identifiers.Contains(x)))
             {
-                if (!content.IsFileContent())
+                identifier = form[key].FirstOrDefault();
+                switch (key)
                 {
-                    var p = content.Headers?.ContentDisposition?.Parameters;
-                    var hv = p.FirstOrDefault(x => identifiers.Contains(x.Value.ToUnquoted()));
-
-                    if (hv != null)
-                    {
-                        identifier = await content.ReadAsStringAsync();
-                        switch (hv.Value.ToUnquoted())
-                        {
-                            case "Id":
-                                entity = _productService.Value.GetProductById(identifier.ToInt());
-                                break;
-                            case "Sku":
-                                entity = _productService.Value.GetProductBySku(identifier);
-                                break;
-                            case "Gtin":
-                                entity = _productService.Value.GetProductByGtin(identifier);
-                                break;
-                            case "Mpn":
-                                entity = _productService.Value.GetProductByManufacturerPartNumber(identifier);
-                                break;
-                        }
-                    }
+                    case "Id":
+                        entity = _productService.Value.GetProductById(identifier.ToInt());
+                        break;
+                    case "Sku":
+                        entity = _productService.Value.GetProductBySku(identifier);
+                        break;
+                    case "Gtin":
+                        entity = _productService.Value.GetProductByGtin(identifier);
+                        break;
+                    case "Mpn":
+                        entity = _productService.Value.GetProductByManufacturerPartNumber(identifier);
+                        break;
                 }
+
                 if (entity != null)
                 {
                     break;
@@ -148,85 +134,82 @@ namespace SmartStore.WebApi.Controllers.Api
                 var files = entity.ProductPictures.Select(x => x.MediaFile);
                 var catalogAlbumId = _folderService.Value.GetNodeByPath(SystemAlbumProvider.Catalog).Value.Id;
 
-                foreach (var content in provider.Contents)
+                foreach (var file in form.Files)
                 {
-                    if (content.IsFileContent())
+                    var image = new UploadImage(file);
+                    if (image.FileName.IsEmpty())
                     {
-                        var image = new UploadImage(content.Headers);
-                        if (image.FileName.IsEmpty())
-                        {
-                            image.FileName = Path.GetRandomFileName();
-                        }
+                        image.FileName = Path.GetRandomFileName();
+                    }
 
-                        using (var stream = await content.ReadAsStreamAsync())
+                    using (var stream = file.OpenReadStream())
+                    {
+                        if (image.PictureId != 0 && (image.Picture = files.FirstOrDefault(x => x.Id == image.PictureId)) != null)
                         {
-                            if (image.PictureId != 0 && (image.Picture = files.FirstOrDefault(x => x.Id == image.PictureId)) != null)
+                            image.Exists = true;
+
+                            var fileInfo = _mediaService.Value.ConvertMediaFile(image.Picture);
+                            var path = fileInfo.Path;
+                            var existingFile = await _mediaService.Value.SaveFileAsync(path, stream, false, DuplicateFileHandling.Overwrite);
+
+                            if (existingFile == null || existingFile.Id != image.Picture.Id)
+                            {
+                                throw Request.InternalServerErrorException(new Exception($"Failed to update existing product image: id {image.Picture.Id}, path '{path.NaIfEmpty()}'."));
+                            }
+                        }
+                        else
+                        {
+                            // Important notes to avoid image duplicates:
+                            // a) if TinyImage compresses the image, FindEqualFile will never find an equal image here.
+                            // We have to live with that. There is no ad-hoc solution for it.
+                            // b) MediaSettings.MaximumImageSize (default is 2048 pixel) must be large enough to prevent the image processor from resizing it.
+
+                            MediaFile sourceFile = null;
+
+                            if (_mediaService.Value.FindEqualFile(stream, files, true, out var assignedFile))
                             {
                                 image.Exists = true;
-
-                                var fileInfo = _mediaService.Value.ConvertMediaFile(image.Picture);
-                                var path = fileInfo.Path;
-                                var existingFile = await _mediaService.Value.SaveFileAsync(path, stream, false, DuplicateFileHandling.Overwrite);
-
-                                if (existingFile == null || existingFile.Id != image.Picture.Id)
-                                {
-                                    throw Request.InternalServerErrorException(new Exception($"Failed to update existing product image: id {image.Picture.Id}, path '{path.NaIfEmpty()}'."));
-                                }
+                                image.Picture = assignedFile;
+                            }
+                            else if (_mediaService.Value.FindEqualFile(stream, image.FileName, catalogAlbumId, true, out sourceFile))
+                            {
+                                image.Exists = true;
+                                image.Picture = sourceFile;
                             }
                             else
                             {
-                                // Important notes to avoid image duplicates:
-                                // a) if TinyImage compresses the image, FindEqualFile will never find an equal image here.
-                                // We have to live with that. There is no ad-hoc solution for it.
-                                // b) MediaSettings.MaximumImageSize (default is 2048 pixel) must be large enough to prevent the image processor from resizing it.
+                                var path = _mediaService.Value.CombinePaths(SystemAlbumProvider.Catalog, image.FileName);
+                                var newFile = await _mediaService.Value.SaveFileAsync(path, stream, false, DuplicateFileHandling.Rename);
+                                sourceFile = newFile?.File;
 
-                                MediaFile sourceFile = null;
-
-                                if (_mediaService.Value.FindEqualFile(stream, files, true, out var assignedFile))
-                                {
-                                    image.Exists = true;
-                                    image.Picture = assignedFile;
-                                }
-                                else if (_mediaService.Value.FindEqualFile(stream, image.FileName, catalogAlbumId, true, out sourceFile))
-                                {
-                                    image.Exists = true;
-                                    image.Picture = sourceFile;
-                                }
-                                else
-                                {
-                                    var path = _mediaService.Value.CombinePaths(SystemAlbumProvider.Catalog, image.FileName);
-                                    var newFile = await _mediaService.Value.SaveFileAsync(path, stream, false, DuplicateFileHandling.Rename);
-                                    sourceFile = newFile?.File;
-
-                                    image.Inserted = sourceFile != null;
-                                    image.Picture = sourceFile;
-                                }
-
-                                if (sourceFile?.Id > 0)
-                                {
-                                    _productService.Value.InsertProductPicture(new ProductMediaFile
-                                    {
-                                        MediaFileId = sourceFile.Id,
-                                        ProductId = entity.Id,
-                                        DisplayOrder = ++displayOrder
-                                    });
-                                }
+                                image.Inserted = sourceFile != null;
+                                image.Picture = sourceFile;
                             }
 
-                            if (image.Picture != null)
+                            if (sourceFile?.Id > 0)
                             {
-                                // Prevent "failed to serialize the response body".
-                                _dbContext.LoadCollection(image.Picture, (MediaFile x) => x.ProductMediaFiles);
-
-                                image.PictureId = image.Picture.Id;
-                                image.ImageUrl = _mediaService.Value.GetUrl(image.Picture, _mediaSettings.Value.ProductDetailsPictureSize, storeUrl, false);
-                                image.ThumbImageUrl = _mediaService.Value.GetUrl(image.Picture, _mediaSettings.Value.ProductThumbPictureSize, storeUrl, false);
-                                image.FullSizeImageUrl = _mediaService.Value.GetUrl(image.Picture, 0, storeUrl, false);
+                                _productService.Value.InsertProductPicture(new ProductMediaFile
+                                {
+                                    MediaFileId = sourceFile.Id,
+                                    ProductId = entity.Id,
+                                    DisplayOrder = ++displayOrder
+                                });
                             }
                         }
 
-                        result.Add(image);
+                        if (image.Picture != null)
+                        {
+                            // Prevent "failed to serialize the response body".
+                            _dbContext.LoadCollection(image.Picture, (MediaFile x) => x.ProductMediaFiles);
+
+                            image.PictureId = image.Picture.Id;
+                            image.ImageUrl = _mediaService.Value.GetUrl(image.Picture, _mediaSettings.Value.ProductDetailsPictureSize, storeUrl, false);
+                            image.ThumbImageUrl = _mediaService.Value.GetUrl(image.Picture, _mediaSettings.Value.ProductThumbPictureSize, storeUrl, false);
+                            image.FullSizeImageUrl = _mediaService.Value.GetUrl(image.Picture, 0, storeUrl, false);
+                        }
                     }
+
+                    result.Add(image);
                 }
             });
 
@@ -235,123 +218,129 @@ namespace SmartStore.WebApi.Controllers.Api
 
         [HttpPost, WebApiAuthenticate(Permission = Permissions.Configuration.Import.Execute)]
         [WebApiQueryable]
-        public async Task<IHttpActionResult> ImportFiles()
+        [RequestSizeLimit(WebApiStartup.MaxUploadSize), RequestFormLimits(MultipartBodyLengthLimit = WebApiStartup.MaxUploadSize)]
+        public async Task<IActionResult> ImportFiles()
         {
-            if (!Request.Content.IsMimeMultipartContent())
+            if (!Request.IsMultipartContent())
             {
-                return StatusCode(HttpStatusCode.UnsupportedMediaType);
+                return StatusCode(StatusCodes.Status415UnsupportedMediaType);
             }
 
             ImportProfile profile = null;
             string identifier = null;
-            var tempDir = FileSystemHelper.TempDirTenant(Guid.NewGuid().ToString());
-            var provider = new MultipartFormDataStreamProvider(tempDir);
-
-            try
-            {
-                await Request.Content.ReadAsMultipartAsync(provider);
-            }
-            catch (Exception ex)
-            {
-                FileSystemHelper.ClearDirectory(tempDir, true);
-                return InternalServerError(ex);
-            }
+            var form = await Request.ReadFormAsync(HttpContext.RequestAborted);
 
             // Find import profile.
-            if (provider.FormData.AllKeys.Contains("Id"))
+            if (form.ContainsKey("Id"))
             {
-                identifier = provider.FormData.GetValues("Id").FirstOrDefault();
+                identifier = form["Id"].FirstOrDefault();
                 profile = _importProfileService.Value.GetImportProfileById(identifier.ToInt());
             }
-            else if (provider.FormData.AllKeys.Contains("Name"))
+            else if (form.ContainsKey("Name"))
             {
-                identifier = provider.FormData.GetValues("Name").FirstOrDefault();
+                identifier = form["Name"].FirstOrDefault();
                 profile = _importProfileService.Value.GetImportProfileByName(identifier);
             }
 
             if (profile == null)
             {
-                FileSystemHelper.ClearDirectory(tempDir, true);
                 throw Request.NotFoundException(WebApiGlobal.Error.EntityNotFound.FormatInvariant(identifier.NaIfEmpty()));
             }
 
             var startImport = false;
             var deleteExisting = false;
             var result = new List<UploadImportFile>();
-            var unzippedFiles = new List<MultipartFileData>();
             var importFolder = profile.GetImportFolder(true, true);
             var csvTypes = new string[] { ".csv", ".txt", ".tab" };
+            var tempDir = FileSystemHelper.TempDirTenant(Guid.NewGuid().ToString());
 
-            if (provider.FormData.AllKeys.Contains("deleteExisting"))
+            if (form.ContainsKey("deleteExisting"))
             {
-                var strDeleteExisting = provider.FormData.GetValues("deleteExisting").FirstOrDefault();
+                var strDeleteExisting = form["deleteExisting"].FirstOrDefault();
                 deleteExisting = strDeleteExisting.HasValue() && strDeleteExisting.ToBool();
             }
 
-            if (provider.FormData.AllKeys.Contains("startImport"))
+            if (form.ContainsKey("startImport"))
             {
-                var strStartImport = provider.FormData.GetValues("startImport").FirstOrDefault();
+                var strStartImport = form["startImport"].FirstOrDefault();
                 startImport = strStartImport.HasValue() && strStartImport.ToBool();
             }
 
-            // Unzip files.
-            foreach (var file in provider.FileData)
+            try
             {
-                var import = new UploadImportFile(file.Headers);
+                // Save and unzip files.
+                var unzippedFiles = new List<(UploadImportFile Import, string LocalFileName)>();
 
-                if (import.FileExtension.IsCaseInsensitiveEqual(".zip"))
+                foreach (var file in form.Files)
                 {
-                    var subDir = Path.Combine(tempDir, Guid.NewGuid().ToString());
-                    ZipFile.ExtractToDirectory(file.LocalFileName, subDir);
-                    FileSystemHelper.DeleteFile(file.LocalFileName);
+                    var contentDisposition = ContentDispositionHeaderValue.Parse(file.ContentDisposition);
+                    var import = new UploadImportFile(contentDisposition, file.ContentType);
+                    var localFileName = Path.Combine(tempDir, Path.GetRandomFileName());
 
-                    foreach (var unzippedFile in Directory.GetFiles(subDir, "*.*"))
+                    using (var stream = System.IO.File.Create(localFileName))
                     {
-                        var content = CloneHeaderContent(unzippedFile, file);
-                        unzippedFiles.Add(new MultipartFileData(content.Headers, unzippedFile));
-                    }
-                }
-                else
-                {
-                    unzippedFiles.Add(new MultipartFileData(file.Headers, file.LocalFileName));
-                }
-            }
-
-            // Copy files to import folder.
-            if (unzippedFiles.Any())
-            {
-                using (_rwLock.GetWriteLock())
-                {
-                    if (deleteExisting)
-                    {
-                        FileSystemHelper.ClearDirectory(importFolder, false);
+                        await file.CopyToAsync(stream, HttpContext.RequestAborted);
                     }
 
-                    foreach (var file in unzippedFiles)
+                    if (import.FileExtension.IsCaseInsensitiveEqual(".zip"))
                     {
-                        var import = new UploadImportFile(file.Headers);
-                        var destPath = Path.Combine(importFolder, import.FileName);
+                        var subDir = Path.Combine(tempDir, Guid.NewGuid().ToString());
+                        ZipFile.ExtractToDirectory(localFileName, subDir);
+                        FileSystemHelper.DeleteFile(localFileName);
 
-                        import.Exists = File.Exists(destPath);
-
-                        switch (profile.FileType)
+                        foreach (var unzippedFile in Directory.GetFiles(subDir, "*.*"))
                         {
-                            case ImportFileType.XLSX:
-                                import.IsSupportedByProfile = import.FileExtension.IsCaseInsensitiveEqual(".xlsx");
-                                break;
-                            case ImportFileType.CSV:
-                                import.IsSupportedByProfile = csvTypes.Contains(import.FileExtension, StringComparer.OrdinalIgnoreCase);
-                                break;
+                            // The headers of the zip file, with the name and media type of the unzipped file.
+                            var unzippedDisposition = ContentDispositionHeaderValue.Parse(contentDisposition.ToString());
+                            unzippedDisposition.Name = contentDisposition.Name.ToUnquoted();
+                            unzippedDisposition.FileName = Path.GetFileName(unzippedFile);
+
+                            unzippedFiles.Add((new UploadImportFile(unzippedDisposition, MimeTypes.MapNameToMimeType(unzippedFile)), unzippedFile));
+                        }
+                    }
+                    else
+                    {
+                        unzippedFiles.Add((import, localFileName));
+                    }
+                }
+
+                // Copy files to import folder.
+                if (unzippedFiles.Any())
+                {
+                    using (_rwLock.GetWriteLock())
+                    {
+                        if (deleteExisting)
+                        {
+                            FileSystemHelper.ClearDirectory(importFolder, false);
                         }
 
-                        import.Inserted = FileSystemHelper.CopyFile(file.LocalFileName, destPath);
+                        foreach (var (import, localFileName) in unzippedFiles)
+                        {
+                            var destPath = Path.Combine(importFolder, import.FileName);
 
-                        result.Add(import);
+                            import.Exists = System.IO.File.Exists(destPath);
+
+                            switch (profile.FileType)
+                            {
+                                case ImportFileType.XLSX:
+                                    import.IsSupportedByProfile = import.FileExtension.IsCaseInsensitiveEqual(".xlsx");
+                                    break;
+                                case ImportFileType.CSV:
+                                    import.IsSupportedByProfile = csvTypes.Contains(import.FileExtension, StringComparer.OrdinalIgnoreCase);
+                                    break;
+                            }
+
+                            import.Inserted = FileSystemHelper.CopyFile(localFileName, destPath);
+
+                            result.Add(import);
+                        }
                     }
                 }
             }
-
-            FileSystemHelper.ClearDirectory(tempDir, true);
+            finally
+            {
+                FileSystemHelper.ClearDirectory(tempDir, true);
+            }
 
             if (startImport)
             {
@@ -369,26 +358,5 @@ namespace SmartStore.WebApi.Controllers.Api
 
             return Ok(result.AsQueryable());
         }
-
-        #region Utilities
-
-        private StringContent CloneHeaderContent(string path, MultipartFileData origin)
-        {
-            var content = new StringContent(path);
-
-            ContentDispositionHeaderValue disposition;
-            ContentDispositionHeaderValue.TryParse(origin.Headers.ContentDisposition.ToString(), out disposition);
-
-            content.Headers.ContentDisposition = disposition;
-
-            content.Headers.ContentDisposition.Name = origin.Headers.ContentDisposition.Name.ToUnquoted();
-            content.Headers.ContentDisposition.FileName = Path.GetFileName(path);
-
-            content.Headers.ContentType.MediaType = MimeTypes.MapNameToMimeType(path);
-
-            return content;
-        }
-
-        #endregion
     }
 }

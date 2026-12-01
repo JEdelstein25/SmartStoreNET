@@ -1,7 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http.Headers;
 using System.Runtime.Serialization;
+using Microsoft.AspNetCore.Http;
 
 namespace SmartStore.WebApi.Models.Api
 {
@@ -12,15 +13,21 @@ namespace SmartStore.WebApi.Models.Api
         {
         }
 
-        public UploadFileBase(HttpContentHeaders headers)
+        /// <param name="file">A file of the multipart request. Its content-disposition header can carry custom parameters, such as PictureId.</param>
+        public UploadFileBase(IFormFile file)
+            : this(ContentDispositionHeaderValue.Parse(file.ContentDisposition), file.ContentType)
         {
-            Name = headers.ContentDisposition.Name.ToUnquoted();
-            FileName = headers.ContentDisposition.FileName.ToUnquoted();
-            ContentDisposition = headers.ContentDisposition.Parameters;
+        }
 
-            if (headers.ContentType != null)
+        public UploadFileBase(ContentDispositionHeaderValue contentDisposition, string contentType)
+        {
+            Name = contentDisposition.Name.ToUnquoted();
+            FileName = contentDisposition.FileName.ToUnquoted();
+            ContentDisposition = contentDisposition.Parameters;
+
+            if (contentType.HasValue() && MediaTypeHeaderValue.TryParse(contentType, out var mediaType))
             {
-                MediaType = headers.ContentType.MediaType.ToUnquoted();
+                MediaType = mediaType.MediaType.ToUnquoted();
             }
 
             if (FileName.HasValue())
