@@ -2,8 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,7 +10,6 @@ namespace SmartStore.Core
 {
     public class PagedList<T> : IPagedList<T>
     {
-        private bool _isEfQuery;
         private bool _queryIsPagedAlready;
         private int? _totalCount;
 
@@ -44,7 +42,6 @@ namespace SmartStore.Core
 
             _totalCount = totalCount;
             _queryIsPagedAlready = totalCount.HasValue;
-            _isEfQuery = source.Provider is IDbAsyncQueryProvider;
         }
 
         private void EnsureIsLoaded()
@@ -108,19 +105,11 @@ namespace SmartStore.Core
             }
             else
             {
+                // EF Core sends Skip and Take values as SQL parameters, so no lambda overloads are needed.
                 var skip = PageIndex * PageSize;
-                if (_isEfQuery)
-                {
-                    return skip == 0
-                        ? query.Take(() => PageSize)
-                        : query.Skip(() => skip).Take(() => PageSize);
-                }
-                else
-                {
-                    return skip == 0
-                        ? query.Take(PageSize)
-                        : query.Skip(skip).Take(PageSize);
-                }
+                return skip == 0
+                    ? query.Take(PageSize)
+                    : query.Skip(skip).Take(PageSize);
             }
         }
 

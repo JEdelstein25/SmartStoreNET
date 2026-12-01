@@ -1,7 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
-using System.Data.SqlServerCe;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -140,11 +138,13 @@ namespace SmartStore.Core.Data
         {
             get
             {
-                if (this.DataProvider.HasValue() && this.DataProvider.IsCaseInsensitiveEqual("sqlserver"))
-                    return "System.Data.SqlClient";
+                if (IsSqlServer)
+                    return "Microsoft.Data.SqlClient";
 
-                // SqlCe should always be the default provider
-                return "System.Data.SqlServerCe.4.0";
+                if (IsPostgreSql)
+                    return "Npgsql";
+
+                return null;
             }
         }
 
@@ -152,15 +152,19 @@ namespace SmartStore.Core.Data
         {
             get
             {
-                if (this.DataProvider.HasValue() && this.DataProvider.IsCaseInsensitiveEqual("sqlserver"))
+                if (IsSqlServer)
                     return "SQL Server";
 
-                // SqlCe should always be the default provider
-                return "SQL Server Compact (SQL CE)";
+                if (IsPostgreSql)
+                    return "PostgreSQL";
+
+                return null;
             }
         }
 
         public bool IsSqlServer => this.DataProvider.HasValue() && this.DataProvider.IsCaseInsensitiveEqual("sqlserver");
+
+        public bool IsPostgreSql => this.DataProvider.HasValue() && this.DataProvider.IsCaseInsensitiveEqual("postgresql");
 
         public string DataConnectionString
         {
@@ -212,9 +216,12 @@ namespace SmartStore.Core.Data
                         if (settings.ContainsKey("DataProvider"))
                         {
                             this.DataProvider = settings["DataProvider"];
+                            // Named by string, because Core references no database provider.
                             this.DataConnectionType = this.IsSqlServer
-                                ? typeof(SqlConnection).AssemblyQualifiedName
-                                : typeof(SqlCeConnection).AssemblyQualifiedName;
+                                ? "Microsoft.Data.SqlClient.SqlConnection, Microsoft.Data.SqlClient"
+                                : this.IsPostgreSql
+                                    ? "Npgsql.NpgsqlConnection, Npgsql"
+                                    : null;
                         }
                         if (settings.ContainsKey("DataConnectionString"))
                         {
