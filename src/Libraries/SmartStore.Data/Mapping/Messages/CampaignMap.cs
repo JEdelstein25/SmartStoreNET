@@ -1,18 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Messages;
 
 namespace SmartStore.Data.Mapping.Messages
 {
-    public partial class CampaignMap : EntityTypeConfiguration<Campaign>
+    public partial class CampaignMap : IEntityTypeConfiguration<Campaign>
     {
-        public CampaignMap()
+        public void Configure(EntityTypeBuilder<Campaign> builder)
         {
-            this.ToTable("Campaign");
-            this.HasKey(ea => ea.Id);
+            builder.ToTable("Campaign");
+            builder.HasKey(ea => ea.Id);
 
-            this.Property(ea => ea.Name).IsRequired();
-            this.Property(ea => ea.Subject).IsRequired();
-            this.Property(ea => ea.Body).IsRequired().IsMaxLength();
+            builder.Property(ea => ea.Name).IsRequired();
+            builder.Property(ea => ea.Subject).IsRequired();
+            builder.Property(ea => ea.Body).IsRequired().IsMaxLength();
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.SubjectToAcl).HasLegacyDefaultValue(false);
         }
     }
 }

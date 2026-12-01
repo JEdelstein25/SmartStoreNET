@@ -1,24 +1,27 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class BackInStockSubscriptionMap : EntityTypeConfiguration<BackInStockSubscription>
+    public partial class BackInStockSubscriptionMap : IEntityTypeConfiguration<BackInStockSubscription>
     {
-        public BackInStockSubscriptionMap()
+        public void Configure(EntityTypeBuilder<BackInStockSubscription> builder)
         {
-            this.ToTable("BackInStockSubscription");
-            this.HasKey(x => x.Id);
+            builder.ToTable("BackInStockSubscription");
+            builder.HasKey(x => x.Id);
 
-            this.HasRequired(x => x.Product)
+            builder.HasOne(x => x.Product)
                 .WithMany()
                 .HasForeignKey(x => x.ProductId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(x => x.Customer)
+            builder.HasOne(x => x.Customer)
                 .WithMany()
                 .HasForeignKey(x => x.CustomerId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

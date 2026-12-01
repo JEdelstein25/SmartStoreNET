@@ -1,18 +1,20 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Forums;
 
 namespace SmartStore.Data.Mapping.Forums
 {
-    public partial class ForumPostVoteMap : EntityTypeConfiguration<ForumPostVote>
+    public partial class ForumPostVoteMap : IEntityTypeConfiguration<ForumPostVote>
     {
-        public ForumPostVoteMap()
+        public void Configure(EntityTypeBuilder<ForumPostVote> builder)
         {
-            ToTable("ForumPostVote");
+            builder.ToTable("ForumPostVote");
 
-            HasRequired(fpl => fpl.ForumPost)
+            builder.HasOne(fpl => fpl.ForumPost)
                 .WithMany(fp => fp.ForumPostVotes)
                 .HasForeignKey(fpl => fpl.ForumPostId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,30 +1,34 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.Data.Mapping.Media
 {
-    public partial class MediaFolderMap : EntityTypeConfiguration<MediaFolder>
+    public partial class MediaFolderMap : IEntityTypeConfiguration<MediaFolder>
     {
-        public MediaFolderMap()
+        public void Configure(EntityTypeBuilder<MediaFolder> builder)
         {
-            ToTable("MediaFolder");
-            HasKey(c => c.Id);
-            Property(c => c.Name).IsRequired().HasMaxLength(255);
-            Property(c => c.Slug).HasMaxLength(255);
-            Property(c => c.Metadata).IsMaxLength();
+            builder.ToTable("MediaFolder");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Name).IsRequired().HasMaxLength(255);
+            builder.Property(c => c.Slug).HasMaxLength(255);
+            builder.Property(c => c.Metadata).IsMaxLength();
+            builder.Property<string>("Discriminator").HasMaxLength(128);
 
-            HasOptional(x => x.Parent)
+            builder.HasOne(x => x.Parent)
                 .WithMany(x => x.Children)
                 .HasForeignKey(x => x.ParentId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction)
+                .WithoutLegacyIndex();
         }
     }
 
-    public partial class MediaAlbumMap : EntityTypeConfiguration<MediaAlbum>
+    public partial class MediaAlbumMap : IEntityTypeConfiguration<MediaAlbum>
     {
-        public MediaAlbumMap()
+        public void Configure(EntityTypeBuilder<MediaAlbum> builder)
         {
-            Property(c => c.ResKey).HasMaxLength(255);
+            builder.Property(c => c.ResKey).HasMaxLength(255);
         }
     }
 }

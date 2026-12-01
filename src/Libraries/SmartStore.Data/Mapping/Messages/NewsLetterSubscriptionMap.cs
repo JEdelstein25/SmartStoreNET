@@ -1,16 +1,20 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Messages;
 
 namespace SmartStore.Data.Mapping.Messages
 {
-    public partial class NewsLetterSubscriptionMap : EntityTypeConfiguration<NewsLetterSubscription>
+    public partial class NewsLetterSubscriptionMap : IEntityTypeConfiguration<NewsLetterSubscription>
     {
-        public NewsLetterSubscriptionMap()
+        public void Configure(EntityTypeBuilder<NewsLetterSubscription> builder)
         {
-            this.ToTable("NewsLetterSubscription");
-            this.HasKey(nls => nls.Id);
+            builder.ToTable("NewsLetterSubscription");
+            builder.HasKey(nls => nls.Id);
 
-            this.Property(nls => nls.Email).IsRequired().HasMaxLength(255);
+            builder.Property(nls => nls.Email).IsRequired().HasMaxLength(255);
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.WorkingLanguageId).HasLegacyDefaultValue(0);
         }
     }
 }

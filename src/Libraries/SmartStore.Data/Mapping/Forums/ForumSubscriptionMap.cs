@@ -1,19 +1,25 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Forums;
 
 namespace SmartStore.Data.Mapping.Forums
 {
-    public partial class ForumSubscriptionMap : EntityTypeConfiguration<ForumSubscription>
+    public partial class ForumSubscriptionMap : IEntityTypeConfiguration<ForumSubscription>
     {
-        public ForumSubscriptionMap()
+        public void Configure(EntityTypeBuilder<ForumSubscription> builder)
         {
-            this.ToTable("Forums_Subscription");
-            this.HasKey(fs => fs.Id);
+            builder.ToTable("Forums_Subscription");
+            builder.HasKey(fs => fs.Id);
 
-            this.HasRequired(fs => fs.Customer)
+            builder.HasOne(fs => fs.Customer)
                 .WithMany()
                 .HasForeignKey(fs => fs.CustomerId)
-                .WillCascadeOnDelete(false);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.NoAction);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.ForumId, "IX_Forums_Subscription_ForumId");
+            builder.HasIndex(x => x.TopicId, "IX_Forums_Subscription_TopicId");
         }
     }
 }

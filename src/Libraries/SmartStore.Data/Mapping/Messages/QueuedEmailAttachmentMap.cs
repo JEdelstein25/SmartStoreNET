@@ -1,34 +1,47 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Domain.Messages;
 
 namespace SmartStore.Data.Mapping.Messages
 {
-    public class QueuedEmailAttachmentMap : EntityTypeConfiguration<QueuedEmailAttachment>
+    public class QueuedEmailAttachmentMap : IEntityTypeConfiguration<QueuedEmailAttachment>
     {
-        public QueuedEmailAttachmentMap()
+        public void Configure(EntityTypeBuilder<QueuedEmailAttachment> builder)
         {
-            ToTable("QueuedEmailAttachment");
-            HasKey(x => x.Id);
+            builder.ToTable("QueuedEmailAttachment");
+            builder.HasKey(x => x.Id);
 
-            Property(x => x.Path).IsOptional().HasMaxLength(1000);
+            builder.Property(x => x.Path).IsRequired(false).HasMaxLength(1000);
 
-            Property(x => x.Name).IsRequired().HasMaxLength(200);
-            Property(x => x.MimeType).IsRequired().HasMaxLength(200);
+            builder.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            builder.Property(x => x.MimeType).IsRequired().HasMaxLength(200);
 
-            HasRequired(x => x.QueuedEmail)
+            builder.HasOne(x => x.QueuedEmail)
                 .WithMany(qe => qe.Attachments)
                 .HasForeignKey(x => x.QueuedEmailId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            HasOptional(x => x.MediaFile)
+            builder.HasOne(x => x.MediaFile)
                 .WithMany()
                 .HasForeignKey(x => x.MediaFileId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            HasOptional(x => x.MediaStorage)
+            builder.HasOne(x => x.MediaStorage)
                 .WithMany()
                 .HasForeignKey(x => x.MediaStorageId)
-                .WillCascadeOnDelete(true);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Columns the 4.2 schema still has from earlier versions; nothing reads them.
+            builder.Property<byte[]>("Data");
+            builder.HasOne<Download>()
+                .WithMany()
+                .HasForeignKey("FileId")
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,19 +1,20 @@
 ﻿
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Themes;
 
 namespace SmartStore.Data.Mapping.Themes
 {
 
-    public class ThemeVariableMap : EntityTypeConfiguration<ThemeVariable>
+    public class ThemeVariableMap : IEntityTypeConfiguration<ThemeVariable>
     {
-        public ThemeVariableMap()
+        public void Configure(EntityTypeBuilder<ThemeVariable> builder)
         {
-            this.ToTable("ThemeVariable");
-            this.HasKey(t => t.Id);
-            this.Property(t => t.Theme).HasMaxLength(400);
-            this.Property(t => t.Name).HasMaxLength(400);
-            this.Property(t => t.Value).HasMaxLength(2000).IsOptional();
+            builder.ToTable("ThemeVariable");
+            builder.HasKey(t => t.Id);
+            builder.Property(t => t.Theme).HasMaxLength(400);
+            builder.Property(t => t.Name).HasMaxLength(400);
+            builder.Property(t => t.Value).HasMaxLength(2000).IsRequired(false);
         }
     }
 

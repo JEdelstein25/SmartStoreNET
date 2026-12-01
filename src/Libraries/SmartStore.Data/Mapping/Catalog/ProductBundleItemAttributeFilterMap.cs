@@ -1,19 +1,24 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductBundleItemAttributeFilterMap : EntityTypeConfiguration<ProductBundleItemAttributeFilter>
+    public partial class ProductBundleItemAttributeFilterMap : IEntityTypeConfiguration<ProductBundleItemAttributeFilter>
     {
-        public ProductBundleItemAttributeFilterMap()
+        public void Configure(EntityTypeBuilder<ProductBundleItemAttributeFilter> builder)
         {
-            this.ToTable("ProductBundleItemAttributeFilter");
-            this.HasKey(biaf => biaf.Id);
+            builder.ToTable("ProductBundleItemAttributeFilter");
+            builder.HasKey(biaf => biaf.Id);
 
-            this.HasRequired(biaf => biaf.BundleItem)
+            builder.HasOne(biaf => biaf.BundleItem)
                 .WithMany(pbi => pbi.AttributeFilters)
                 .HasForeignKey(biaf => biaf.BundleItemId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.BundleItemId, "IX_ProductBundleItemAttributeFilter_BundleItemId");
         }
     }
 }

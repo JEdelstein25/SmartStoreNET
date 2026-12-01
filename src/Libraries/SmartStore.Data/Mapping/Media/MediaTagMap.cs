@@ -1,17 +1,18 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Media;
 
 namespace SmartStore.Data.Mapping.Media
 {
-    public partial class MediaTagMap : EntityTypeConfiguration<MediaTag>
+    public partial class MediaTagMap : IEntityTypeConfiguration<MediaTag>
     {
-        public MediaTagMap()
+        public void Configure(EntityTypeBuilder<MediaTag> builder)
         {
-            ToTable("MediaTag");
-            HasKey(c => c.Id);
-            Property(c => c.Name).IsRequired().HasMaxLength(100);
+            builder.ToTable("MediaTag");
+            builder.HasKey(c => c.Id);
+            builder.Property(c => c.Name).IsRequired().HasMaxLength(100);
 
-            HasIndex(x => x.Name).HasName("IX_MediaTag_Name");
+            builder.HasIndex(x => x.Name).HasDatabaseName("IX_MediaTag_Name");
         }
     }
 }

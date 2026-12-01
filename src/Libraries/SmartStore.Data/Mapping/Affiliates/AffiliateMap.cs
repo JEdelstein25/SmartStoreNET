@@ -1,16 +1,17 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Affiliates;
 
 namespace SmartStore.Data.Mapping.Affiliates
 {
-    public partial class AffiliateMap : EntityTypeConfiguration<Affiliate>
+    public partial class AffiliateMap : IEntityTypeConfiguration<Affiliate>
     {
-        public AffiliateMap()
+        public void Configure(EntityTypeBuilder<Affiliate> builder)
         {
-            this.ToTable("Affiliate");
-            this.HasKey(a => a.Id);
+            builder.ToTable("Affiliate");
+            builder.HasKey(a => a.Id);
 
-            this.HasRequired(a => a.Address).WithMany().HasForeignKey(x => x.AddressId).WillCascadeOnDelete(false);
+            builder.HasOne(a => a.Address).WithMany().HasForeignKey(x => x.AddressId).IsRequired().OnDelete(DeleteBehavior.NoAction);
 
         }
     }

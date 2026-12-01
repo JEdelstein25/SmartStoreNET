@@ -1,22 +1,27 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Payments;
 
 namespace SmartStore.Data.Mapping.Payments
 {
-    public partial class PaymentMethodMap : EntityTypeConfiguration<PaymentMethod>
+    public partial class PaymentMethodMap : IEntityTypeConfiguration<PaymentMethod>
     {
-        public PaymentMethodMap()
+        public void Configure(EntityTypeBuilder<PaymentMethod> builder)
         {
-            ToTable("PaymentMethod");
-            HasKey(x => x.Id);
+            builder.ToTable("PaymentMethod");
+            builder.HasKey(x => x.Id);
 
-            Property(x => x.PaymentMethodSystemName).IsRequired().HasMaxLength(4000);
+            builder.Property(x => x.PaymentMethodSystemName).IsRequired().HasMaxLength(4000);
 
-            Property(x => x.FullDescription).HasMaxLength(4000);
+            builder.Property(x => x.FullDescription).HasMaxLength(4000);
 
-            HasMany(pm => pm.RuleSets)
+            builder.HasMany(pm => pm.RuleSets)
                 .WithMany(rs => rs.PaymentMethods)
-                .Map(m => m.ToTable("RuleSet_PaymentMethod_Mapping"));
+                .UsingJoinTable("RuleSet_PaymentMethod_Mapping", "PaymentMethod_Id", "RuleSetEntity_Id");
+
+            // Defaults of the 4.2 schema.
+            builder.Property(x => x.RoundOrderTotalEnabled).HasLegacyDefaultValue(false);
+            builder.Property(x => x.LimitedToStores).HasLegacyDefaultValue(false);
         }
     }
 }

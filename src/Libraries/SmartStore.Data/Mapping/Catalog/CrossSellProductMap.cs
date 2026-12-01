@@ -1,14 +1,15 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class CrossSellProductMap : EntityTypeConfiguration<CrossSellProduct>
+    public partial class CrossSellProductMap : IEntityTypeConfiguration<CrossSellProduct>
     {
-        public CrossSellProductMap()
+        public void Configure(EntityTypeBuilder<CrossSellProduct> builder)
         {
-            this.ToTable("CrossSellProduct");
-            this.HasKey(c => c.Id);
+            builder.ToTable("CrossSellProduct");
+            builder.HasKey(c => c.Id);
         }
     }
 }

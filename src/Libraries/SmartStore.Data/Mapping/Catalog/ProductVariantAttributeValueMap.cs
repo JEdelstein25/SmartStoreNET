@@ -1,26 +1,33 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductVariantAttributeValueMap : EntityTypeConfiguration<ProductVariantAttributeValue>
+    public partial class ProductVariantAttributeValueMap : IEntityTypeConfiguration<ProductVariantAttributeValue>
     {
-        public ProductVariantAttributeValueMap()
+        public void Configure(EntityTypeBuilder<ProductVariantAttributeValue> builder)
         {
-            ToTable("ProductVariantAttributeValue");
-            HasKey(pvav => pvav.Id);
-            Property(pvav => pvav.Alias).HasMaxLength(100);
-            Property(pvav => pvav.Name);
-            Property(pvav => pvav.Color).HasMaxLength(100);
-            Property(pvav => pvav.MediaFileId).HasColumnName("MediaFileId");
-            Property(pvav => pvav.PriceAdjustment).HasPrecision(18, 4);
-            Property(pvav => pvav.WeightAdjustment).HasPrecision(18, 4);
+            builder.ToTable("ProductVariantAttributeValue");
+            builder.HasKey(pvav => pvav.Id);
+            builder.Property(pvav => pvav.Alias).HasMaxLength(100);
+            builder.Property(pvav => pvav.Name);
+            builder.Property(pvav => pvav.Color).HasMaxLength(100);
+            builder.Property(pvav => pvav.MediaFileId).HasColumnName("MediaFileId");
+            builder.Property(pvav => pvav.PriceAdjustment).HasPrecision(18, 4);
+            builder.Property(pvav => pvav.WeightAdjustment).HasPrecision(18, 4);
 
-            Ignore(pvav => pvav.ValueType);
+            builder.Ignore(pvav => pvav.ValueType);
 
-            HasRequired(pvav => pvav.ProductVariantAttribute)
+            builder.HasOne(pvav => pvav.ProductVariantAttribute)
                 .WithMany(pva => pva.ProductVariantAttributeValues)
-                .HasForeignKey(pvav => pvav.ProductVariantAttributeId);
+                .HasForeignKey(pvav => pvav.ProductVariantAttributeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade)
+                .WithoutLegacyIndex();
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.ProductVariantAttributeId, "IX_ProductVariantAttributeValue_ProductVariantAttributeId");
         }
     }
 }

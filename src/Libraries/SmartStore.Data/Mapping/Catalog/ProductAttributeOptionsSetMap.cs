@@ -1,19 +1,22 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Catalog;
 
 namespace SmartStore.Data.Mapping.Catalog
 {
-    public partial class ProductAttributeOptionsSetMap : EntityTypeConfiguration<ProductAttributeOptionsSet>
+    public partial class ProductAttributeOptionsSetMap : IEntityTypeConfiguration<ProductAttributeOptionsSet>
     {
-        public ProductAttributeOptionsSetMap()
+        public void Configure(EntityTypeBuilder<ProductAttributeOptionsSet> builder)
         {
-            ToTable("ProductAttributeOptionsSet");
-            HasKey(x => x.Id);
-            Property(x => x.Name).HasMaxLength(400);
+            builder.ToTable("ProductAttributeOptionsSet");
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Name).HasMaxLength(400);
 
-            HasRequired(x => x.ProductAttribute)
+            builder.HasOne(x => x.ProductAttribute)
                 .WithMany(x => x.ProductAttributeOptionsSets)
-                .HasForeignKey(x => x.ProductAttributeId);
+                .HasForeignKey(x => x.ProductAttributeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,17 +1,21 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Seo;
 
 namespace SmartStore.Data.Mapping.Seo
 {
-    public partial class UrlRecordMap : EntityTypeConfiguration<UrlRecord>
+    public partial class UrlRecordMap : IEntityTypeConfiguration<UrlRecord>
     {
-        public UrlRecordMap()
+        public void Configure(EntityTypeBuilder<UrlRecord> builder)
         {
-            this.ToTable("UrlRecord");
-            this.HasKey(lp => lp.Id);
+            builder.ToTable("UrlRecord");
+            builder.HasKey(lp => lp.Id);
 
-            this.Property(lp => lp.EntityName).IsRequired().HasMaxLength(400);
-            this.Property(lp => lp.Slug).IsRequired().HasMaxLength(400);
+            builder.Property(lp => lp.EntityName).IsRequired().HasMaxLength(400);
+            builder.Property(lp => lp.Slug).IsRequired().HasMaxLength(400);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.Slug, "IX_UrlRecord_Slug").IsUnique();
         }
     }
 }

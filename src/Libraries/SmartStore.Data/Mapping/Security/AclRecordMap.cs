@@ -1,22 +1,27 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Security;
 
 namespace SmartStore.Data.Mapping.Seo
 {
-    public partial class AclRecordMap : EntityTypeConfiguration<AclRecord>
+    public partial class AclRecordMap : IEntityTypeConfiguration<AclRecord>
     {
-        public AclRecordMap()
+        public void Configure(EntityTypeBuilder<AclRecord> builder)
         {
-            this.ToTable("AclRecord");
-            this.HasKey(lp => lp.Id);
+            builder.ToTable("AclRecord");
+            builder.HasKey(lp => lp.Id);
 
-            this.Property(lp => lp.EntityName).IsRequired().HasMaxLength(400);
-            this.Property(x => x.IsIdle).IsRequired();
+            builder.Property(lp => lp.EntityName).IsRequired().HasMaxLength(400);
+            builder.Property(x => x.IsIdle).IsRequired();
 
-            this.HasRequired(tp => tp.CustomerRole)
+            builder.HasOne(tp => tp.CustomerRole)
                 .WithMany()
                 .HasForeignKey(tp => tp.CustomerRoleId)
-                .WillCascadeOnDelete(true);
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => new { x.EntityId, x.EntityName }, "IX_AclRecord_EntityId_EntityName");
         }
     }
 }

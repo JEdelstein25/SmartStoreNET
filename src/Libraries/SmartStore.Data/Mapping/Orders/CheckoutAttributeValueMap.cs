@@ -1,26 +1,30 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class CheckoutAttributeValueMap : EntityTypeConfiguration<CheckoutAttributeValue>
+    public partial class CheckoutAttributeValueMap : IEntityTypeConfiguration<CheckoutAttributeValue>
     {
-        public CheckoutAttributeValueMap()
+        public void Configure(EntityTypeBuilder<CheckoutAttributeValue> builder)
         {
-            ToTable("CheckoutAttributeValue");
-            HasKey(cav => cav.Id);
-            Property(cav => cav.Name).IsRequired().HasMaxLength(400);
-            Property(cav => cav.PriceAdjustment).HasPrecision(18, 4);
-            Property(cav => cav.WeightAdjustment).HasPrecision(18, 4);
+            builder.ToTable("CheckoutAttributeValue");
+            builder.HasKey(cav => cav.Id);
+            builder.Property(cav => cav.Name).IsRequired().HasMaxLength(400);
+            builder.Property(cav => cav.PriceAdjustment).HasPrecision(18, 4);
+            builder.Property(cav => cav.WeightAdjustment).HasPrecision(18, 4);
 
-            HasOptional(x => x.MediaFile)
+            builder.HasOne(x => x.MediaFile)
                 .WithMany()
                 .HasForeignKey(x => x.MediaFileId)
-                .WillCascadeOnDelete(false);
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            HasRequired(cav => cav.CheckoutAttribute)
+            builder.HasOne(cav => cav.CheckoutAttribute)
                 .WithMany(ca => ca.CheckoutAttributeValues)
-                .HasForeignKey(cav => cav.CheckoutAttributeId);
+                .HasForeignKey(cav => cav.CheckoutAttributeId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

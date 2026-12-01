@@ -1,19 +1,25 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Orders;
 
 namespace SmartStore.Data.Mapping.Orders
 {
-    public partial class OrderNoteMap : EntityTypeConfiguration<OrderNote>
+    public partial class OrderNoteMap : IEntityTypeConfiguration<OrderNote>
     {
-        public OrderNoteMap()
+        public void Configure(EntityTypeBuilder<OrderNote> builder)
         {
-            this.ToTable("OrderNote");
-            this.HasKey(on => on.Id);
-            this.Property(on => on.Note).IsRequired().IsMaxLength();
+            builder.ToTable("OrderNote");
+            builder.HasKey(on => on.Id);
+            builder.Property(on => on.Note).IsRequired().IsMaxLength();
 
-            this.HasRequired(on => on.Order)
+            builder.HasOne(on => on.Order)
                 .WithMany(o => o.OrderNotes)
-                .HasForeignKey(on => on.OrderId);
+                .HasForeignKey(on => on.OrderId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => x.OrderId, "IX_OrderNote_OrderId");
         }
     }
 }

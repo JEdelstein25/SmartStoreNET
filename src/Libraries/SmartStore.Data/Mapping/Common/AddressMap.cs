@@ -1,22 +1,29 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Common;
 
 namespace SmartStore.Data.Mapping.Common
 {
-    public partial class AddressMap : EntityTypeConfiguration<Address>
+    public partial class AddressMap : IEntityTypeConfiguration<Address>
     {
-        public AddressMap()
+        public void Configure(EntityTypeBuilder<Address> builder)
         {
-            this.ToTable("Address");
-            this.HasKey(a => a.Id);
+            builder.ToTable("Address");
+            builder.Property(x => x.Title).IsMaxLength();
+            builder.Property(x => x.Salutation).IsMaxLength();
+            builder.HasKey(a => a.Id);
 
-            this.HasOptional(a => a.Country)
+            builder.HasOne(a => a.Country)
                 .WithMany()
-                .HasForeignKey(a => a.CountryId).WillCascadeOnDelete(false);
+                .HasForeignKey(a => a.CountryId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
-            this.HasOptional(a => a.StateProvince)
+            builder.HasOne(a => a.StateProvince)
                 .WithMany()
-                .HasForeignKey(a => a.StateProvinceId).WillCascadeOnDelete(false);
+                .HasForeignKey(a => a.StateProvinceId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

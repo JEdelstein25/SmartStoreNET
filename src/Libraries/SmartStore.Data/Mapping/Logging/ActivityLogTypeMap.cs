@@ -1,17 +1,18 @@
-﻿using System.Data.Entity.ModelConfiguration;
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Logging;
 
 namespace SmartStore.Data.Mapping.Logging
 {
-    public partial class ActivityLogTypeMap : EntityTypeConfiguration<ActivityLogType>
+    public partial class ActivityLogTypeMap : IEntityTypeConfiguration<ActivityLogType>
     {
-        public ActivityLogTypeMap()
+        public void Configure(EntityTypeBuilder<ActivityLogType> builder)
         {
-            this.ToTable("ActivityLogType");
-            this.HasKey(alt => alt.Id);
+            builder.ToTable("ActivityLogType");
+            builder.HasKey(alt => alt.Id);
 
-            this.Property(alt => alt.SystemKeyword).IsRequired().HasMaxLength(100);
-            this.Property(alt => alt.Name).IsRequired().HasMaxLength(200);
+            builder.Property(alt => alt.SystemKeyword).IsRequired().HasMaxLength(100);
+            builder.Property(alt => alt.Name).IsRequired().HasMaxLength(200);
         }
     }
 }

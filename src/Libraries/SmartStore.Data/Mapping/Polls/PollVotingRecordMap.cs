@@ -1,19 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Polls;
 
 namespace SmartStore.Data.Mapping.Polls
 {
-    public partial class PollVotingRecordMap : EntityTypeConfiguration<PollVotingRecord>
+    public partial class PollVotingRecordMap : IEntityTypeConfiguration<PollVotingRecord>
     {
-        public PollVotingRecordMap()
+        public void Configure(EntityTypeBuilder<PollVotingRecord> builder)
         {
-            this.ToTable("PollVotingRecord");
+            builder.ToTable("PollVotingRecord");
             //commented because it's already configured by CustomerContentMap class
-            //this.HasKey(pr => pr.Id);
+            //builder.HasKey(pr => pr.Id);
 
-            this.HasRequired(pvr => pvr.PollAnswer)
+            builder.HasOne(pvr => pvr.PollAnswer)
                 .WithMany(pa => pa.PollVotingRecords)
-                .HasForeignKey(pvr => pvr.PollAnswerId);
+                .HasForeignKey(pvr => pvr.PollAnswerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

@@ -1,20 +1,23 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Customers;
 
 namespace SmartStore.Data.Mapping.Customers
 {
-    public partial class CustomerContentMap : EntityTypeConfiguration<CustomerContent>
+    public partial class CustomerContentMap : IEntityTypeConfiguration<CustomerContent>
     {
-        public CustomerContentMap()
+        public void Configure(EntityTypeBuilder<CustomerContent> builder)
         {
-            this.ToTable("CustomerContent");
+            builder.ToTable("CustomerContent");
 
-            this.HasKey(cc => cc.Id);
-            this.Property(cc => cc.IpAddress).HasMaxLength(200);
+            builder.HasKey(cc => cc.Id);
+            builder.Property(cc => cc.IpAddress).HasMaxLength(200);
 
-            this.HasRequired(cc => cc.Customer)
+            builder.HasOne(cc => cc.Customer)
                 .WithMany(c => c.CustomerContent)
-                .HasForeignKey(cc => cc.CustomerId);
+                .HasForeignKey(cc => cc.CustomerId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
         }
     }

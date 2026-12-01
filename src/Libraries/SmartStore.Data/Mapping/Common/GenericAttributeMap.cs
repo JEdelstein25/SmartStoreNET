@@ -1,18 +1,22 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Common;
 
 namespace SmartStore.Data.Mapping.Common
 {
-    public partial class GenericAttributeMap : EntityTypeConfiguration<GenericAttribute>
+    public partial class GenericAttributeMap : IEntityTypeConfiguration<GenericAttribute>
     {
-        public GenericAttributeMap()
+        public void Configure(EntityTypeBuilder<GenericAttribute> builder)
         {
-            this.ToTable("GenericAttribute");
-            this.HasKey(ga => ga.Id);
+            builder.ToTable("GenericAttribute");
+            builder.HasKey(ga => ga.Id);
 
-            this.Property(ga => ga.KeyGroup).IsRequired().HasMaxLength(400);
-            this.Property(ga => ga.Key).IsRequired().HasMaxLength(400);
-            this.Property(ga => ga.Value).IsRequired().IsMaxLength();
+            builder.Property(ga => ga.KeyGroup).IsRequired().HasMaxLength(400);
+            builder.Property(ga => ga.Key).IsRequired().HasMaxLength(400);
+            builder.Property(ga => ga.Value).IsRequired().IsMaxLength();
+
+            // Created by SQL in the EF6 migrations (Sql/Indexes*.sql).
+            builder.HasIndex(x => new { x.EntityId, x.KeyGroup }, "IX_GenericAttribute_EntityId_and_KeyGroup");
         }
     }
 }

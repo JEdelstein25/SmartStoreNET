@@ -1,22 +1,27 @@
-using System.Data.Entity.ModelConfiguration;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SmartStore.Core.Domain.Discounts;
 
 namespace SmartStore.Data.Mapping.Discounts
 {
-    public partial class DiscountUsageHistoryMap : EntityTypeConfiguration<DiscountUsageHistory>
+    public partial class DiscountUsageHistoryMap : IEntityTypeConfiguration<DiscountUsageHistory>
     {
-        public DiscountUsageHistoryMap()
+        public void Configure(EntityTypeBuilder<DiscountUsageHistory> builder)
         {
-            this.ToTable("DiscountUsageHistory");
-            this.HasKey(duh => duh.Id);
+            builder.ToTable("DiscountUsageHistory");
+            builder.HasKey(duh => duh.Id);
 
-            this.HasRequired(duh => duh.Discount)
+            builder.HasOne(duh => duh.Discount)
                 .WithMany()
-                .HasForeignKey(duh => duh.DiscountId);
+                .HasForeignKey(duh => duh.DiscountId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
 
-            this.HasRequired(duh => duh.Order)
+            builder.HasOne(duh => duh.Order)
                 .WithMany(o => o.DiscountUsageHistory)
-                .HasForeignKey(duh => duh.OrderId);
+                .HasForeignKey(duh => duh.OrderId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
