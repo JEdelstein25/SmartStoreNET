@@ -20,6 +20,9 @@ if ($Stop) {
 
 $iis = "${env:ProgramFiles}\IIS Express\iisexpress.exe"
 $site = (Resolve-Path $SitePath).Path
+# The Actions runner ends processes a step started when the step finishes; it finds them by
+# this variable, so clear it to keep IIS Express running for the later steps.
+$env:RUNNER_TRACKING_ID = ''
 $log = Join-Path ($env:RUNNER_TEMP ?? [IO.Path]::GetTempPath()) ("iisexpress-{0:yyyyMMddHHmmss}.log" -f (Get-Date))
 Start-Process $iis -ArgumentList "/path:`"$site`"", "/port:$Port", '/clr:v4.0', '/systray:false' `
     -RedirectStandardOutput $log -RedirectStandardError "$log.err" -WindowStyle Hidden
