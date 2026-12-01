@@ -93,7 +93,9 @@ void TabList()
 						.ClientTemplate(
 							"<# if (IsPrimaryStoreCurrency) { #><span class='badge badge-warning<#= IsPrimaryExchangeRateCurrency ? \"\" : \" mr-1\" #>'>" + T("Admin.Configuration.Currencies.Fields.IsPrimaryStoreCurrency").Text + "</span><# } #>" +
 							"<# if (IsPrimaryExchangeRateCurrency) { #><span class='badge badge-info mr-1'>" + T("Admin.Configuration.Currencies.Fields.IsPrimaryExchangeRateCurrency").Text + "</span><# } #>" +
-							"<a href=\"" + Url.Content("~/Admin/Currency/Edit/") + "<#= Id #>\" title=\"<#: Name #>\"><#: Name #></a>");
+							"<a href=\"" + Url.Content("~/Admin/Currency/Edit/") + "<#= Id #>\" title=\"<#: Name #>\"><#: Name #></a>")
+						// Grid cells do not wrap; the badges would push the name out of the cell.
+						.HtmlAttributes(new { @class = "text-wrap" });
 					columns.Bound(x => x.CurrencyCode)
 						.Centered()
 						.Width(160);
@@ -142,7 +144,9 @@ void TabLiveRates()
 						.Title(T("Admin.Configuration.Currencies.Fields.CurrencyCode").Text);
 					columns.Bound(x => x.UpdatedOn)
 						.Centered()
-						.Title(T("Admin.Common.Updated").Text);
+						.Title(T("Admin.Common.Updated").Text)
+						.ClientTemplate("<#= UpdatedOn ? new Date(UpdatedOn).toLocaleString() : '' #>")
+						.HtmlAttributes(new { @class = "text-wrap" });
 					columns.Bound(x => x.Rate)
 						.RightAlign()
 						.Format("{0:0.00000}")
