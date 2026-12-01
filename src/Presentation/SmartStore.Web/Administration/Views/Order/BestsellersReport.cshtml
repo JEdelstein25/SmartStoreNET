@@ -1,5 +1,4 @@
 ﻿@model BestsellersReportModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.SalesReport.Bestsellers").Text;
 }
@@ -45,7 +44,7 @@
 	</div>
 
     <div>
-		@(Html.Telerik().Grid<BestsellersReportLineModel>()
+		@(Html.SmartStore().Grid<BestsellersReportLineModel>()
             .Name("salesreport-grid")
             .ClientEvents(events =>
             {
@@ -60,7 +59,7 @@
 						.Sortable(false)
                         .Centered()
 						.Width(120)
-						.ClientTemplate("<div class='zoomable-thumb-container'><img alt='<#= ProductId #>' src='<#= PictureThumbnailUrl #>' <# if (!NoThumb) {#> class='zoomable-thumb' <# } #> /></div>");
+						.ClientTemplate("<div class='zoomable-thumb-container'><img alt='<#= ProductId #>' src='<#: PictureThumbnailUrl #>' <# if (!NoThumb) {#> class='zoomable-thumb' <# } #> /></div>");
 				}
                 columns.Bound(x => x.ProductName)
                     .Sortable(false)
@@ -86,9 +85,8 @@
             {
                 x.AllowUnsort(true);
                 x.SortMode(GridSortMode.SingleColumn);
-                x.OrderBy(o => o.Add(y => y.TotalAmount).Descending());
             })
-            .DataBinding(dataBinding => dataBinding.Ajax().Select("BestsellersReportList", "Order"))
+            .DataBinding(dataBinding => dataBinding.Ajax().Select("BestsellersReportList", "Order", new { area = "Admin" }))
             .PreserveGridState()
             .EnableCustomBinding(true))
 	</div>
@@ -98,7 +96,7 @@
             $("#salesreport-grid").thumbZoomer();
 
             $('#btnSearch').click(function () {
-				var grid = $('#salesreport-grid').data('tGrid');
+				var grid = $('#salesreport-grid').data('smartGrid');
 				// New search. Set page size to 1.
                 grid.currentPage = 1;
                 grid.ajaxRequest();

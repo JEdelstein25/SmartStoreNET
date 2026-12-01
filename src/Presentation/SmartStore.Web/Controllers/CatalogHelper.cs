@@ -554,13 +554,10 @@ namespace SmartStore.Web.Controllers
                 .QueryForCollection<Product, ProductReview>(product, x => x.ProductReviews)
                 .Where(x => x.IsApproved);
 
-            if (DataSettings.Current.IsSqlServer)
-            {
-                // SQCE throw NotImplementedException with .Expand()
-                query = query
-                    .Expand(x => x.Customer.CustomerRoleMappings.Select(rm => rm.CustomerRole))
-                    .Expand(x => x.Customer.CustomerContent);
-            }
+            // EF Core throws at run time on the EF6 form Expand(x => x.Customer.CustomerRoleMappings.Select(rm => rm.CustomerRole)).
+            query = query
+                .Include(x => x.Customer).ThenInclude(c => c.CustomerRoleMappings).ThenInclude(rm => rm.CustomerRole)
+                .Include(x => x.Customer).ThenInclude(c => c.CustomerContent);
 
             int totalCount = query.Count();
             model.TotalReviewsCount = totalCount;

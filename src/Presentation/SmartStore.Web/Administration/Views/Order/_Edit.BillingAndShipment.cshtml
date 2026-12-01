@@ -1,4 +1,28 @@
-﻿@model OrderModel
+@model OrderModel
+@{
+	void RenderAddress(SmartStore.Admin.Models.Common.AddressModel address)
+	{
+		<div class="mb-2">
+			@Html.Raw(address.FormattedAddress)
+		</div>
+
+		<div class="email">
+			@T("Order.Email"): @address.Email
+		</div>
+		if (address.PhoneEnabled && address.PhoneNumber.HasValue())
+		{
+			<div class="phone">
+				@T("Order.Phone"): @address.PhoneNumber
+			</div>
+		}
+		if (address.FaxEnabled && address.FaxNumber.HasValue())
+		{
+			<div class="fax">
+				@T("Order.Fax"): @address.FaxNumber
+			</div>
+		}
+	}
+}
 
 <div class="row">
 	<div class="card-deck card-cols-sm-1 card-cols-lg-3 col-md-12">
@@ -6,7 +30,7 @@
 		<div class="card">
 			<div class="card-body">
 				<h6 class="card-title">@T("Order.BillingAddress")</h6>
-				@RenderAddress(Model.BillingAddress)
+				@{ RenderAddress(Model.BillingAddress); }
 			</div>
 			<div class="card-footer p-0">
 				<a href="@Url.Action("AddressEdit", new { addressId = Model.BillingAddress.Id, orderId = Model.Id })" class="btn btn-warning btn-lg btn-flat rounded-0">
@@ -21,7 +45,7 @@
 			{
 				<div class="card-body">
 					<h6 class="card-title">@T("Order.ShippingAddress")</h6>
-					@RenderAddress(Model.ShippingAddress)
+					@{ RenderAddress(Model.ShippingAddress); }
 				</div>
 				<div class="card-footer p-0">
 					<a href="@Url.Action("AddressEdit", new { addressId = Model.ShippingAddress.Id, orderId = Model.Id })" class="btn btn-warning btn-lg btn-flat rounded-0">
@@ -57,12 +81,21 @@
 
 @if (Model.IsShippable && Model.ShippingAddress != null)
 {
+	Func<object, IHtmlContent> toolbar =
+		@<text>
+			<button type="submit" id="btnAddNewShipment" name="btnAddNewShipment" class="btn btn-warning" value="@T("Admin.Orders.Shipments.AddNew")"
+					onclick="javascript:setLocation('@(Url.Action("AddShipment", "Order", new { orderId = Model.Id, area = "Admin" }))'); return false;">
+				<i class="fa fa-plus"></i>
+				<span>@T("Admin.Orders.Shipments.AddNew")</span>
+			</button>
+		</text>;
+
 	<h5>@T("Admin.Orders.Shipments")</h5>	
 	<div>
-		@(Html.Telerik().Grid<ShipmentModel>().Name("shipments-grid")
+		@(Html.SmartStore().Grid<ShipmentModel>().Name("shipments-grid")
             .DataBinding(binding =>
             {
-                binding.Ajax().Select("ShipmentsSelect", "Order", new { orderId = Model.Id });
+                binding.Ajax().Select("ShipmentsSelect", "Order", new { orderId = Model.Id, area = "Admin" });
             })
             .Columns(columns =>
             {
@@ -70,47 +103,18 @@
                     .ClientTemplate("<a href='" + Url.Content("~/Admin/Order/ShipmentDetails/") + "<#= Id #>'><#= Id #></a>");
                 columns.Bound(x => x.TrackingNumber);
                 columns.Bound(x => x.TrackingUrl)
-                    .ClientTemplate("<# if(TrackingUrl && TrackingUrl.length > 0) { #><a href='<#= TrackingUrl #>' target='_blank'><#= TrackingUrl #></a><# } #>");
+                    .ClientTemplate("<# if(TrackingUrl && TrackingUrl.length > 0) { #><a href='<#: TrackingUrl #>' target='_blank'><#: TrackingUrl #></a><# } #>");
                 columns.Bound(x => x.TotalWeight);
                 columns.Bound(x => x.ShippedDate);
                 columns.Bound(x => x.DeliveryDate);
             })
-            .ToolBar(commands => commands.Template(GridCommands))
+            .ToolBar(commands =>
+            {
+                if (Model.CanAddNewShipments)
+                {
+                    commands.Template(toolbar(null));
+                }
+            })
             .EnableCustomBinding(true))
 	</div>
-}
-
-@helper GridCommands(Grid<ShipmentModel> grid)
-{
-	if (Model.CanAddNewShipments)
-	{
-		<button type="submit" id="btnAddNewShipment" name="btnAddNewShipment" class="btn btn-warning" value="@T("Admin.Orders.Shipments.AddNew")"
-				onclick="javascript:setLocation('@(Url.Action("AddShipment", "Order", new { orderId = Model.Id }))'); return false;">
-			<i class="fa fa-plus"></i>
-			<span>@T("Admin.Orders.Shipments.AddNew")</span>
-		</button>	
-	}
-}
-
-@helper RenderAddress(AddressModel address)
-{
-	<div class="mb-2">
-		@Html.Raw(address.FormattedAddress)
-	</div>
-
-	<div class="email">
-		@T("Order.Email"): @address.Email
-	</div>
-	if (address.PhoneEnabled && address.PhoneNumber.HasValue())
-	{
-		<div class="phone">
-			@T("Order.Phone"): @address.PhoneNumber
-		</div>
-	}
-	if (address.FaxEnabled && address.FaxNumber.HasValue())
-	{
-		<div class="fax">
-			@T("Order.Fax"): @address.FaxNumber
-		</div>
-	}
 }

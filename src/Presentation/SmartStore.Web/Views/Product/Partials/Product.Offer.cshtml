@@ -1,4 +1,4 @@
-﻿@model ProductDetailsModel
+@model ProductDetailsModel
 
 @using SmartStore.Web.Models.Catalog;
 @using SmartStore.Core.Domain.Catalog;
@@ -25,12 +25,12 @@
 }
 <div class="pd-offer" itemprop="offers" itemscope itemtype="http://schema.org/Offer">
     <meta itemprop="itemCondition" content="@conditionContent" />
-    <link itemprop="url" href="@Url.RouteUrl("Product", new { SeName = Model.SeName }, this.Request.Url.Scheme)" />
+    <link itemprop="url" href="@Url.RouteUrl("Product", new { SeName = Model.SeName }, Context.Request.Scheme)" />
     @if (!Model.AddToCart.DisableBuyButton || !Model.AddToCart.DisableWishlistButton || Model.ProductPrice.ShowLoginNote)
     {
         if (Model.AddToCart.CustomerEntersPrice && !Model.ProductPrice.HidePrices)
         {
-            var dataDictCustomerPrice = new ViewDataDictionary();
+            var dataDictCustomerPrice = new ViewDataDictionary(ViewData);
             dataDictCustomerPrice.TemplateInfo.HtmlFieldPrefix = string.Format("addtocart_{0}", Model.Id);
             Html.RenderPartial("Product.CustomerPrice", Model, dataDictCustomerPrice);
         }
@@ -55,7 +55,7 @@
 
     @if (Model.GiftCard.IsGiftCard)
     {
-        var dataDictGiftCard = new ViewDataDictionary();
+        var dataDictGiftCard = new ViewDataDictionary(ViewData);
         dataDictGiftCard.TemplateInfo.HtmlFieldPrefix = Model.GiftCardFieldPrefix;
         Html.RenderPartial("Product.GiftCard", Model.GiftCard, dataDictGiftCard);
     }
@@ -64,7 +64,7 @@
     {
         <div class="pd-variants-container" data-partial="Variants">
             @{
-                var dataDictVariants = new ViewDataDictionary();
+                var dataDictVariants = new ViewDataDictionary(ViewData);
                 dataDictVariants.TemplateInfo.HtmlFieldPrefix = string.Format("attributes_{0}", Model.Id);
                 Html.RenderPartial("Product.Variants", Model.ProductVariantAttributes, dataDictVariants);
             }
@@ -73,7 +73,7 @@
 
     <div class="pd-offer-actions-container" data-partial="OfferActions">
         @{
-            var dataDictAddToCart = new ViewDataDictionary();
+            var dataDictAddToCart = new ViewDataDictionary(ViewData);
             dataDictAddToCart.TemplateInfo.HtmlFieldPrefix = string.Format("addtocart_{0}", Model.Id);
             Html.RenderPartial("Product.Offer.Actions", Model, dataDictAddToCart);
         }

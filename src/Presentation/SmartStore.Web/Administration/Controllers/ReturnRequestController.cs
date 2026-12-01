@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Orders;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Localization;
@@ -16,7 +18,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -63,7 +65,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.ReturnRequest.Read)]
         public ActionResult List(GridCommand command, ReturnRequestListModel model)
         {
@@ -86,10 +88,7 @@ namespace SmartStore.Admin.Controllers
             gridModel.Data = data;
             gridModel.Total = returnRequests.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Order.ReturnRequest.Read)]
@@ -316,11 +315,9 @@ namespace SmartStore.Admin.Controllers
                     model.AvailableRequestedAction.Add(new SelectListItem { Text = rra, Value = rra, Selected = (rra == returnRequest.RequestedAction) });
                 }
 
-                var urlHelper = new UrlHelper(Request.RequestContext);
-
                 model.AutoUpdateOrderItem.Id = returnRequest.Id;
                 model.AutoUpdateOrderItem.Caption = T("Admin.ReturnRequests.Accept.Caption");
-                model.AutoUpdateOrderItem.PostUrl = urlHelper.Action("Accept", "ReturnRequest");
+                model.AutoUpdateOrderItem.PostUrl = Url.Action("Accept", "ReturnRequest");
                 model.AutoUpdateOrderItem.ShowUpdateTotals = (orderItem.Order.OrderStatusId <= (int)OrderStatus.Pending);
                 model.AutoUpdateOrderItem.ShowUpdateRewardPoints = (orderItem.Order.OrderStatusId > (int)OrderStatus.Pending && orderItem.Order.RewardPointsWereAdded);
                 model.AutoUpdateOrderItem.UpdateTotals = model.AutoUpdateOrderItem.ShowUpdateTotals;

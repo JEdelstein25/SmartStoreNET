@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -114,10 +115,50 @@ namespace SmartStore.Web.Framework.Tests.UI
                 Assert.That(html, Does.Contain($"<parent>Admin|ChildRouteAdminHost|Index|{culture}|{prefix}/admin/childrouteadminhost/y</parent>"));
             });
         }
+
+        [Test]
+        public async Task Child_action_takes_a_deep_model_object_from_the_parent_without_validating_it()
+        {
+            // Like the search result the catalog pages pass to Search.Filters: entity graphs nest deeper than MvcOptions.MaxValidationDepth.
+            var html = await Get("/ChildRouteHost/ModelHost");
+
+            Assert.That(html, Does.Contain("<child>40</child>"));
+        }
+    }
+
+    public class ChildRouteNode
+    {
+        // A validator, so that MVC validates the graph, as it does entities.
+        [StringLength(10)]
+        public string Name { get; set; }
+
+        public ChildRouteNode Next { get; set; }
+
+        public static ChildRouteNode Chain(int length)
+        {
+            ChildRouteNode node = null;
+            for (var i = 0; i < length; i++)
+            {
+                node = new ChildRouteNode { Next = node };
+            }
+            return node;
+        }
     }
 
     public class ChildRouteHostController : Controller
     {
+        public IActionResult ModelHost() => View("~/Views/ChildRoute/ModelHost.cshtml");
+
+        public IActionResult Echo(ChildRouteNode model)
+        {
+            var length = 0;
+            for (var node = model; node != null; node = node.Next)
+            {
+                length++;
+            }
+            return Content(length.ToString());
+        }
+
         public IActionResult Index()
         {
             ViewBag.ChildAction = "Links";

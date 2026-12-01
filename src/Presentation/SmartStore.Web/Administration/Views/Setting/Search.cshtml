@@ -29,13 +29,15 @@
 
 	@(Html.SmartStore().TabStrip().Name("searchsettings-edit").Style(TabsStyle.Material).Items(x =>
 	 {
-		 x.Add().Text(T("Admin.Catalog").Text).Content(@TabCatalogSettings()).Selected(true);
-		 x.Add().Text(T("Forum.Forum").Text).Content(@TabForumSettings());
+		 x.Add().Text(T("Admin.Catalog").Text).Content(@Helper(TabCatalogSettings)).Selected(true);
+		 x.Add().Text(T("Forum.Forum").Text).Content(@Helper(TabForumSettings));
 	 }))
 }
 
-@helper TabCatalogSettings()
+@functions {
+void TabCatalogSettings()
 {
+<text>
 	<table class="adminContent">
 		<tr>
 			<td class="adminTitle">
@@ -202,10 +204,14 @@
 				.Content(Html.Partial("Partials/CommonFacet", Model.NewArrivalsFacet, CreateFacetViewData("NewArrivalsFacet")).ToHtmlString());
 		})
 	</div>
+</text>
+}
 }
 
-@helper TabForumSettings()
+@functions {
+void TabForumSettings()
 {
+<text>
 	<table class="adminContent">
 		<tr>
 			<td class="adminTitle">
@@ -327,6 +333,8 @@
 				.Content(Html.Partial("Partials/CommonFacet", Model.ForumSearchSettings.DateFacet, CreateFacetViewData("ForumSearchSettings.DateFacet")).ToHtmlString());
 		})
 	</div>
+</text>
+}
 }
 
 @functions
@@ -334,10 +342,8 @@
 	private ViewDataDictionary CreateFacetViewData(string fieldPrefix)
 	{
 		// Do not change field prefix of this.ViewData.
-		var viewData = new ViewDataDictionary(ViewData)
-		{
-			TemplateInfo = new TemplateInfo { HtmlFieldPrefix = fieldPrefix }
-		};
+		var viewData = new ViewDataDictionary(ViewData);
+		viewData.TemplateInfo.HtmlFieldPrefix = fieldPrefix;
 		return viewData;
 	}
 }

@@ -1,5 +1,4 @@
 ﻿@model GiftCardModel
-@using Telerik.Web.Mvc.UI;
 @using SmartStore.Core.Domain.Catalog;
 
 @Html.AntiForgeryToken()
@@ -7,19 +6,10 @@
 
 @Html.HiddenFor(model => model.Id)
 
-@Html.SmartStore().TabStrip().Style(TabsStyle.Material).Name("giftcard-edit").Items(x =>
-{
-    x.Add().Text(T("Admin.GiftCards.Info").Text).Content(TabInfo()).Selected(true);
-    if (Model.Id > 0)
-    {
-        x.Add().Text(T("Admin.GiftCards.History").Text).Content(TabHistory());
-    }
-
-    EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "giftcard-edit", this.Html, this.Model));
-})
-
-@helper TabInfo()
-{
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> TabInfo =
+	@<text>
     <script>
         $(function() {
 			$("#@Html.FieldIdFor(model => model.GiftCardTypeId)").change(function () {
@@ -204,13 +194,13 @@
             </tr>
         }
     </table>
-}
+	</text>;
 
-@helper TabHistory()
-{
-    var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
+	var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
+	Func<object, IHtmlContent> TabHistory =
+	@<text>
 
-    @(Html.Telerik().Grid<GiftCardModel.GiftCardUsageHistoryModel>()
+    @(Html.SmartStore().Grid<GiftCardModel.GiftCardUsageHistoryModel>()
         .Name("usagehistory-grid")
         .DataKeys(x =>
         {
@@ -221,7 +211,6 @@
             columns.Bound(x => x.UsedValue).Width(200);
             columns.Bound(x => x.OrderId)
                 .Width(100)
-                .Template(x => Html.ActionLink(T("Admin.Common.View").Text, "Edit", "Order", new { id = x.OrderId }, new { }))
                 .ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Order/Edit/") + "<#= OrderId #>\">" + T("Admin.Common.View").Text + "</a>");
             columns.Bound(x => x.CreatedOn).Width(200);
 
@@ -229,8 +218,20 @@
         .Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
         .DataBinding(dataBinding =>
         {
-            dataBinding.Ajax().Select("UsageHistoryList", "GiftCard", new { giftCardId = Model.Id });
+            dataBinding.Ajax().Select("UsageHistoryList", "GiftCard", new { giftCardId = Model.Id, area = "Admin" });
         })
         .PreserveGridState()
         .EnableCustomBinding(true))
+	</text>;
 }
+
+@Html.SmartStore().TabStrip().Style(TabsStyle.Material).Name("giftcard-edit").Items(x =>
+{
+    x.Add().Text(T("Admin.GiftCards.Info").Text).Content(TabInfo(null)).Selected(true);
+    if (Model.Id > 0)
+    {
+        x.Add().Text(T("Admin.GiftCards.History").Text).Content(TabHistory(null));
+    }
+
+    EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "giftcard-edit", this.Html, this.Model));
+})

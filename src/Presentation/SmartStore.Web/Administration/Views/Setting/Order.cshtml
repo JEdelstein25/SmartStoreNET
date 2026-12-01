@@ -27,15 +27,17 @@
 
     @Html.SmartStore().TabStrip().Name("ordersettings-edit").Style(TabsStyle.Material).Items(x =>
     {
-		x.Add().Text(T("Admin.Configuration.Settings.Order.OrderSettings").Text).Content(TabOrderSettings()).Selected(true);
-		x.Add().Text(T("Admin.Configuration.Settings.Order.ReturnRequestSettings").Text).Content(TabReturnRequestSettings());
+		x.Add().Text(T("Admin.Configuration.Settings.Order.OrderSettings").Text).Content(Helper(TabOrderSettings)).Selected(true);
+		x.Add().Text(T("Admin.Configuration.Settings.Order.ReturnRequestSettings").Text).Content(Helper(TabReturnRequestSettings));
 
 		EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "ordersettings-edit", this.Html, this.Model));
     })
 }
 
-@helper TabOrderSettings()
+@functions {
+void TabOrderSettings()
 {
+<text>
 <table class="adminContent">
     <tr>
         <td class="adminTitle">
@@ -151,10 +153,14 @@
         </tr>
     }
 </table>
+</text>
+}
 }
 
-@helper TabReturnRequestSettings()
+@functions {
+void TabReturnRequestSettings()
 {
+<text>
 	<div class="alert alert-info alert-dismissible">
 		@T("Admin.Configuration.Settings.Order.ReturnRequestsDescription1")
 		<br />
@@ -229,4 +235,6 @@
 			</tr>
 		</table>
 	))
+</text>
+}
 }

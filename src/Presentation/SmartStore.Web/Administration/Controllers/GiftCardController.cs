@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Orders;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Localization;
@@ -15,7 +17,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -88,7 +90,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.GiftCard.Read)]
         public ActionResult GiftCardList(GridCommand command, GiftCardListModel model)
         {
@@ -114,13 +116,10 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = giftCards.Count();
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.GiftCard.Read)]
         public ActionResult UsageHistoryList(int giftCardId, GridCommand command)
         {
@@ -145,10 +144,7 @@ namespace SmartStore.Admin.Controllers
             model.Data = usageHistoryModel.PagedForCommand(command);
             model.Total = usageHistoryModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Order.GiftCard.Create)]
@@ -237,7 +233,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Order.GiftCard.Read)]
         public ActionResult GenerateCouponCode()
         {
-            return Json(new { CouponCode = _giftCardService.GenerateGiftCardCode() }, JsonRequestBehavior.AllowGet);
+            return Json(new { CouponCode = _giftCardService.GenerateGiftCardCode() });
         }
 
         [HttpPost, ActionName("Delete")]

@@ -1,8 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
 using SmartStore;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -33,6 +35,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Seo;
 using SmartStore.Web.Framework.UI;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Infrastructure.Cache;
 using SmartStore.Web.Models.Catalog;
 
@@ -136,20 +139,20 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(productId);
             if (product == null || product.Deleted || product.IsSystemProduct)
-                return HttpNotFound();
+                return NotFound();
 
             // Is published? Check whether the current user has a "Manage catalog" permission.
             // It allows him to preview a product before publishing.
             if (!product.Published && !_services.Permissions.Authorize(Permissions.Catalog.Product.Read))
-                return HttpNotFound();
+                return NotFound();
 
             // ACL (access control list)
             if (!_aclService.Authorize(product))
-                return HttpNotFound();
+                return NotFound();
 
             // Store mapping
             if (!_storeMappingService.Authorize(product))
-                return HttpNotFound();
+                return NotFound();
 
             // Is product individually visible?
             if (product.Visibility == ProductVisibility.Hidden)
@@ -157,17 +160,17 @@ namespace SmartStore.Web.Controllers
                 // Find parent grouped product.
                 var parentGroupedProduct = _productService.GetProductById(product.ParentGroupedProductId);
                 if (parentGroupedProduct == null)
-                    return HttpNotFound();
+                    return NotFound();
 
                 var seName = parentGroupedProduct.GetSeName();
                 if (seName.IsEmpty())
-                    return HttpNotFound();
+                    return NotFound();
 
                 var routeValues = new RouteValueDictionary();
                 routeValues.Add("SeName", seName);
 
                 // Add query string parameters.
-                Request.QueryString.AllKeys.Each(x => routeValues.Add(x, Request.QueryString[x]));
+                Request.Query.Each(x => routeValues.Add(x.Key, x.Value.ToString()));
 
                 return RedirectToRoute("Product", routeValues);
             }
@@ -412,7 +415,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost]
-        public ActionResult BackInStockSubscribePopup(int id /* productId */, FormCollection form)
+        public ActionResult BackInStockSubscribePopup(int id /* productId */, IFormCollection form)
         {
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct)
@@ -468,8 +471,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost]
-        [ValidateInput(false)]
-        public ActionResult UpdateProductDetails(int productId, string itemType, int bundleItemId, ProductVariantQuery query, FormCollection form)
+        public ActionResult UpdateProductDetails(int productId, string itemType, int bundleItemId, ProductVariantQuery query, IFormCollection form)
         {
             int quantity = 1;
             int galleryStartIndex = -1;
@@ -483,7 +485,7 @@ namespace SmartStore.Web.Controllers
             ProductBundleItemData bundleItem = bItem == null ? null : new ProductBundleItemData(bItem);
 
             // Quantity required for tier prices.
-            string quantityKey = form.AllKeys.FirstOrDefault(k => k.EndsWith("EnteredQuantity"));
+            string quantityKey = form.Keys.FirstOrDefault(k => k.EndsWith("EnteredQuantity"));
             if (quantityKey.HasValue())
             {
                 int.TryParse(form[quantityKey], out quantity);
@@ -591,7 +593,7 @@ namespace SmartStore.Web.Controllers
             }
             else
             {
-                var dataDictAddToCart = new ViewDataDictionary();
+                var dataDictAddToCart = new ViewDataDictionary(ViewData);
                 dataDictAddToCart.TemplateInfo.HtmlFieldPrefix = string.Format("addtocart_{0}", m.Id);
 
                 decimal adjustment = decimal.Zero;
@@ -611,15 +613,24 @@ namespace SmartStore.Web.Controllers
                     adjustment = m.ProductPrice.PriceValue - finalPriceWithDiscountBase;
                 }
 
+                var attrs = this.RenderPartialViewToString("Product.Attrs", m);
+                var price = this.RenderPartialViewToString("Product.Offer.Price", m);
+                var stock = this.RenderPartialViewToString("Product.StockInfo", m);
+                var variants = this.RenderPartialViewToString("Product.Variants", m.ProductVariantAttributes);
+                var tierPrices = this.RenderPartialViewToString("Product.TierPrices", _helper.CreateTierPriceModel(product, adjustment));
+                var bundlePrice = product.ProductType == ProductType.BundledProduct ? this.RenderPartialViewToString("Product.Bundle.Price", m) : (string)null;
+                // Last: the "addtocart_" field prefix stays on this controller's ViewData once set.
+                var offerActions = this.RenderPartialViewToString("Product.Offer.Actions", m, dataDictAddToCart);
+
                 partials = new
                 {
-                    Attrs = this.RenderPartialViewToString("Product.Attrs", m),
-                    Price = this.RenderPartialViewToString("Product.Offer.Price", m),
-                    Stock = this.RenderPartialViewToString("Product.StockInfo", m),
-                    Variants = this.RenderPartialViewToString("Product.Variants", m.ProductVariantAttributes),
-                    OfferActions = this.RenderPartialViewToString("Product.Offer.Actions", m, dataDictAddToCart),
-                    TierPrices = this.RenderPartialViewToString("Product.TierPrices", _helper.CreateTierPriceModel(product, adjustment)),
-                    BundlePrice = product.ProductType == ProductType.BundledProduct ? this.RenderPartialViewToString("Product.Bundle.Price", m) : (string)null
+                    Attrs = attrs,
+                    Price = price,
+                    Stock = stock,
+                    Variants = variants,
+                    OfferActions = offerActions,
+                    TierPrices = tierPrices,
+                    BundlePrice = bundlePrice
                 };
             }
 
@@ -631,7 +642,7 @@ namespace SmartStore.Web.Controllers
                 GalleryHtml = galleryHtml
             };
 
-            return new JsonResult { Data = data };
+            return Json(data);
         }
 
         #endregion
@@ -685,7 +696,7 @@ namespace SmartStore.Web.Controllers
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !product.AllowCustomerReviews)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ProductReviewsModel
@@ -721,7 +732,7 @@ namespace SmartStore.Web.Controllers
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !product.AllowCustomerReviews)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (_captchaSettings.ShowOnProductReviewPage && captchaError.HasValue())
@@ -875,11 +886,7 @@ namespace SmartStore.Web.Controllers
                 }
             }
 
-            return new JsonResult
-            {
-                Data = new { redirect = Url.Action("AskQuestion", new { id }) },
-                JsonRequestBehavior = JsonRequestBehavior.AllowGet
-            };
+            return Json(new { redirect = Url.Action("AskQuestion", new { id }) });
         }
 
         [GdprConsent]
@@ -887,7 +894,7 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !_catalogSettings.AskQuestionEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             var attributesXml = "";
             if (TempData.TryGetValue("AskQuestionAttributesXml-" + id, out var obj))
@@ -941,7 +948,7 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(model.Id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !_catalogSettings.AskQuestionEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             if (_captchaSettings.ShowOnAskQuestionPage && captchaError.HasValue())
             {
@@ -994,7 +1001,7 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !_catalogSettings.EmailAFriendEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             var model = new ProductEmailAFriendModel();
             model.ProductId = product.Id;
@@ -1014,7 +1021,7 @@ namespace SmartStore.Web.Controllers
         {
             var product = _productService.GetProductById(id);
             if (product == null || product.Deleted || product.IsSystemProduct || !product.Published || !_catalogSettings.EmailAFriendEnabled)
-                return HttpNotFound();
+                return NotFound();
 
             if (_captchaSettings.ShowOnEmailProductToFriendPage && captchaError.HasValue())
             {

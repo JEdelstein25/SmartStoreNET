@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
@@ -363,6 +364,9 @@ namespace SmartStore.Web.Framework.Controllers
                     bindingContext.ModelType.IsInstanceOfType(value))
                 {
                     bindingContext.Result = ModelBindingResult.Success(value);
+                    // The parent view passed an object it already holds, such as a search result with its entities. MVC 5 did not
+                    // validate it; validating would walk the entity graph and exceed MvcOptions.MaxValidationDepth.
+                    bindingContext.ValidationState[value] = new ValidationStateEntry { SuppressValidation = true };
                     return Task.CompletedTask;
                 }
 

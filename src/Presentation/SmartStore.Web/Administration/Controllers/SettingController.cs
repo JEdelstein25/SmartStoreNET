@@ -1,7 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
 using SmartStore.Admin.Models.Common;
 using SmartStore.Admin.Models.Settings;
@@ -52,7 +55,6 @@ using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Seo;
 using SmartStore.Web.Framework.Settings;
 using SmartStore.Web.Framework.UI;
-using Telerik.Web.Mvc;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -194,7 +196,6 @@ namespace SmartStore.Admin.Controllers
 
         #region Methods
 
-        [ChildActionOnly]
         public ActionResult StoreScopeConfiguration()
         {
             var allStores = Services.StoreService.GetAllStores();
@@ -214,7 +215,7 @@ namespace SmartStore.Admin.Controllers
                 {
                     Text = store.Name,
                     Selected = (store.Id == model.StoreId),
-                    Value = Url.Action("ChangeStoreScopeConfiguration", "Setting", new { storeid = store.Id, returnUrl = Request.RawUrl })
+                    Value = Url.Action("ChangeStoreScopeConfiguration", "Setting", new { storeid = store.Id, returnUrl = Request.GetEncodedPathAndQuery() })
                 });
             }
 
@@ -222,7 +223,7 @@ namespace SmartStore.Admin.Controllers
             {
                 Text = Services.Localization.GetResource("Admin.Common.StoresAll"),
                 Selected = 0 == model.StoreId,
-                Value = Url.Action("ChangeStoreScopeConfiguration", "Setting", new { storeid = 0, returnUrl = Request.RawUrl })
+                Value = Url.Action("ChangeStoreScopeConfiguration", "Setting", new { storeid = 0, returnUrl = Request.GetEncodedPathAndQuery() })
             });
 
             return PartialView(model);
@@ -413,7 +414,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Setting.Update)]
-        public ActionResult Shipping(ShippingSettingsModel model, FormCollection form)
+        public ActionResult Shipping(ShippingSettingsModel model, IFormCollection form)
         {
             // Note, model state is invalid here due to ShippingOriginAddress validation.
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
@@ -543,7 +544,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Configuration.Setting.Update)]
-        public ActionResult Tax(TaxSettingsModel model, FormCollection form)
+        public ActionResult Tax(TaxSettingsModel model, IFormCollection form)
         {
             // Note, model state invalid here due to DefaultTaxAddress validation.
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
@@ -619,7 +620,7 @@ namespace SmartStore.Admin.Controllers
 
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
-        [HttpPost, ValidateInput(false), SaveSetting]
+        [HttpPost, SaveSetting]
         public ActionResult Catalog(CatalogSettings catalogSettings, CatalogSettingsModel model)
         {
             if (!ModelState.IsValid)
@@ -657,7 +658,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost]
-        public ActionResult RewardPoints(RewardPointsSettingsModel model, FormCollection form)
+        public ActionResult RewardPoints(RewardPointsSettingsModel model, IFormCollection form)
         {
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
             var rewardPointsSettings = Services.Settings.LoadSetting<RewardPointsSettings>(storeScope);
@@ -723,7 +724,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost]
-        public ActionResult Order(OrderSettingsModel model, FormCollection form)
+        public ActionResult Order(OrderSettingsModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
             {
@@ -811,7 +812,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost]
-        public ActionResult ShoppingCart(ShoppingCartSettingsModel model, FormCollection form)
+        public ActionResult ShoppingCart(ShoppingCartSettingsModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
             {
@@ -853,7 +854,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost, SaveSetting]
-        public ActionResult Payment(PaymentSettings settings, PaymentSettingsModel model, FormCollection form)
+        public ActionResult Payment(PaymentSettings settings, PaymentSettingsModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
             {
@@ -978,8 +979,8 @@ namespace SmartStore.Admin.Controllers
 
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
-        [HttpPost, ValidateInput(false)]
-        public ActionResult CustomerUser(CustomerUserSettingsModel model, FormCollection form)
+        [HttpPost]
+        public ActionResult CustomerUser(CustomerUserSettingsModel model, IFormCollection form)
         {
             var ignoreKey = $"{nameof(model.CustomerSettings)}.{nameof(model.CustomerSettings.RegisterCustomerRoleId)}";
 
@@ -1035,7 +1036,7 @@ namespace SmartStore.Admin.Controllers
 
         #region CookieInfos
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         public ActionResult CookieInfoList(GridCommand command)
         {
             var data = _cookieManager.GetAllCookieInfos();
@@ -1067,13 +1068,10 @@ namespace SmartStore.Admin.Controllers
                 Total = data.Count
             };
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         public ActionResult CookieInfoDelete(string name, GridCommand command)
         {
             // First deserialize setting.
@@ -1110,7 +1108,7 @@ namespace SmartStore.Admin.Controllers
 
             // Deserialize
             var privacySettings = Services.Settings.LoadSetting<PrivacySettings>();
-            var ciList = JsonConvert.DeserializeObject<List<CookieInfo>>(privacySettings.CookieInfos);
+            var ciList = JsonConvert.DeserializeObject<List<CookieInfo>>(privacySettings.CookieInfos.EmptyNull());
 
             if (ciList == null)
                 ciList = new List<CookieInfo>();
@@ -1257,9 +1255,6 @@ namespace SmartStore.Admin.Controllers
             SocialSettings socialSettings,
             HomePageSettings homePageSettings)
         {
-            // Set page timeout to 5 minutes.
-            Server.ScriptTimeout = 300;
-
             var model = new GeneralCommonSettingsModel();
 
             // Map entities to model
@@ -1455,9 +1450,6 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ActionName("GeneralCommon"), FormValueRequired("changeencryptionkey")]
         public ActionResult ChangeEnryptionKey(GeneralCommonSettingsModel model)
         {
-            // Set page timeout to 5 minutes.
-            Server.ScriptTimeout = 300;
-
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
             var securitySettings = Services.Settings.LoadSetting<SecuritySettings>(storeScope);
             var oldEncryptionPrivateKey = securitySettings.EncryptionKey;
@@ -1612,7 +1604,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost, SaveSetting]
-        public ActionResult DataExchange(DataExchangeSettings settings, DataExchangeSettingsModel model, FormCollection form)
+        public ActionResult DataExchange(DataExchangeSettings settings, DataExchangeSettingsModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
             {
@@ -1789,7 +1781,7 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Update)]
         [ValidateAntiForgeryToken]
         [HttpPost]
-        public ActionResult Search(SearchSettingsModel model, FormCollection form)
+        public ActionResult Search(SearchSettingsModel model, IFormCollection form)
         {
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
             var settings = Services.Settings.LoadSetting<SearchSettings>(storeScope);
@@ -1912,10 +1904,16 @@ namespace SmartStore.Admin.Controllers
         [Permission(Permissions.Configuration.Setting.Read)]
         public ActionResult AllSettings()
         {
+            var allStores = Services.StoreService.GetAllStores()
+                .Select(x => new SelectListItem { Value = x.Id.ToString(), Text = x.Name })
+                .ToList();
+            allStores.Insert(0, new SelectListItem { Value = "0", Text = T("Admin.Common.StoresAll") });
+            ViewBag.AllStores = allStores;
+
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Setting.Read)]
         public ActionResult AllSettings(GridCommand command)
         {
@@ -1953,13 +1951,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = settings.PagedForCommand(command);
             model.Total = settings.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Setting.Update)]
         public ActionResult SettingUpdate(SettingModel model, GridCommand command)
         {
@@ -1980,8 +1975,7 @@ namespace SmartStore.Admin.Controllers
                 return Content(T("Admin.Configuration.Settings.NoneWithThatId"));
             }
 
-            // Use Store property (not StoreId) because appropriate property is stored in it.
-            var storeId = model.Store.ToInt();
+            var storeId = model.StoreId;
 
             if (!setting.Name.Equals(model.Name, StringComparison.InvariantCultureIgnoreCase) || setting.StoreId != storeId)
             {
@@ -1994,9 +1988,9 @@ namespace SmartStore.Admin.Controllers
             return AllSettings(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Setting.Create)]
-        public ActionResult SettingAdd([Bind(Exclude = "Id")] SettingModel model, GridCommand command)
+        public ActionResult SettingAdd(SettingModel model, GridCommand command)
         {
             if (model.Name != null)
                 model.Name = model.Name.Trim();
@@ -2009,8 +2003,7 @@ namespace SmartStore.Admin.Controllers
                 return Content(modelStateErrors.FirstOrDefault());
             }
 
-            // Use Store property (not StoreId) because appropriate property is stored in it.
-            var storeId = model.Store.ToInt();
+            var storeId = model.StoreId;
             Services.Settings.SetSetting(model.Name, model.Value, storeId);
 
             _customerActivityService.InsertActivity("AddNewSetting", T("ActivityLog.AddNewSetting", model.Name));
@@ -2018,7 +2011,7 @@ namespace SmartStore.Admin.Controllers
             return AllSettings(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Setting.Delete)]
         public ActionResult SettingDelete(int id, GridCommand command)
         {

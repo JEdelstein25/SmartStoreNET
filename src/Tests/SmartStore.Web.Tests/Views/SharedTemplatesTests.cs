@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,7 @@ using SmartStore.Web.Framework.Bundling;
 using SmartStore.Web.Framework.Theming;
 using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Models.Catalog;
+using SmartStore.Web.Models.Topics;
 
 namespace SmartStore.Web.Tests.Views
 {
@@ -42,6 +44,7 @@ namespace SmartStore.Web.Tests.Views
     /// Renders every view in SmartStore.Web's Views/Shared/EditorTemplates, DisplayTemplates and Components from the
     /// source folder, compiled at runtime with the app's _ViewImports (WebViewPage), as the host serves them.
     /// Guards against views that use MVC 5 APIs Razor on ASP.NET Core no longer has (#227, #235, #239).
+    /// Also renders app pages whose layouts are found by name, as the host's view location expander finds them (#253).
     /// </summary>
     [TestFixture]
     public class SharedTemplatesTests
@@ -111,6 +114,7 @@ namespace SmartStore.Web.Tests.Views
             _previousEngine = Singleton<IEngine>.Instance;
             var engine = new Mock<IEngine>();
             engine.Setup(x => x.Resolve<IMediaService>(It.IsAny<string>())).Returns(mediaService.Object);
+            engine.Setup(x => x.Resolve<SeoSettings>(It.IsAny<string>())).Returns(new SeoSettings());
             EngineContext.Replace(engine.Object);
 
             Localizer localizer = (key, args) => new LocalizedString(key);
@@ -155,6 +159,9 @@ namespace SmartStore.Web.Tests.Views
             services.AddControllersWithViews()
                 .AddApplicationPart(typeof(SharedTemplatesTests).Assembly)
                 .AddRazorRuntimeCompilation();
+
+            // Layouts are found by name in Views/Shared/Layouts, as in the host.
+            services.Configure<RazorViewEngineOptions>(o => o.ViewLocationExpanders.Add(new ThemeViewLocationExpander(new[] { "~/Plugins/" }, false)));
 
 #pragma warning disable ASPDEPR003
             services.Configure<MvcRazorRuntimeCompilationOptions>(o =>
@@ -255,6 +262,47 @@ namespace SmartStore.Web.Tests.Views
             Assert.That(html, Does.Contain("<option value=\"/SharedTemplatesTest/Pager?i=5&amp;q=shoes\""));
             Assert.That(html, Does.Contain("Seite 4 von 10"));
         }
+
+        [Test]
+        public async Task Topic_opened_as_popup_renders_in_the_popup_layout()
+        {
+            var html = await Get("/LayoutsTest/PopupTopic");
+
+            Assert.That(html, Does.Contain("<div id=\"popup-content\">"));
+            Assert.That(html, Does.Contain("Conditions of use body"));
+            Assert.That(html, Does.Contain("data-test-layout=\"_Document\""));
+        }
+
+        [Test]
+        public async Task Store_closed_page_renders_in_the_off_layout()
+        {
+            var html = await Get("/LayoutsTest/StoreClosed");
+
+            Assert.That(html, Does.Contain("data-test-layout=\"_Layout.Off\""));
+            Assert.That(html, Does.Contain("store-closed-page"));
+        }
+    }
+
+    /// <summary>Renders the app's own pages; the test folder stubs the layouts that need the database.</summary>
+    public class LayoutsTestController : Controller
+    {
+        public IActionResult PopupTopic()
+        {
+            var language = new Language { Id = 1, LanguageCulture = "en-US", UniqueSeoCode = "en" };
+            LocalizedValue<string> Value(string value) => new LocalizedValue<string>(value, language, language);
+
+            ViewBag.IsPopup = true;
+            return View("~/Views/Topic/TopicDetails.cshtml", new TopicModel
+            {
+                Id = 1,
+                SeName = "conditionsofuse",
+                TitleTag = "h1",
+                Title = Value("Conditions of use"),
+                Body = Value("<p>Conditions of use body</p>")
+            });
+        }
+
+        public IActionResult StoreClosed() => View("~/Views/Home/StoreClosed.cshtml");
     }
 
     public class TemplatesTestModel
