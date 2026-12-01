@@ -51,6 +51,17 @@ namespace SmartStore.Admin.Tests.Controllers
         }
     }
 
+    /// <summary>A provider whose settings form posts to the provider configure page, as payment and shipping providers do.</summary>
+    public class FakeConfigurableProvider : IProvider, IConfigurable
+    {
+        public void GetConfigurationRoute(out string actionName, out string controllerName, out RouteValueDictionary routeValues)
+        {
+            actionName = "Configure";
+            controllerName = "FakeConfig";
+            routeValues = new RouteValueDictionary { { "area", "FakePlugin" } };
+        }
+    }
+
     [Area("FakePlugin")]
     public class FakeConfigController : Controller
     {
@@ -96,6 +107,12 @@ namespace SmartStore.Admin.Tests.Controllers
             engine.SetupGet(x => x.ContainerManager).Returns(containerManager);
             EngineContext.Replace(engine.Object);
 
+            var providerManager = new Mock<IProviderManager>();
+            providerManager.Setup(x => x.GetProvider("SmartStore.FakeProvider", It.IsAny<int>())).Returns(new Provider<IProvider>(
+                new Lazy<IProvider, ProviderMetadata>(
+                    () => new FakeConfigurableProvider(),
+                    new ProviderMetadata { SystemName = "SmartStore.FakeProvider", FriendlyName = "Fake provider", ResourceKeyPattern = "Providers.{1}.{0}", IsConfigurable = true })));
+
             var pluginFinder = new Mock<IPluginFinder>();
             pluginFinder.Setup(x => x.GetPluginDescriptorBySystemName(descriptor.SystemName, It.IsAny<bool>())).Returns(descriptor);
 
@@ -132,7 +149,7 @@ namespace SmartStore.Admin.Tests.Controllers
             services.AddTransient(sp => new PluginController(
                 pluginFinder.Object,
                 languageService.Object,
-                Mock.Of<IProviderManager>(),
+                providerManager.Object,
                 new PluginMediator(commonServices.Object, Mock.Of<IComponentContext>()),
                 new NullPluginLicenseService())
             {
@@ -193,6 +210,34 @@ namespace SmartStore.Admin.Tests.Controllers
             FakeConfigController.Calls.Clear();
 
             var response = await _client.GetAsync("/Admin/Plugin/ConfigurePlugin?systemName=SmartStore.FakePlugin");
+            var html = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), html);
+            Assert.That(html, Does.Contain("<p id=\"fake-get\">settings form</p>"));
+            Assert.That(FakeConfigController.Calls, Is.Empty);
+        }
+
+        [Test]
+        public async Task Post_to_ConfigureProvider_reaches_the_providers_post_Configure_with_the_posted_values()
+        {
+            FakeConfigController.Calls.Clear();
+
+            var response = await _client.PostAsync("/Admin/Plugin/ConfigureProvider?systemName=SmartStore.FakeProvider",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["rate"] = "7", ["currency"] = "CHF" }));
+            var html = await response.Content.ReadAsStringAsync();
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), html);
+            Assert.That(FakeConfigController.Calls, Is.EqualTo(new[] { "7|CHF" }));
+            Assert.That(html, Does.Contain("<p id=\"fake-post\">saved 7 CHF</p>"));
+            Assert.That(html, Does.Not.Contain("fake-get"));
+        }
+
+        [Test]
+        public async Task Get_of_ConfigureProvider_renders_the_providers_get_Configure()
+        {
+            FakeConfigController.Calls.Clear();
+
+            var response = await _client.GetAsync("/Admin/Plugin/ConfigureProvider?systemName=SmartStore.FakeProvider");
             var html = await response.Content.ReadAsStringAsync();
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), html);
