@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Autofac;
@@ -8,11 +9,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NUnit.Framework;
 using SmartStore.Admin.Controllers;
+using SmartStore.Admin.Infrastructure;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
@@ -35,6 +39,7 @@ using SmartStore.Services.Seo;
 using SmartStore.Services.Stores;
 using SmartStore.Services.Tasks;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.Admin.Tests.Controllers
 {
@@ -44,10 +49,10 @@ namespace SmartStore.Admin.Tests.Controllers
         public static ActionResult LastResult;
 
         [HttpPost]
-        public ActionResult Create([FromServices] CategoryController categories, CategoryModel model, IFormCollection form)
+        public ActionResult Create([FromServices] CategoryController categories, CategoryModel model, bool continueEditing, IFormCollection form)
         {
             categories.ControllerContext = ControllerContext;
-            LastResult = categories.Create(model, false, form);
+            LastResult = categories.Create(model, continueEditing, form);
             return Ok();
         }
     }
@@ -186,6 +191,53 @@ namespace SmartStore.Admin.Tests.Controllers
 
             Assert.That(result, Is.TypeOf<RedirectToActionResult>());
             Assert.That(((RedirectToActionResult)result).ActionName, Is.EqualTo("Index"));
+        }
+
+        [Test]
+        public async Task Create_with_continue_editing_redirects_to_the_new_category_from_the_create_url()
+        {
+            _categoryService
+                .Setup(x => x.InsertCategory(It.IsAny<Category>()))
+                .Callback<Category>(x => x.Id = 7);
+
+            var result = await PostCreate(("Name", "Garden tools"), ("Published", "true"), ("continueEditing", "true"));
+
+            // The Create URL has no id to fall back on, so the redirect must carry the new one itself.
+            Assert.That(result, Is.TypeOf<RedirectToActionResult>());
+            Assert.That(await RedirectLocation("/admin/category/create", (RedirectToActionResult)result), Is.EqualTo("/admin/category/edit/7"));
+        }
+
+        /// <summary>
+        /// Runs an action result on a request the admin route matched, as MVC does after the action returns, and returns the redirect's Location.
+        /// </summary>
+        private static async Task<string> RedirectLocation(string url, RedirectToActionResult result)
+        {
+            // Drop the URL helper of the request that ran the action, so the redirect is built from the admin request's route values.
+            result.UrlHelper = null;
+
+            var builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseTestServer();
+            builder.Services.AddSmartRouting();
+            builder.Services
+                .AddControllers(o => o.Conventions.Add(new AdminAreaConvention()))
+                .AddApplicationPart(typeof(CategoryController).Assembly);
+
+            await using var app = builder.Build();
+            app.UseRouting();
+            app.Use(next => async context =>
+            {
+                var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
+                Assert.That(action?.ControllerTypeInfo.AsType(), Is.EqualTo(typeof(CategoryController)), url);
+                await result.ExecuteResultAsync(new ActionContext(context, context.GetRouteData(), action));
+            });
+            new RouteProvider().RegisterRoutes(app);
+            await app.StartAsync();
+
+            using var client = app.GetTestClient();
+            var response = await client.PostAsync(url, null);
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+            return response.Headers.Location?.OriginalString;
         }
     }
 }

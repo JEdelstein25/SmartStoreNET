@@ -72,11 +72,10 @@ namespace SmartStore.Web.Framework.UI
             var T = ViewContext.HttpContext.RequestServices.GetService<Localizer>() ?? ((key, args) => new LocalizedString(key));
             string Text(string key) => T("Admin.Telerik.GridLocalization." + key).Text;
 
-            var editable = grid.EditMode.HasValue;
+            var editable = grid.IsEditable;
             var options = new Dictionary<string, object>
             {
-                ["dataKey"] = grid.DataKey,
-                ["routeKey"] = grid.RouteKey ?? grid.DataKey,
+                ["dataKeys"] = grid.DataKeys.Select(x => new { field = x.Name, routeKey = x.RouteKey ?? x.Name }).ToList(),
                 ["urls"] = new { select = grid.SelectUrl, update = grid.UpdateUrl, insert = grid.InsertUrl, delete = grid.DeleteUrl },
                 ["paging"] = grid.Paging,
                 ["pageSize"] = grid.PageSize,
@@ -155,7 +154,7 @@ namespace SmartStore.Web.Framework.UI
                 encoded = column.Encoded,
                 decimals,
                 dataType = GetDataType(column.MemberType),
-                editable = grid.EditMode.HasValue && column.Member != null && !column.ReadOnly && !column.IsCommandColumn,
+                editable = grid.IsEditable && column.Member != null && !column.ReadOnly && !column.IsCommandColumn,
                 editor = column.Editor ?? GetEditor(column.MemberType),
                 editorValues = column.EditorValues,
                 commands = column.IsCommandColumn

@@ -151,7 +151,7 @@ namespace SmartStore.Admin.Controllers
                 Services.CustomerActivity.InsertActivity("EditReturnRequest", T("ActivityLog.EditReturnRequest"), returnRequest.Id);
 
                 NotifySuccess(T("Admin.ReturnRequests.Updated"));
-                return continueEditing ? RedirectToAction("Edit", returnRequest.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = returnRequest.Id }) : RedirectToAction("List");
             }
 
             // If we got this far, something failed, redisplay form.
@@ -181,7 +181,7 @@ namespace SmartStore.Admin.Controllers
                 NotifySuccess(T("Admin.ReturnRequests.Notified"));
             }
 
-            return RedirectToAction("Edit", returnRequest.Id);
+            return RedirectToAction("Edit", new { id = returnRequest.Id });
         }
 
         [HttpPost, ActionName("Delete")]

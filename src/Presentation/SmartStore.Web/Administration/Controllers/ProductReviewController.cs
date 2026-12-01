@@ -153,7 +153,7 @@ namespace SmartStore.Admin.Controllers
                 _customerService.RewardPointsForProductReview(productReview.Customer, productReview.Product, productReview.IsApproved);
 
                 NotifySuccess(T("Admin.Catalog.ProductReviews.Updated"));
-                return continueEditing ? RedirectToAction("Edit", productReview.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = productReview.Id }) : RedirectToAction("List");
             }
 
             PrepareProductReviewModel(model, productReview, true, false);

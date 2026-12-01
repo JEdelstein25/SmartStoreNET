@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Routing;
 
@@ -52,14 +53,10 @@ namespace SmartStore.Web.Framework.UI
         public IList<GridColumn> Columns { get; private set; }
 
         /// <summary>
-        /// The row property that identifies a row (<c>DataKeys(keys => keys.Add(x => x.Id))</c>).
+        /// The row properties that identify a row (<c>DataKeys(keys => { keys.Add(x => x.Id); keys.Add(x => x.ParentId).RouteKey("parentId"); })</c>).
+        /// Update and delete post every key; the first one also identifies the row on the client.
         /// </summary>
-        public string DataKey { get; set; }
-
-        /// <summary>
-        /// The parameter name the key is posted as to the update and delete actions. Defaults to <see cref="DataKey"/>.
-        /// </summary>
-        public string RouteKey { get; set; }
+        public IList<GridDataKey> DataKeys { get; private set; } = new List<GridDataKey>();
 
         public string SelectUrl { get; set; }
         public string UpdateUrl { get; set; }
@@ -77,6 +74,12 @@ namespace SmartStore.Web.Framework.UI
         public bool Filtering { get; set; }
 
         public GridEditMode? EditMode { get; set; }
+
+        /// <summary>
+        /// Whether rows edit inline: set by <c>Editable()</c>, or, as in Telerik, by an Edit command.
+        /// </summary>
+        public bool IsEditable => EditMode.HasValue || Columns.Any(x => x.Commands.Any(c => c.Name == "edit"));
+
         public bool DisplayDeleteConfirmation { get; set; }
 
         /// <summary>
@@ -109,6 +112,19 @@ namespace SmartStore.Web.Framework.UI
         /// Saves page, size, sort and filter after each load and restores them on the next visit (see <see cref="GridStateInfo"/>).
         /// </summary>
         public bool PreserveState { get; set; }
+    }
+
+    public class GridDataKey
+    {
+        /// <summary>
+        /// The row property, such as <c>Id</c>.
+        /// </summary>
+        public string Name { get; set; }
+
+        /// <summary>
+        /// The parameter name the key is posted as to the update and delete actions. Defaults to <see cref="Name"/>.
+        /// </summary>
+        public string RouteKey { get; set; }
     }
 
     public class GridColumn
