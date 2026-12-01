@@ -1,0 +1,21 @@
+<Project>
+
+  <!-- MSBuild imports only the nearest Directory.Build.targets, so chain to any further up. -->
+  <PropertyGroup>
+    <_ParentDirectoryBuildTargets>$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)..'))</_ParentDirectoryBuildTargets>
+  </PropertyGroup>
+  <Import Project="$(_ParentDirectoryBuildTargets)" Condition="'$(_ParentDirectoryBuildTargets)' != '' And Exists('$(_ParentDirectoryBuildTargets)')" />
+
+  <!--
+    Web.Framework's Razor runtime compilation package turns on PreserveCompilationReferences, which copies
+    some 300 reference assemblies to refs\ in the output. PluginManager loads every *.dll in the plugin folder,
+    so a plugin must not ship them; the host compiles the views with its own references.
+    SDK-style projects only: legacy plugin projects still build with the old targets.
+  -->
+  <Target Name="SkipReferenceAssemblyCopy" AfterTargets="_ComputeReferenceAssemblies" Condition="'$(UsingMicrosoftNETSdk)' == 'true'">
+    <ItemGroup>
+      <_ReferenceOnlyAssemblies Remove="@(_ReferenceOnlyAssemblies)" />
+    </ItemGroup>
+  </Target>
+
+</Project>
