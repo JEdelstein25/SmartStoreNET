@@ -29,7 +29,7 @@
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.Name)
-				.ClientTemplate("<a href='Edit/<#= Id #>'><#= Name #></a>")
+				.ClientTemplate("<a href='Edit/<#= Id #>'><#: Name #></a>")
 				.Width("30%");
 			columns.Bound(x => x.AllowsBilling)
 					.Width("10%")

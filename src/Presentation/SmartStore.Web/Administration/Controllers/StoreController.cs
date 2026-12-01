@@ -118,8 +118,6 @@ namespace SmartStore.Admin.Controllers
 
                     PrepareStoreModel(model, x);
 
-                    model.Hosts = model.Hosts.EmptyNull().Replace(",", "<br />");
-
                     return model;
                 })
                 .ForCommand(command)
