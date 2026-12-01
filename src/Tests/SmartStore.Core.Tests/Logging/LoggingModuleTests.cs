@@ -23,7 +23,51 @@ namespace SmartStore.Core.Tests.Logging
 
         public class PropertyLoggerComponent
         {
-            public ILogger Logger { get; set; }
+            private ILogger _logger;
+
+            public int LoggerSetCount { get; private set; }
+
+            public ILogger Logger
+            {
+                get => _logger;
+                set
+                {
+                    _logger = value;
+                    LoggerSetCount++;
+                }
+            }
+        }
+
+        public class ChildCtorLoggerComponent
+        {
+            public ChildCtorLoggerComponent(ILogger logger)
+            {
+                Logger = logger;
+            }
+
+            public ILogger Logger { get; }
+        }
+
+        public class ChildPropertyLoggerComponent : PropertyLoggerComponent
+        {
+        }
+
+        // Declares its own property, so each closed type has a different PropertyInfo.
+        public class GenericPropertyLoggerComponent<T>
+        {
+            private ILogger _logger;
+
+            public int LoggerSetCount { get; private set; }
+
+            public ILogger Logger
+            {
+                get => _logger;
+                set
+                {
+                    _logger = value;
+                    LoggerSetCount++;
+                }
+            }
         }
 
         private class FakeLoggerFactory : ILoggerFactory
@@ -54,6 +98,7 @@ namespace SmartStore.Core.Tests.Logging
             builder.RegisterInstance(_loggerFactory).As<ILoggerFactory>();
             builder.RegisterType<CtorLoggerComponent>();
             builder.RegisterType<PropertyLoggerComponent>();
+            builder.RegisterGeneric(typeof(GenericPropertyLoggerComponent<>));
             _container = builder.Build();
         }
 
@@ -80,6 +125,83 @@ namespace SmartStore.Core.Tests.Logging
 
             Assert.That(component.Logger, Is.Not.Null);
             Assert.That(component.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(PropertyLoggerComponent))));
+            Assert.That(component.LoggerSetCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Injects_logger_for_own_type_into_each_closed_generic()
+        {
+            // Autofac shares one metadata dictionary across the closed registrations of an open generic.
+            _container.Resolve<GenericPropertyLoggerComponent<int>>();
+            var second = _container.Resolve<GenericPropertyLoggerComponent<string>>();
+            // Resolve the first closing again after the second one was registered.
+            var first = _container.Resolve<GenericPropertyLoggerComponent<int>>();
+
+            Assert.That(first.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(GenericPropertyLoggerComponent<int>))));
+            Assert.That(second.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(GenericPropertyLoggerComponent<string>))));
+            Assert.That(first.LoggerSetCount, Is.EqualTo(1));
+            Assert.That(second.LoggerSetCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Injects_logger_for_own_type_in_configured_child_scope()
+        {
+            using (var scope = _container.BeginLifetimeScope(b =>
+            {
+                b.RegisterType<ChildCtorLoggerComponent>();
+                b.RegisterType<ChildPropertyLoggerComponent>();
+            }))
+            {
+                // Registered in the child scope.
+                var childCtor = scope.Resolve<ChildCtorLoggerComponent>();
+                var childProp = scope.Resolve<ChildPropertyLoggerComponent>();
+
+                Assert.That(childCtor.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(ChildCtorLoggerComponent))));
+                Assert.That(childProp.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(ChildPropertyLoggerComponent))));
+                Assert.That(childProp.LoggerSetCount, Is.EqualTo(1));
+
+                // Registered in the parent, resolved through the child scope.
+                var parentCtor = scope.Resolve<CtorLoggerComponent>();
+                var parentProp = scope.Resolve<PropertyLoggerComponent>();
+
+                Assert.That(parentCtor.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(CtorLoggerComponent))));
+                Assert.That(parentProp.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(PropertyLoggerComponent))));
+                Assert.That(parentProp.LoggerSetCount, Is.EqualTo(1));
+
+                // Open generic registered in the parent, closed twice through the child scope.
+                var genericInt = scope.Resolve<GenericPropertyLoggerComponent<int>>();
+                var genericLong = scope.Resolve<GenericPropertyLoggerComponent<long>>();
+
+                Assert.That(genericInt.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(GenericPropertyLoggerComponent<int>))));
+                Assert.That(genericLong.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(GenericPropertyLoggerComponent<long>))));
+                Assert.That(genericInt.LoggerSetCount, Is.EqualTo(1));
+                Assert.That(genericLong.LoggerSetCount, Is.EqualTo(1));
+            }
+
+            // The root container still works after the child scope attached its hooks.
+            var rootProp = _container.Resolve<PropertyLoggerComponent>();
+            Assert.That(rootProp.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(PropertyLoggerComponent))));
+            Assert.That(rootProp.LoggerSetCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Injects_property_logger_once_across_nested_configured_scopes()
+        {
+            using (var outer = _container.BeginLifetimeScope(b => b.RegisterType<ChildCtorLoggerComponent>()))
+            using (var inner = outer.BeginLifetimeScope(b => b.RegisterType<ChildPropertyLoggerComponent>()))
+            {
+                var parentProp = inner.Resolve<PropertyLoggerComponent>();
+                var childProp = inner.Resolve<ChildPropertyLoggerComponent>();
+
+                Assert.That(parentProp.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(PropertyLoggerComponent))));
+                Assert.That(parentProp.LoggerSetCount, Is.EqualTo(1));
+                Assert.That(childProp.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(ChildPropertyLoggerComponent))));
+                Assert.That(childProp.LoggerSetCount, Is.EqualTo(1));
+
+                var generic = inner.Resolve<GenericPropertyLoggerComponent<int>>();
+                Assert.That(generic.Logger, Is.SameAs(_loggerFactory.GetLogger(typeof(GenericPropertyLoggerComponent<int>))));
+                Assert.That(generic.LoggerSetCount, Is.EqualTo(1));
+            }
         }
     }
 }

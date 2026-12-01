@@ -69,11 +69,6 @@ namespace SmartStore.Core.Logging
                 // Ignore components known to be without logger dependencies
                 if (!hasCtorLogger && !hasPropertyLogger)
                     return;
-
-                if (hasPropertyLogger)
-                {
-                    registration.Metadata.Add("LoggerProperties", loggerProperties);
-                }
             }
 
             if (hasCtorLogger || hasPropertyLogger)
@@ -94,6 +89,8 @@ namespace SmartStore.Core.Logging
                     if (hasPropertyLogger)
                     {
                         // Inject the contextual logger into ILogger properties of the new instance (formerly the Activating event).
+                        // The properties stay in this closure, not in registration metadata: Autofac gives every closed
+                        // registration of an open generic the same metadata dictionary.
                         pipeline.Use(PipelinePhase.Activation, MiddlewareInsertionMode.StartOfPhase, (ctx, next) =>
                         {
                             next(ctx);
@@ -101,13 +98,9 @@ namespace SmartStore.Core.Logging
                             if (ctx.NewInstanceActivated)
                             {
                                 var logger = GetLoggerFor(ctx.Registration.Activator.LimitType, ctx);
-                                var loggerProps = ctx.Registration.Metadata.Get("LoggerProperties") as FastProperty[];
-                                if (loggerProps != null)
+                                foreach (var prop in loggerProperties)
                                 {
-                                    foreach (var prop in loggerProps)
-                                    {
-                                        prop.SetValue(ctx.Instance, logger);
-                                    }
+                                    prop.SetValue(ctx.Instance, logger);
                                 }
                             }
                         });
