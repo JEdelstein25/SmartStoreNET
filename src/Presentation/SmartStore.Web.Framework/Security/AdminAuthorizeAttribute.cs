@@ -1,70 +1,47 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Security;
 
 namespace SmartStore.Web.Framework.Security
 {
+    /// <summary>
+    /// Requires the backend access permission. Without it the request is challenged, which the cookie
+    /// authentication scheme turns into a redirect to the login page (as Forms authentication did for a 401).
+    /// </summary>
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, Inherited = true, AllowMultiple = true)]
-    public class AdminAuthorizeAttribute : FilterAttribute, IAuthorizationFilter
+    public class AdminAuthorizeAttribute : Attribute, IAuthorizationFilter
     {
-        public IPermissionService PermissionService { get; set; }
-
-        private void HandleUnauthorizedRequest(AuthorizationContext filterContext)
+        private static bool IsAdminPageRequested(AuthorizationFilterContext filterContext)
         {
-            filterContext.Result = new HttpUnauthorizedResult();
-        }
-
-        private IEnumerable<AdminAuthorizeAttribute> GetAdminAuthorizeAttributes(ActionDescriptor descriptor)
-        {
-            return descriptor.GetCustomAttributes(typeof(AdminAuthorizeAttribute), true)
-                .Concat(descriptor.ControllerDescriptor.GetCustomAttributes(typeof(AdminAuthorizeAttribute), true))
-                .OfType<AdminAuthorizeAttribute>();
-        }
-
-        private bool IsAdminPageRequested(AuthorizationContext filterContext)
-        {
-            var adminAttributes = GetAdminAuthorizeAttributes(filterContext.ActionDescriptor);
-            if (adminAttributes != null && adminAttributes.Any())
+            if (filterContext.ActionDescriptor is ControllerActionDescriptor descriptor)
             {
-                return true;
+                return descriptor.MethodInfo.IsDefined(typeof(AdminAuthorizeAttribute), true)
+                    || descriptor.ControllerTypeInfo.IsDefined(typeof(AdminAuthorizeAttribute), true);
             }
 
-            return false;
+            return filterContext.ActionDescriptor.EndpointMetadata.OfType<AdminAuthorizeAttribute>().Any();
         }
 
-        public void OnAuthorization(AuthorizationContext filterContext)
+        public void OnAuthorization(AuthorizationFilterContext filterContext)
         {
             Guard.NotNull(filterContext, nameof(filterContext));
 
-            if (OutputCacheAttribute.IsChildActionCacheActive(filterContext))
+            if (IsAdminPageRequested(filterContext) && !HasAdminAccess(filterContext))
             {
-                throw new InvalidOperationException("You cannot use [AdminAuthorize] attribute when a child action cache is active.");
-            }
-
-            if (IsAdminPageRequested(filterContext))
-            {
-                if (!HasAdminAccess(filterContext))
-                {
-                    HandleUnauthorizedRequest(filterContext);
-                }
+                filterContext.Result = new ChallengeResult();
             }
         }
 
-        public virtual bool HasAdminAccess(AuthorizationContext filterContext)
+        public virtual bool HasAdminAccess(AuthorizationFilterContext filterContext)
         {
-            if (PermissionService.Authorize(Permissions.System.AccessBackend))
-            {
-                return true;
-            }
+            var permissionService = filterContext.HttpContext.RequestServices.GetRequiredService<IPermissionService>();
 
-            if (PermissionService.AuthorizeByAlias(Permissions.System.AccessBackend))
-            {
-                return true;
-            }
-
-            return false;
+            return permissionService.Authorize(Permissions.System.AccessBackend)
+                || permissionService.AuthorizeByAlias(Permissions.System.AccessBackend);
         }
     }
 }

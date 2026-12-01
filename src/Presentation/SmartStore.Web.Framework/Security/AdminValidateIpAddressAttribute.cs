@@ -1,63 +1,62 @@
-﻿using System;
-using System.Web;
-using System.Web.Mvc;
+using System;
+using System.Net;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Security;
 
 namespace SmartStore.Web.Framework.Security
 {
-    public class AdminValidateIpAddressAttribute : FilterAttribute, IAuthorizationFilter
+    /// <summary>
+    /// Redirects to the access denied page when <see cref="SecuritySettings.AdminAreaAllowedIpAddresses"/> does not contain the client's address.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = true, AllowMultiple = false)]
+    public class AdminValidateIpAddressAttribute : Attribute, IAuthorizationFilter
     {
-        public Lazy<IWebHelper> WebHelper { get; set; }
-        public Lazy<SecuritySettings> SecuritySettings { get; set; }
-
-        public virtual void OnAuthorization(AuthorizationContext filterContext)
+        public virtual void OnAuthorization(AuthorizationFilterContext filterContext)
         {
-            if (filterContext == null || filterContext.HttpContext == null)
-                return;
-
-            HttpRequestBase request = filterContext.HttpContext.Request;
-            if (request == null)
-                return;
-
-            // don't apply filter to child methods
-            if (filterContext.IsChildAction)
+            var httpContext = filterContext?.HttpContext;
+            if (httpContext == null)
                 return;
 
             // Prevent lockout
-            if (filterContext.HttpContext.Request.IsLocal)
+            if (IsLocal(httpContext.Request))
                 return;
 
-            bool ok = false;
-            var ipAddresses = SecuritySettings.Value.AdminAreaAllowedIpAddresses;
-            if (ipAddresses != null && ipAddresses.Count > 0)
+            var ipAddresses = httpContext.RequestServices.GetRequiredService<SecuritySettings>().AdminAreaAllowedIpAddresses;
+            if (ipAddresses == null || ipAddresses.Count == 0)
             {
-                var webHelper = WebHelper.Value;
-                var curIpAddress = webHelper.GetCurrentIpAddress();
-                foreach (string ip in ipAddresses)
-                    if (ip.Equals(curIpAddress, StringComparison.InvariantCultureIgnoreCase))
-                    {
-                        ok = true;
-                        break;
-                    }
-            }
-            else
-            {
-                //no restrictions
-                ok = true;
+                // No restrictions
+                return;
             }
 
-            if (!ok)
+            var webHelper = httpContext.RequestServices.GetRequiredService<IWebHelper>();
+            var curIpAddress = webHelper.GetCurrentIpAddress();
+            foreach (var ip in ipAddresses)
             {
-                //ensure that it's not 'Access denied' page
-                var webHelper = WebHelper.Value;
-                var thisPageUrl = webHelper.GetThisPageUrl(false);
-                if (!thisPageUrl.StartsWith(string.Format("{0}admin/security/accessdenied", webHelper.GetStoreLocation()), StringComparison.InvariantCultureIgnoreCase))
-                {
-                    //redirect to 'Access denied' page
-                    filterContext.Result = new RedirectResult(webHelper.GetStoreLocation() + "admin/security/accessdenied");
-                }
+                if (ip.Equals(curIpAddress, StringComparison.InvariantCultureIgnoreCase))
+                    return;
             }
+
+            // Ensure that it's not the 'Access denied' page
+            var accessDeniedUrl = webHelper.GetStoreLocation() + "admin/security/accessdenied";
+            if (!webHelper.GetThisPageUrl(false).StartsWith(accessDeniedUrl, StringComparison.InvariantCultureIgnoreCase))
+            {
+                filterContext.Result = new RedirectResult(accessDeniedUrl);
+            }
+        }
+
+        /// <summary>
+        /// Same check as the classic ASP.NET <c>HttpRequest.IsLocal</c>: the client is on loopback or on the server's own address.
+        /// </summary>
+        private static bool IsLocal(HttpRequest request)
+        {
+            var connection = request.HttpContext.Connection;
+            var remote = connection.RemoteIpAddress;
+
+            return remote != null && (IPAddress.IsLoopback(remote) || remote.Equals(connection.LocalIpAddress));
         }
     }
 }

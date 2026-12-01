@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -23,6 +24,12 @@ namespace SmartStore.Web.Framework.Security
         /// <returns>Result</returns>
         public static bool CheckPermissions(string path, bool checkRead, bool checkWrite, bool checkModify, bool checkDelete)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // No Windows ACLs: try the access itself.
+                return CheckAccess(path, checkRead, checkWrite || checkModify || checkDelete);
+            }
+
             bool flag = false;
             bool flag2 = false;
             bool flag3 = false;
@@ -35,7 +42,7 @@ namespace SmartStore.Web.Framework.Security
             System.Security.AccessControl.AuthorizationRuleCollection rules = null;
             try
             {
-                rules = Directory.GetAccessControl(path).GetAccessRules(true, true, typeof(SecurityIdentifier));
+                rules = new DirectoryInfo(path).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier));
             }
             catch
             {
@@ -146,6 +153,45 @@ namespace SmartStore.Web.Framework.Security
             return false;
         }
 
+        private static bool CheckAccess(string path, bool read, bool write)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    using (File.Open(path, FileMode.Open, write ? FileAccess.ReadWrite : FileAccess.Read, FileShare.ReadWrite))
+                    {
+                    }
+
+                    return true;
+                }
+
+                if (!Directory.Exists(path))
+                {
+                    // As on Windows: a path whose permissions cannot be read is not reported.
+                    return true;
+                }
+
+                if (read)
+                {
+                    Directory.EnumerateFileSystemEntries(path).GetEnumerator().MoveNext();
+                }
+
+                if (write)
+                {
+                    var probe = Path.Combine(path, "__permission-check-" + Guid.NewGuid().ToString("N"));
+                    File.WriteAllBytes(probe, Array.Empty<byte>());
+                    File.Delete(probe);
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
+            {
+                return false;
+            }
+        }
+
         /// <summary>
         /// Gets a list of directories (physical paths) which require write permission
         /// </summary>
@@ -162,7 +208,7 @@ namespace SmartStore.Web.Framework.Security
             dirsToCheck.Add(Path.Combine(rootDir, "content"));
             dirsToCheck.Add(Path.Combine(rootDir, "Exchange"));
             dirsToCheck.Add(Path.Combine(rootDir, "plugins"));
-            dirsToCheck.Add(Path.Combine(rootDir, "plugins\\bin"));
+            dirsToCheck.Add(Path.Combine(rootDir, "plugins", "bin"));
             return dirsToCheck;
         }
 

@@ -1,100 +1,97 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Net;
-using System.Runtime.Serialization;
-using System.Runtime.Serialization.Json;
-using System.Text;
-using System.Web;
-using System.Web.Mvc;
+using System.Net.Http;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
+using Newtonsoft.Json;
 using SmartStore.Core.Logging;
 using SmartStore.Services.Localization;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.Security
 {
+    /// <summary>
+    /// Verifies the Google reCAPTCHA response and passes the result to the action's <c>captchaValid</c> and <c>captchaError</c> parameters.
+    /// </summary>
     public class ValidateCaptchaAttribute : ActionFilterAttribute
     {
-        public ILogger Logger { get; set; } = NullLogger.Instance;
-        public Lazy<CaptchaSettings> CaptchaSettings { get; set; }
-        public Lazy<ILocalizationService> LocalizationService { get; set; }
+        private static readonly HttpClient _httpClient = new HttpClient();
 
-        public override void OnActionExecuting(ActionExecutingContext filterContext)
+        public override async Task OnActionExecutionAsync(ActionExecutingContext filterContext, ActionExecutionDelegate next)
         {
+            var services = filterContext.HttpContext.RequestServices;
+            var captchaSettings = services.GetRequiredService<CaptchaSettings>();
+            var localizationService = services.GetRequiredService<ILocalizationService>();
+            var logger = services.GetService<ILoggerFactory>()?.CreateLogger<ValidateCaptchaAttribute>() ?? NullLogger.Instance;
+
             var valid = false;
             var verify = true;
 
             try
             {
-                verify = CaptchaSettings.Value.CanDisplayCaptcha && VerifyRecaptcha(filterContext);
+                verify = captchaSettings.CanDisplayCaptcha && VerifyRecaptcha(filterContext, captchaSettings);
 
                 if (verify)
                 {
                     var verifyUrl = CommonHelper.GetAppSetting<string>("g:RecaptchaVerifyUrl");
-                    var recaptchaResponse = filterContext.HttpContext.Request.Form["g-recaptcha-response"];
+                    var request = filterContext.HttpContext.Request;
+                    string recaptchaResponse = request.HasFormContentType ? request.Form["g-recaptcha-response"].ToString() : null;
 
                     var url = "{0}?secret={1}&response={2}".FormatInvariant(
                         verifyUrl,
-                        HttpUtility.UrlEncode(CaptchaSettings.Value.ReCaptchaPrivateKey),
-                        HttpUtility.UrlEncode(recaptchaResponse)
+                        Uri.EscapeDataString(captchaSettings.ReCaptchaPrivateKey.EmptyNull()),
+                        Uri.EscapeDataString(recaptchaResponse.EmptyNull())
                     );
 
-                    using (var client = new WebClient())
-                    {
-                        var jsonResponse = client.DownloadString(url);
-                        using (var memoryStream = new MemoryStream(Encoding.Unicode.GetBytes(jsonResponse)))
-                        {
-                            var serializer = new DataContractJsonSerializer(typeof(GoogleRecaptchaApiResponse));
-                            var result = serializer.ReadObject(memoryStream) as GoogleRecaptchaApiResponse;
+                    var jsonResponse = await _httpClient.GetStringAsync(url);
+                    var result = JsonConvert.DeserializeObject<GoogleRecaptchaApiResponse>(jsonResponse);
 
-                            if (result == null)
-                            {
-                                Logger.Error(LocalizationService.Value.GetResource("Common.CaptchaUnableToVerify"));
-                            }
-                            else
-                            {
-                                if (result.ErrorCodes == null)
-                                {
-                                    valid = result.Success;
-                                }
-                                else
-                                {
-                                    // Do not log 'missing input'. Could be a regular case.
-                                    foreach (var error in result.ErrorCodes.Where(x => x.HasValue() && x != "missing-input-response"))
-                                    {
-                                        Logger.Error("Error while getting Google Recaptcha response: " + error);
-                                    }
-                                }
-                            }
+                    if (result == null)
+                    {
+                        logger.Error(localizationService.GetResource("Common.CaptchaUnableToVerify"));
+                    }
+                    else if (result.ErrorCodes == null)
+                    {
+                        valid = result.Success;
+                    }
+                    else
+                    {
+                        // Do not log 'missing input'. Could be a regular case.
+                        foreach (var error in result.ErrorCodes.Where(x => x.HasValue() && x != "missing-input-response"))
+                        {
+                            logger.Error("Error while getting Google Recaptcha response: " + error);
                         }
                     }
                 }
             }
             catch (Exception ex)
             {
-                Logger.ErrorsAll(ex);
+                logger.ErrorsAll(ex);
             }
 
             // Push the result values as parameters in our action method.
-            filterContext.ActionParameters["captchaValid"] = valid;
+            filterContext.ActionArguments["captchaValid"] = valid;
 
-            filterContext.ActionParameters["captchaError"] = !valid && verify
-                ? LocalizationService.Value.GetResource(CaptchaSettings.Value.UseInvisibleReCaptcha ? "Common.WrongInvisibleCaptcha" : "Common.WrongCaptcha")
+            filterContext.ActionArguments["captchaError"] = !valid && verify
+                ? localizationService.GetResource(captchaSettings.UseInvisibleReCaptcha ? "Common.WrongInvisibleCaptcha" : "Common.WrongCaptcha")
                 : null;
 
-            base.OnActionExecuting(filterContext);
+            await next();
         }
 
-        private bool VerifyRecaptcha(ActionExecutingContext context)
+        private static bool VerifyRecaptcha(ActionExecutingContext context, CaptchaSettings captchaSettings)
         {
             // Poor method to avoid unnecessary requests to the Google API.
-            var controller = context?.ActionDescriptor?.ControllerDescriptor?.ControllerName.EmptyNull();
-            var action = context?.ActionDescriptor?.ActionName.EmptyNull();
+            var descriptor = context.ActionDescriptor as ControllerActionDescriptor;
+            var controller = descriptor?.ControllerName.EmptyNull();
+            var action = descriptor?.ActionName.EmptyNull();
 
             if (controller == "Blog" && action == "BlogCommentAdd")
             {
-                return CaptchaSettings.Value.ShowOnBlogCommentPage;
+                return captchaSettings.ShowOnBlogCommentPage;
             }
             else if (controller == "Boards")
             {
@@ -104,7 +101,7 @@ namespace SmartStore.Web.Framework.Security
                     case "TopicEdit":
                     case "PostCreate":
                     case "PostEdit":
-                        return CaptchaSettings.Value.ShowOnForumPage;
+                        return captchaSettings.ShowOnForumPage;
                 }
             }
             else if (controller == "Customer")
@@ -112,48 +109,46 @@ namespace SmartStore.Web.Framework.Security
                 switch (action)
                 {
                     case "Login":
-                        return CaptchaSettings.Value.ShowOnLoginPage;
+                        return captchaSettings.ShowOnLoginPage;
                     case "Register":
-                        return CaptchaSettings.Value.ShowOnRegistrationPage;
+                        return captchaSettings.ShowOnRegistrationPage;
                 }
             }
             else if (controller == "Home" && action == "ContactUsSend")
             {
-                return CaptchaSettings.Value.ShowOnContactUsPage;
+                return captchaSettings.ShowOnContactUsPage;
             }
             else if (controller == "News" && action == "NewsCommentAdd")
             {
-                return CaptchaSettings.Value.ShowOnNewsCommentPage;
+                return captchaSettings.ShowOnNewsCommentPage;
             }
             else if (controller == "Product")
             {
                 switch (action)
                 {
                     case "ReviewsAdd":
-                        return CaptchaSettings.Value.ShowOnProductReviewPage;
+                        return captchaSettings.ShowOnProductReviewPage;
                     case "AskQuestionSend":
-                        return CaptchaSettings.Value.ShowOnAskQuestionPage;
+                        return captchaSettings.ShowOnAskQuestionPage;
                     case "EmailAFriendSend":
-                        return CaptchaSettings.Value.ShowOnEmailProductToFriendPage;
+                        return captchaSettings.ShowOnEmailProductToFriendPage;
                 }
             }
             else if (controller == "ShoppingCart" && action == "EmailWishlistSend")
             {
-                return CaptchaSettings.Value.ShowOnEmailWishlistToFriendPage;
+                return captchaSettings.ShowOnEmailWishlistToFriendPage;
             }
 
             return true;
         }
     }
 
-
-    [DataContract]
     public class GoogleRecaptchaApiResponse
     {
-        [DataMember(Name = "success")]
+        [JsonProperty("success")]
         public bool Success { get; set; }
 
-        [DataMember(Name = "error-codes")]
+        [JsonProperty("error-codes")]
         public List<string> ErrorCodes { get; set; }
     }
 }

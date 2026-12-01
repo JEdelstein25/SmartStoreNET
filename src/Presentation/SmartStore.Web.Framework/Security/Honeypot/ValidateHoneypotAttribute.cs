@@ -1,37 +1,31 @@
-﻿using System;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Security;
-using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 
 namespace SmartStore.Web.Framework.Security
 {
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = true, AllowMultiple = true)]
-    public class ValidateHoneypotAttribute : FilterAttribute, IAuthorizationFilter
+    public class ValidateHoneypotAttribute : Attribute, IAuthorizationFilter
     {
-        public ValidateHoneypotAttribute()
+        public void OnAuthorization(AuthorizationFilterContext filterContext)
         {
-            Logger = NullLogger.Instance;
-        }
+            var services = filterContext.HttpContext.RequestServices;
 
-        public SecuritySettings SecuritySettings { get; set; }
-        public ILogger Logger { get; set; }
-        public Localizer T { get; set; }
-        public Lazy<IWebHelper> WebHelper { get; set; }
-
-        public void OnAuthorization(AuthorizationContext filterContext)
-        {
-            if (!SecuritySettings.EnableHoneypotProtection)
+            if (!services.GetRequiredService<SecuritySettings>().EnableHoneypotProtection)
                 return;
 
             var isBot = Honeypot.IsBot(filterContext.HttpContext);
             if (!isBot)
                 return;
 
-            Logger.Warn("Honeypot detected a bot and rejected the request.");
+            var logger = services.GetService<ILoggerFactory>()?.CreateLogger<ValidateHoneypotAttribute>() ?? NullLogger.Instance;
+            logger.Warn("Honeypot detected a bot and rejected the request.");
 
-            var redirectUrl = WebHelper.Value.GetThisPageUrl(true);
+            var redirectUrl = services.GetRequiredService<IWebHelper>().GetThisPageUrl(true);
             filterContext.Result = new RedirectResult(redirectUrl);
         }
     }
