@@ -1,4 +1,4 @@
-﻿@model NewsItemListModel
+@model NewsItemListModel
 @using SmartStore.Web.Models.News;
 @using SmartStore.Web.Framework.UI;
 @using SmartStore.Core.Domain.Seo;
@@ -12,7 +12,7 @@
     var canonicalUrlsEnabled = EngineContext.Current.Resolve<SeoSettings>().CanonicalUrlsEnabled;
     if (canonicalUrlsEnabled)
     {
-        var newsUrl = Url.RouteUrl("NewsArchive", null, this.Request.Url.Scheme);
+        var newsUrl = Url.RouteUrl("NewsArchive", null, Context.Request.Scheme);
         Html.AddCanonicalUrlParts(newsUrl);
     }
 }

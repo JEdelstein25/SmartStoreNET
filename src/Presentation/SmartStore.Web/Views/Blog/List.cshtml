@@ -1,4 +1,4 @@
-﻿@model BlogPostListModel
+@model BlogPostListModel
 @using SmartStore.Web.Models.Blogs;
 @using SmartStore.Web.Framework.UI;
 
@@ -47,37 +47,6 @@
         @{ Html.RenderWidget("bloglist_page_after_posts"); }
     </div>
 </div>
-
-@helper RenderTags(BlogPostModel item)
-{
-    if (item.Tags.Count > 0 && item.DisplayTagsInPreview)
-    {
-        <div class="blogpost-tags-overlay mb-3 mb-md-0 p-2">
-            @for (int i = 0, length = item.Tags.Count; i < length; i++)
-            {
-                var tag = item.Tags[i];
-                var tagClasses = "blogpost-tag badge p-1 {0}".FormatWith(item.SectionBg.HasValue() && item.SectionBg.Equals("primary") && !item.HasBgImage ? "badge-secondary" : "badge-primary");
-
-                <a class="@tagClasses" href="@Url.RouteUrl("BlogByTag", new { tag = tag.SeName })">@tag.Name</a>
-            }
-        </div>
-    }
-}
-
-@helper RenderComments(BlogPostModel item)
-{
-    if (item.Comments.AllowComments)
-    {
-        <div class="comments-overlay">
-            <a class="fs-xs m-2 btn btn-secondary btn-circle@(item.Comments.NumberOfComments > 0 ? " vivid" : "")"
-               href="@Url.RouteUrl("BlogPost", new { SeName = item.SeName })"
-               title="@string.Format(@T("Blog.CommentsLink").Text, item.Comments.NumberOfComments)">
-                <span class="blogpost-comments-icon fa fa-comment-alt pr-1"></span>
-                <span class="blogpost-comments-count">@item.Comments.NumberOfComments</span>
-            </a>
-        </div>
-    }
-}
 
 <script>
     $(function () {
