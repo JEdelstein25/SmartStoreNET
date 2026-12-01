@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Net.Http;
 using Autofac;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -92,6 +93,18 @@ namespace SmartStore.Web.Framework.Tests
                 Is.SameAs(scope2.ServiceProvider.GetRequiredService<WebApiCachingUserData>()));
             Assert.That(scope1.ServiceProvider.GetRequiredService<WebApiCachingControllingData>(),
                 Is.SameAs(scope2.ServiceProvider.GetRequiredService<WebApiCachingControllingData>()));
+        }
+
+        [Test]
+        public void Resolves_http_client_factory()
+        {
+            using var scope = _app.Services.CreateScope();
+
+            var factory = scope.ServiceProvider.GetRequiredService<IHttpClientFactory>();
+
+            Assert.That(factory, Is.SameAs(_app.Services.GetRequiredService<IHttpClientFactory>()));
+            using var client = factory.CreateClient();
+            Assert.That(client, Is.Not.Null);
         }
 
         [Test]
