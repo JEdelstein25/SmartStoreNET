@@ -1,9 +1,9 @@
-﻿using System.Net;
-using System.Web.Http;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Services.Seo;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.OData
 {
@@ -12,43 +12,43 @@ namespace SmartStore.WebApi.Controllers.OData
     public class UrlRecordsController : WebApiEntityController<UrlRecord, IUrlRecordService>
     {
         [WebApiQueryable]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Post()
+        public IActionResult Post()
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Put()
+        public IActionResult Put(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
         [WebApiQueryable]
-        public IHttpActionResult Patch()
+        public IActionResult Patch(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        public IHttpActionResult Delete()
+        public IActionResult Delete(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode(StatusCodes.Status403Forbidden);
         }
     }
 }
