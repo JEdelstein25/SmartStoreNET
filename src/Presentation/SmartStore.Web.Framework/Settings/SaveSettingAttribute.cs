@@ -1,13 +1,18 @@
-﻿using System;
-using System.Linq;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace SmartStore.Web.Framework.Settings
 {
+    /// <summary>
+    /// Loads the action's <see cref="Core.Configuration.ISettings"/> parameters like <see cref="LoadSettingAttribute"/>,
+    /// and saves them for the active store scope after the action ran, honoring the posted "override for store" checkboxes.
+    /// </summary>
     [AttributeUsage(AttributeTargets.Method, Inherited = false, AllowMultiple = false)]
     public sealed class SaveSettingAttribute : LoadSettingAttribute
     {
-        private FormCollection _form;
+        private IFormCollection _form;
         private IDisposable _settingsWriteBatch;
 
         public SaveSettingAttribute()
@@ -24,41 +29,34 @@ namespace SmartStore.Web.Framework.Settings
         {
             base.OnActionExecuting(filterContext);
 
-            if (!filterContext.Controller.ViewData.ModelState.IsValid)
+            if (!filterContext.ModelState.IsValid)
             {
                 return;
             }
 
-            // Find the required FormCollection parameter in ActionDescriptor.GetParameters()
-            var formParam = FindActionParameters<FormCollection>(filterContext.ActionDescriptor, requireDefaultConstructor: false, throwIfNotFound: false).FirstOrDefault();
-            _form = formParam != null
-                ? (FormCollection)filterContext.ActionParameters[formParam.ParameterName]
-                : BindFormCollection(filterContext.Controller.ControllerContext);
-
+            var request = filterContext.HttpContext.Request;
+            _form = request.HasFormContentType ? request.Form : FormCollection.Empty;
 
             _settingsWriteBatch = Services.Settings.BeginScope();
         }
 
         public override void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            if (filterContext.Controller.ViewData.ModelState.IsValid)
+            if (filterContext.ModelState.IsValid)
             {
-                var updateSettings = true;
-                var redirectResult = filterContext.Result as RedirectToRouteResult;
-                if (redirectResult != null)
+                var (controllerName, areaName) = filterContext.Result switch
                 {
-                    var controllerName = redirectResult.RouteValues["controller"] as string;
-                    var areaName = redirectResult.RouteValues["area"] as string;
-                    if (controllerName.IsCaseInsensitiveEqual("security") && areaName.IsCaseInsensitiveEqual("admin"))
-                    {
-                        // Insufficient permission. We must not save because the action did not run.
-                        updateSettings = false;
-                    }
-                }
+                    RedirectToRouteResult x => (x.RouteValues?["controller"] as string, x.RouteValues?["area"] as string),
+                    RedirectToActionResult x => (x.ControllerName, x.RouteValues?["area"] as string),
+                    _ => (null, null)
+                };
+
+                // Insufficient permission. We must not save because the action did not run.
+                var updateSettings = !(controllerName.IsCaseInsensitiveEqual("security") && areaName.IsCaseInsensitiveEqual("admin"));
 
                 if (updateSettings)
                 {
-                    var settingHelper = new StoreDependingSettingHelper(filterContext.Controller.ViewData);
+                    var settingHelper = new StoreDependingSettingHelper((filterContext.Controller as Controller)?.ViewData);
 
                     foreach (var param in _settingParams)
                     {
@@ -74,20 +72,6 @@ namespace SmartStore.Web.Framework.Settings
             }
 
             base.OnActionExecuted(filterContext);
-        }
-
-        private FormCollection BindFormCollection(ControllerContext controllerContext)
-        {
-            var bindingContext = new ModelBindingContext
-            {
-                ModelMetadata = ModelMetadataProviders.Current.GetMetadataForType(null, typeof(FormCollection)),
-                ModelState = controllerContext.Controller.ViewData.ModelState,
-                ValueProvider = controllerContext.Controller.ValueProvider
-            };
-
-            var modelBinder = ModelBinders.Binders.GetBinder(typeof(FormCollection));
-
-            return (FormCollection)modelBinder.BindModel(controllerContext, bindingContext);
         }
     }
 }

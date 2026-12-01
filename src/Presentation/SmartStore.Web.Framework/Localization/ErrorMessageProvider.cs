@@ -1,77 +1,42 @@
-﻿using System;
+using System;
 using System.Globalization;
-using System.Web.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
 namespace SmartStore.Web.Framework.Localization
 {
-    public class ErrorMessageProvider
+    /// <summary>
+    /// Localizes MVC's model binding error messages (a value that cannot be converted, a missing value)
+    /// with the <c>PropertyValueInvalid</c> and <c>PropertyValueRequired</c> resources, such as those in SmartStore.Web's MvcLocalization.resx.
+    /// </summary>
+    public static class ErrorMessageProvider
     {
-        private static string _resourceClassKey;
-
-        public static void SetResourceClassKey(string resourceClassKey)
+        /// <param name="messageProvider"><c>MvcOptions.ModelBindingMessageProvider</c>.</param>
+        /// <param name="getResource">Returns the resource for a name in the current UI culture, or <c>null</c> to keep MVC's message.</param>
+        public static void Configure(DefaultModelBindingMessageProvider messageProvider, Func<string, string> getResource)
         {
-            if (resourceClassKey == null)
-            {
-                throw new ArgumentNullException("resourceClassKey");
-            }
+            Guard.NotNull(messageProvider, nameof(messageProvider));
+            Guard.NotNull(getResource, nameof(getResource));
 
-            _resourceClassKey = resourceClassKey;
+            var invalid = messageProvider.AttemptedValueIsInvalidAccessor;
+            messageProvider.SetAttemptedValueIsInvalidAccessor((value, displayName) =>
+                Format(getResource("PropertyValueInvalid"), value, displayName) ?? invalid(value, displayName));
 
-            ModelBinderErrorMessageProviders.ValueRequiredErrorMessageProvider = ErrorMessageProvider.DefaultValueRequiredErrorMessageProvider;
-            ModelBinderErrorMessageProviders.TypeConversionErrorMessageProvider = ErrorMessageProvider.DefaultTypeConversionErrorMessageProvider;
+            var nonPropertyInvalid = messageProvider.NonPropertyAttemptedValueIsInvalidAccessor;
+            messageProvider.SetNonPropertyAttemptedValueIsInvalidAccessor(value =>
+                Format(getResource("PropertyValueInvalid"), value, string.Empty) ?? nonPropertyInvalid(value));
+
+            var required = messageProvider.ValueMustNotBeNullAccessor;
+            messageProvider.SetValueMustNotBeNullAccessor(value =>
+                Format(getResource("PropertyValueRequired"), value, string.Empty) ?? required(value));
+
+            var missing = messageProvider.MissingKeyOrValueAccessor;
+            messageProvider.SetMissingKeyOrValueAccessor(() =>
+                Format(getResource("PropertyValueRequired"), null, string.Empty) ?? missing());
         }
 
-        private static string DefaultTypeConversionErrorMessageProvider(ModelBindingExecutionContext modelBindingExecutionContext, ModelMetadata modelMetadata, object incomingValue)
+        private static string Format(string resource, object incomingValue, string displayName)
         {
-            return GetResourceCommon(modelBindingExecutionContext, modelMetadata, incomingValue, new Func<ModelBindingExecutionContext, string>(GetValueInvalidResource));
-        }
-
-        private static string DefaultValueRequiredErrorMessageProvider(ModelBindingExecutionContext modelBindingExecutionContext, ModelMetadata modelMetadata, object incomingValue)
-        {
-            return GetResourceCommon(modelBindingExecutionContext, modelMetadata, incomingValue, new Func<ModelBindingExecutionContext, string>(GetValueRequiredResource));
-        }
-
-        private static string GetResourceCommon(ModelBindingExecutionContext modelBindingExecutionContext, ModelMetadata modelMetadata, object incomingValue,
-            Func<ModelBindingExecutionContext, string> resourceAccessor)
-        {
-            string displayName = modelMetadata.GetDisplayName();
-            string str = resourceAccessor(modelBindingExecutionContext);
-            object[] objArray = new object[2];
-
-            objArray[0] = incomingValue;
-            objArray[1] = displayName;
-
-            string str1 = string.Format(CultureInfo.CurrentCulture, str, objArray);
-            return str1;
-        }
-
-        private static string GetUserResourceString(ModelBindingExecutionContext modelBindingExecutionContext, string resourceName, string resourceClassKey)
-        {
-            if (string.IsNullOrEmpty(resourceClassKey) || modelBindingExecutionContext == null || modelBindingExecutionContext.HttpContext == null)
-            {
-                return null;
-            }
-            else
-            {
-                return modelBindingExecutionContext.HttpContext.GetGlobalResourceObject(resourceClassKey, resourceName, CultureInfo.CurrentUICulture) as string;
-            }
-        }
-
-        private static string GetUserResourceString(ModelBindingExecutionContext modelBindingExecutionContext, string resourceName)
-        {
-            return GetUserResourceString(modelBindingExecutionContext, resourceName, _resourceClassKey);
-        }
-
-        private static string GetValueInvalidResource(ModelBindingExecutionContext modelBindingExecutionContext)
-        {
-            string userResourceString = GetUserResourceString(modelBindingExecutionContext, "PropertyValueInvalid");
-            return userResourceString;
-        }
-
-        private static string GetValueRequiredResource(ModelBindingExecutionContext modelBindingExecutionContext)
-        {
-            string userResourceString = GetUserResourceString(modelBindingExecutionContext, "PropertyValueRequired");
-            return userResourceString;
+            return resource == null ? null : string.Format(CultureInfo.CurrentCulture, resource, incomingValue, displayName);
         }
     }
 }

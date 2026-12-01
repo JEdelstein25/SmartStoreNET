@@ -1,41 +1,37 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Threading;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Utilities.ObjectPools;
-using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Localization
 {
     /// <summary>
     /// Attribute which determines and sets working culture and globalization scripts
     /// </summary>
-    public class SetWorkingCultureAttribute : FilterAttribute, IAuthorizationFilter, IActionFilter
+    public class SetWorkingCultureAttribute : Attribute, IAuthorizationFilter, IActionFilter, IOrderedFilter
     {
         // DIN 5008.
         private static string[] _deMonthAbbreviations = new[] { "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sept.", "Okt.", "Nov.", "Dez.", "" };
 
-        public Lazy<IWorkContext> WorkContext { get; set; }
-        public Lazy<IPageAssetsBuilder> AssetBuilder { get; set; }
+        public int Order { get; set; }
 
-        public void OnAuthorization(AuthorizationContext filterContext)
+        public void OnAuthorization(AuthorizationFilterContext filterContext)
         {
-            var request = filterContext?.HttpContext?.Request;
-            if (request == null)
-                return;
-
-            if (filterContext.IsChildAction)
+            var httpContext = filterContext?.HttpContext;
+            if (httpContext?.Request == null)
                 return;
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
-            var workContext = WorkContext.Value;
+            var workContext = httpContext.RequestServices.GetRequiredService<IWorkContext>();
             var language = workContext.WorkingLanguage;
 
             var culture = workContext.CurrentCustomer != null && language != null
@@ -47,8 +43,8 @@ namespace SmartStore.Web.Framework.Localization
                 culture.DateTimeFormat.AbbreviatedMonthNames = culture.DateTimeFormat.AbbreviatedMonthGenitiveNames = _deMonthAbbreviations;
             }
 
-            Thread.CurrentThread.CurrentCulture = culture;
-            Thread.CurrentThread.CurrentUICulture = culture;
+            CultureInfo.CurrentCulture = culture;
+            CultureInfo.CurrentUICulture = culture;
         }
 
         public void OnActionExecuting(ActionExecutingContext filterContext)
@@ -57,21 +53,18 @@ namespace SmartStore.Web.Framework.Localization
 
         public void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            if (filterContext.IsChildAction)
-                return;
-
             if (!DataSettings.DatabaseIsInstalled())
                 return;
 
             if (!(filterContext.Result is ViewResult))
                 return;
 
-            var culture = Thread.CurrentThread.CurrentUICulture;
+            var culture = CultureInfo.CurrentUICulture;
             if (culture.Name == "en-US")
                 return;
 
-            var builder = AssetBuilder.Value;
-            var json = CreateCultureJson(culture);
+            var workContext = filterContext.HttpContext.RequestServices.GetRequiredService<IWorkContext>();
+            var json = CreateCultureJson(culture, workContext.WorkingLanguage?.Rtl);
 
             var sb = PooledStringBuilder.Rent();
             sb.Append("<script>");
@@ -82,10 +75,15 @@ namespace SmartStore.Web.Framework.Localization
 
             var script = sb.ToStringAndReturn();
 
-            builder.AppendCustomHeadParts(script);
+            // #156 (UI/IPageAssetsBuilder.cs): restore once IPageAssetsBuilder compiles.
+            // filterContext.HttpContext.RequestServices.GetRequiredService<IPageAssetsBuilder>().AppendCustomHeadParts(script);
         }
 
-        private string CreateCultureJson(CultureInfo ci)
+        /// <summary>
+        /// Creates the culture data that <c>SmartStore.globalization</c> reads in the browser.
+        /// </summary>
+        /// <param name="isRtl">The RTL property of the working language, which wins over the culture's.</param>
+        public static string CreateCultureJson(CultureInfo ci, bool? isRtl = null)
         {
             var nf = ci.NumberFormat;
             var df = ci.DateTimeFormat;
@@ -95,14 +93,15 @@ namespace SmartStore.Web.Framework.Localization
                 { "name", ci.Name },
                 { "englishName", ci.EnglishName },
                 { "nativeName", ci.NativeName },
-                { "isRTL", WorkContext.Value.WorkingLanguage?.Rtl ?? ci.TextInfo.IsRightToLeft }, // favor RTL property of Language
+                { "isRTL", isRtl ?? ci.TextInfo.IsRightToLeft }, // favor RTL property of Language
 				{ "language", ci.TwoLetterISOLanguageName },
                 { "numberFormat", new Dictionary<string, object>
                 {
                     { ",", nf.NumberGroupSeparator },
                     { ".", nf.NumberDecimalSeparator },
                     { "pattern", new[] { nf.NumberNegativePattern } },
-                    { "decimals", nf.NumberDecimalDigits },
+                    // ICU reports 3 number decimal digits for en-US and de-DE; the client formats numbers with 2 as on .NET Framework (risk #190).
+                    { "decimals", 2 },
                     { "groupSizes", nf.NumberGroupSizes },
                     { "+", nf.PositiveSign },
                     { "-", nf.NegativeSign },

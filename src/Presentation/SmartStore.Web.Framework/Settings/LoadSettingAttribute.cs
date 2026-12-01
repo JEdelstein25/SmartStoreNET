@@ -1,16 +1,25 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Configuration;
 using SmartStore.Services;
-using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Settings
 {
+    /// <summary>
+    /// Loads the action's <see cref="ISettings"/> parameters for the active store scope, and marks the settings
+    /// that the store overrides in the view's <see cref="StoreDependingSettingData"/>.
+    /// </summary>
+    /// <remarks>
+    /// MVC creates one copy of the attribute per request (<see cref="IFilterFactory"/>), so the fields hold that request's state.
+    /// </remarks>
     [AttributeUsage(AttributeTargets.Method, Inherited = false, AllowMultiple = false)]
-    public class LoadSettingAttribute : FilterAttribute, IActionFilter
+    public class LoadSettingAttribute : Attribute, IActionFilter, IFilterFactory, IOrderedFilter
     {
         public sealed class SettingParam
         {
@@ -33,28 +42,38 @@ namespace SmartStore.Web.Framework.Settings
 
         public bool UpdateParameterFromStore { get; set; }
         public bool IsRootedModel { get; set; }
+        public int Order { get; set; }
         public ICommonServices Services { get; set; }
+
+        bool IFilterFactory.IsReusable => false;
+
+        IFilterMetadata IFilterFactory.CreateInstance(IServiceProvider serviceProvider)
+        {
+            var filter = (LoadSettingAttribute)MemberwiseClone();
+            filter.Services = serviceProvider.GetRequiredService<ICommonServices>();
+            return filter;
+        }
 
         public virtual void OnActionExecuting(ActionExecutingContext filterContext)
         {
             // Get the current configured store id
-            _storeId = filterContext.Controller.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
-            Func<ParameterDescriptor, bool> predicate = (x) => new[] { "storescope", "storeid" }.Contains(x.ParameterName, StringComparer.OrdinalIgnoreCase);
+            _storeId = StoreDependingSettingHelper.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
+            Func<ParameterDescriptor, bool> predicate = (x) => new[] { "storescope", "storeid" }.Contains(x.Name, StringComparer.OrdinalIgnoreCase);
             var storeScopeParam = FindActionParameters<int>(filterContext.ActionDescriptor, false, false, predicate).FirstOrDefault();
             if (storeScopeParam != null)
             {
                 // We found an action param named storeScope with type int. Assign our storeId to it.
-                filterContext.ActionParameters[storeScopeParam.ParameterName] = _storeId;
+                filterContext.ActionArguments[storeScopeParam.Name] = _storeId;
             }
 
-            // Find the required ISettings concrete types in ActionDescriptor.GetParameters()
+            // Find the required ISettings concrete types in the action's parameters
             _settingParams = FindActionParameters<ISettings>(filterContext.ActionDescriptor)
                 .Select(x =>
                 {
                     // Load settings for the settings type obtained with FindActionParameters<ISettings>()
                     var settings = UpdateParameterFromStore
                         ? Services.Settings.LoadSetting(x.ParameterType, _storeId)
-                        : filterContext.ActionParameters[x.ParameterName] as ISettings;
+                        : filterContext.ActionArguments.TryGetValue(x.Name, out var arg) ? arg as ISettings : null;
 
                     if (settings == null)
                     {
@@ -64,7 +83,7 @@ namespace SmartStore.Web.Framework.Settings
                     // Replace settings from action parameters with our loaded settings
                     if (UpdateParameterFromStore)
                     {
-                        filterContext.ActionParameters[x.ParameterName] = settings;
+                        filterContext.ActionArguments[x.Name] = settings;
                     }
 
                     return new SettingParam
@@ -78,41 +97,41 @@ namespace SmartStore.Web.Framework.Settings
 
         public virtual void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            var viewResult = filterContext.Result as ViewResultBase;
-
-            if (viewResult != null)
+            var (model, viewData) = filterContext.Result switch
             {
-                var model = viewResult.Model;
+                ViewResult x => (x.Model, x.ViewData),
+                PartialViewResult x => (x.Model, x.ViewData),
+                _ => (null, null)
+            };
 
-                if (model == null)
-                {
-                    // Nothing to override. E.g. insufficient permission.
-                    return;
-                }
+            if (model == null)
+            {
+                // Nothing to override. E.g. insufficient permission.
+                return;
+            }
 
-                var modelType = model.GetType();
-                var settingsHelper = new StoreDependingSettingHelper(filterContext.Controller.ViewData);
+            var modelType = model.GetType();
+            var settingsHelper = new StoreDependingSettingHelper(viewData);
+            if (IsRootedModel)
+            {
+                settingsHelper.CreateViewDataObject(_storeId);
+            }
+
+            foreach (var param in _settingParams)
+            {
+                var settingInstance = param.Instance;
+                var modelInstance = model;
+
                 if (IsRootedModel)
                 {
-                    settingsHelper.CreateViewDataObject(_storeId);
-                }
-
-                foreach (var param in _settingParams)
-                {
-                    var settingInstance = param.Instance;
-                    var modelInstance = model;
-                    
-                    if (IsRootedModel)
+                    modelInstance = modelType.GetProperty(settingInstance.GetType().Name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)?.GetValue(model);
+                    if (modelInstance == null)
                     {
-                        modelInstance = modelType.GetProperty(settingInstance.GetType().Name, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)?.GetValue(model);
-                        if (modelInstance == null)
-                        {
-                            continue;
-                        }
+                        continue;
                     }
-
-                    settingsHelper.GetOverrideKeys(settingInstance, modelInstance, _storeId, Services.Settings, !IsRootedModel);
                 }
+
+                settingsHelper.GetOverrideKeys(settingInstance, modelInstance, _storeId, Services.Settings, !IsRootedModel);
             }
         }
 
@@ -126,8 +145,7 @@ namespace SmartStore.Web.Framework.Settings
 
             var t = typeof(T);
 
-            var query = actionDescriptor
-                .GetParameters()
+            var query = actionDescriptor.Parameters
                 .Where(x => t.IsAssignableFrom(x.ParameterType));
 
             if (predicate != null)
@@ -147,7 +165,7 @@ namespace SmartStore.Web.Framework.Settings
                 {
                     if (!param.ParameterType.HasDefaultConstructor())
                     {
-                        throw new InvalidOperationException($"The parameter '{param.ParameterName}' must have a default parameterless constructor.");
+                        throw new InvalidOperationException($"The parameter '{param.Name}' must have a default parameterless constructor.");
                     }
                 }
             }

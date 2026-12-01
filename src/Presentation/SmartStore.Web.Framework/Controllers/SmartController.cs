@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -12,9 +12,8 @@ namespace SmartStore.Web.Framework.Controllers
 {
     /// <remarks>
     /// <see cref="JsonNetAttribute"/> has order -1 so that it replaces a <see cref="JsonResult"/> after every other action filter ran.
-    /// <see cref="HandleExceptionFilter"/> is added to every SmartController by <see cref="SmartMvcOptionsSetup"/>.
+    /// <see cref="HandleExceptionFilter"/> and <see cref="Localization.SetWorkingCultureAttribute"/> (order 2) are added to every SmartController by <see cref="SmartMvcOptionsSetup"/>.
     /// </remarks>
-    // #152: [SetWorkingCulture(Order = 2)] (Localization/).
     [JsonNet(Order = -1)] // Run first (OnActionExecuted)
     [Notify(Order = 1000)] // Run last (OnResultExecuting)
     public abstract partial class SmartController : Controller

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using SmartStore.Core.Data;
 using SmartStore.Core.Events;
 using SmartStore.Web.Framework.Controllers;
+using SmartStore.Web.Framework.Localization;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -36,6 +37,7 @@ namespace SmartStore.Web.Framework.Filters
             var controllerFilters = new ControllerFilterConvention()
                 // As MVC 5: exception filter for SmartController, and its OnActionExecuted runs first (innermost).
                 .Add<SmartController, HandleExceptionFilter>(int.MaxValue)
+                .Add<SmartController, SetWorkingCultureAttribute>(2)
                 .Add<PublicControllerBase, CookieConsentFilter>();
             // #157: .Add<SmartController, MenuActionFilter>().Add<SmartController, MenuResultFilter>() (UI/Menus).
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -526,10 +526,9 @@ namespace SmartStore.Web.Framework
             // #120: builder.RegisterType<TelerikLocalizationServiceFactory>().As<Telerik.Web.Mvc.Infrastructure.ILocalizationServiceFactory>().InstancePerLifetimeScope();
             builder.RegisterType<LocalizationService>().As<ILocalizationService>().InstancePerLifetimeScope();
 
-            // #152 (Localization/Text.cs). The T property injection below starts working once these are registered.
-            // builder.RegisterType<Text>().As<IText>().InstancePerLifetimeScope();
-            // builder.Register<Localizer>(c => c.Resolve<IText>().Get).InstancePerLifetimeScope();
-            // builder.Register<LocalizerEx>(c => c.Resolve<IText>().GetEx).InstancePerLifetimeScope();
+            builder.RegisterType<Localization.Text>().As<Localization.IText>().InstancePerLifetimeScope();
+            builder.Register<Localizer>(c => c.Resolve<Localization.IText>().Get).InstancePerLifetimeScope();
+            builder.Register<LocalizerEx>(c => c.Resolve<Localization.IText>().GetEx).InstancePerLifetimeScope();
 
             builder.RegisterType<LocalizationFileResolver>().As<ILocalizationFileResolver>().InstancePerLifetimeScope();
             builder.RegisterType<LocalizedEntityService>().As<ILocalizedEntityService>().InstancePerLifetimeScope();
@@ -712,8 +711,9 @@ namespace SmartStore.Web.Framework
             builder.RegisterType<SmartMvcOptionsSetup>().As<IConfigureOptions<MvcOptions>>().SingleInstance();
             builder.RegisterType<HandleExceptionFilter>().InstancePerLifetimeScope();
             builder.RegisterType<CookieConsentFilter>().InstancePerLifetimeScope();
+            builder.RegisterType<Localization.SetWorkingCultureAttribute>().InstancePerLifetimeScope();
 
-            // The MVC 5 model binders are replaced by #152's binder provider.
+            // The MVC 5 model binders are replaced by SmartModelBinderProvider (AddSmartModelBinding on the MVC builder).
             // #151: builder.RegisterType<RoutePublisher>().As<IRoutePublisher>().SingleInstance();
             // #155: builder.RegisterType<BundlePublisher>().As<IBundlePublisher>().SingleInstance();
             // #155: builder.RegisterType<BundleBuilder>().As<IBundleBuilder>().InstancePerLifetimeScope();

@@ -13,21 +13,18 @@
     <Compile Remove="Bundling/**" />
     <!-- Events/TabStripCreated.cs needs TabFactory (UI components, #156). -->
     <Compile Remove="Events/**" />
-    <!-- Extensions that wait on other tasks: IText (#152), HtmlHelper (#156), PluginMediator (#158), session (#183), Telerik (#120). -->
-    <Compile Remove="Extensions/DateTimeExtensions.cs" />
+    <!-- Extensions that wait on other tasks: HtmlHelper (#156), PluginMediator (#158), session (#183), Telerik (#120). -->
     <Compile Remove="Extensions/HtmlExtensions.cs" />
     <Compile Remove="Extensions/HtmlSelectListExtensions.cs" />
     <Compile Remove="Extensions/TelerikExtensions.cs" />
-    <Compile Remove="Localization/**" />
-    <!-- Modelling/Results is ported (#149); the rest of Modelling waits on model binding (#152). -->
-    <Compile Remove="Modelling/*.cs" />
-    <!-- Pdf/PdfReceiptHeaderFooterModel.cs derives from ModelBase (Modelling, #152). -->
-    <Compile Remove="Pdf/PdfReceiptHeaderFooterModel.cs" />
+    <!-- Localized routes and the language SEO code filter: routing (#151). Telerik localization: grid (#120). -->
+    <Compile Remove="Localization/LanguageSeoCodeAttribute.cs" />
+    <Compile Remove="Localization/LocalizedRoute*.cs" />
+    <Compile Remove="Localization/TelerikLocalizationService*.cs" />
     <Compile Remove="Plugins/**" />
     <Compile Remove="Routing/**" />
     <Compile Remove="Security/**" />
     <Compile Remove="Seo/**" />
-    <Compile Remove="Settings/**" />
     <!-- Theming: assets and CSS handler (#155), HTML helpers (#156), and the virtual files the assets use (#155). -->
     <Compile Remove="Theming/Assets/**" />
     <Compile Remove="Theming/CssHttpHandler.cs" />
@@ -35,7 +32,6 @@
     <Compile Remove="Theming/ThemeVarsVirtualFile.cs" />
     <Compile Remove="Theming/IFileDependencyProvider.cs" />
     <Compile Remove="UI/**" />
-    <Compile Remove="Validators/**" />
     <Compile Remove="SmartUrlRoutingModule.cs" />
     <Compile Remove="WebApi/Caching/**" />
     <Compile Remove="WebApi/Extensions/**" />

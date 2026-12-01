@@ -1,31 +1,30 @@
-﻿using System.Globalization;
-using System.Web.Hosting;
+using System.Globalization;
 using FluentValidation.Resources;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
-using SmartStore.Core.Infrastructure;
-using SmartStore.Services;
+using SmartStore.Services.Localization;
 
 namespace SmartStore.Web.Framework.Validators
 {
+    /// <summary>
+    /// Takes FluentValidation's messages from the "Validation." string resources of the working language.
+    /// </summary>
     public class ValidatorLanguageManager : LanguageManager
     {
-        private readonly bool _canResolveServices;
-
-        public ValidatorLanguageManager()
-        {
-            _canResolveServices = DataSettings.DatabaseIsInstalled() && HostingEnvironment.IsHosted;
-        }
+        private static readonly IHttpContextAccessor _httpContextAccessor = new HttpContextAccessor();
 
         public override string GetString(string key, CultureInfo culture = null)
         {
             string result = base.GetString(key, culture);
 
-            if (_canResolveServices)
+            var services = _httpContextAccessor.HttpContext?.RequestServices;
+            if (services != null && DataSettings.DatabaseIsInstalled())
             {
                 // (Perf) although FV expects a culture parameter, we gonna ignore it.
                 // It's highly unlikely that it is anything different than our WorkingLanguage.
-                var services = EngineContext.Current.Resolve<ICommonServices>();
-                result = services.Localization.GetResource("Validation." + key, logIfNotFound: false, defaultValue: result, returnEmptyIfNotFound: true);
+                var localization = services.GetRequiredService<ILocalizationService>();
+                result = localization.GetResource("Validation." + key, logIfNotFound: false, defaultValue: result, returnEmptyIfNotFound: true);
             }
 
             return result;

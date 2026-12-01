@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Newtonsoft.Json;
 using SmartStore.Core.Infrastructure;
 
@@ -31,7 +31,10 @@ namespace SmartStore.Web.Framework.Modelling
             CustomProperties = new CustomPropertiesDictionary();
         }
 
-        public virtual void BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        /// <summary>
+        /// Called by <see cref="SmartModelBinder"/> after MVC bound the model, to bind anything it could not.
+        /// </summary>
+        public virtual void BindModel(ModelBindingContext bindingContext)
         {
         }
 
@@ -73,7 +76,7 @@ namespace SmartStore.Web.Framework.Modelling
         /// Use thread properties whenever you need to persist request-scoped data,
         /// but the model is potentially cached statically.
         /// </remarks>
-        [JsonIgnore]
+        [JsonIgnore, BindNever]
         public IDictionary<string, object> CustomThreadProperties
         {
             get
