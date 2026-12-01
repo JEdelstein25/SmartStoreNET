@@ -31,6 +31,8 @@ namespace SmartStore.Web.Framework.Tests.UI
     {
         public int Id { get; set; }
 
+        public int ProductId { get; set; }
+
         [Display(Name = "Product name")]
         public string Name { get; set; }
 
@@ -199,8 +201,7 @@ namespace SmartStore.Web.Framework.Tests.UI
 
             var options = JObject.Parse(WebUtility.HtmlDecode(match.Groups["json"].Value));
 
-            Assert.That((string)options["dataKey"], Is.EqualTo("Id"));
-            Assert.That((string)options["routeKey"], Is.EqualTo("id"));
+            Assert.That(options["dataKeys"].ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo("[{\"field\":\"Id\",\"routeKey\":\"id\"}]"));
             Assert.That((string)options["urls"]["select"], Is.EqualTo("/GridTest/List?storeId=3"));
             Assert.That((string)options["urls"]["update"], Is.EqualTo("/GridTest/Update"));
             Assert.That((string)options["urls"]["delete"], Is.EqualTo("/GridTest/Delete"));
@@ -237,6 +238,74 @@ namespace SmartStore.Web.Framework.Tests.UI
             Assert.That((string)commands[2]["name"], Is.EqualTo("edit-rate"));
         }
 
+        // Telerik posted every data key under its route key; a grid that kept only the last one lost the row's Id.
+        [Test]
+        public async Task Update_and_delete_post_every_data_key_under_its_route_key()
+        {
+            var html = await Send(new HttpRequestMessage(HttpMethod.Get, "/GridTest/TwoKeys"));
+            var options = WebUtility.HtmlDecode(Regex.Match(html, "data-sm-grid=\"(?<json>[^\"]+)\"").Groups["json"].Value);
+
+            var posts = RunGrid(options, new JObject { ["Id"] = 5, ["ProductId"] = 9, ["Name"] = "Red shoe", ["Price"] = 3.5m }, @"
+                var row = { getData: function () { return item; }, getElement: function () { return null; } };
+                grid.editing = { row: row, isNew: false, draft: { Name: 'Blue shoe' } };
+                grid.save();
+                grid.remove(row);");
+
+            Assert.That(posts, Has.Count.EqualTo(2));
+
+            // The grid has an Edit command but no Editable(), so Name is edited inline and posted, as with Telerik.
+            Assert.That((string)posts[0]["url"], Is.EqualTo("/GridTest/Update"));
+            Assert.That(posts[0]["values"].ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo(
+                "{\"Name\":\"Blue shoe\",\"Id\":5,\"ProductId\":9,\"productId\":9}"));
+
+            Assert.That((string)posts[1]["url"], Is.EqualTo("/GridTest/Delete"));
+            Assert.That(posts[1]["values"].ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo("{\"Id\":5,\"productId\":9}"));
+        }
+
+        /// <summary>
+        /// Runs <paramref name="script"/> against a SmartGrid from smartstore.grid.js with the rendered <paramref name="options"/>
+        /// and the row <c>item</c>, without Tabulator or a page, and returns what the grid posted.
+        /// </summary>
+        private static JArray RunGrid(string options, JObject item, string script)
+        {
+            using var engine = new V8JsEngine();
+
+            // Only what the script needs to load and to post: jQuery's each, and a confirm that accepts deletes.
+            engine.Execute(@"
+                var jQuery = function () { };
+                jQuery.fn = {};
+                jQuery.each = function (items, fn) { for (var i = 0; i < items.length; i++) fn.call(items[i], i, items[i]); };
+                var document = {};
+                var confirm = function () { return true; };");
+            engine.Execute(File.ReadAllText(Path.Combine(WebRoot(), "Scripts", "smartstore.grid.js")));
+
+            engine.SetVariableValue("options", options);
+            engine.SetVariableValue("itemJson", item.ToString());
+            engine.Execute(@"
+                var posts = [];
+                var item = JSON.parse(itemJson);
+                var grid = Object.create(SmartGrid.prototype);
+                grid.options = JSON.parse(options);
+                grid.texts = grid.options.texts;
+                grid.raise = function (name, props) { props.isDefaultPrevented = false; return props; };
+                grid._post = function (url, values) { posts.push({ url: url, values: values }); return { then: function () { } }; };");
+            engine.Execute(script);
+
+            return JArray.Parse(engine.Evaluate<string>("JSON.stringify(posts)"));
+        }
+
+        private static string WebRoot()
+        {
+            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web", "Scripts")))
+            {
+                dir = dir.Parent;
+            }
+            Assert.That(dir, Is.Not.Null, "src/Presentation/SmartStore.Web above the test directory");
+
+            return Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web");
+        }
+
         // Shop data in a client template: <#: #> writes it as text, <#= #> writes it as markup (for ids and markup the server built).
         [Test]
         public void Client_template_encodes_values_written_with_the_escape_tag()
@@ -261,14 +330,7 @@ namespace SmartStore.Web.Framework.Tests.UI
         // encoding on the page. Load the mixins here too once #251 has fixed it.
         private static string RenderClientTemplate(string template, JObject dataItem)
         {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web", "Scripts")))
-            {
-                dir = dir.Parent;
-            }
-            Assert.That(dir, Is.Not.Null, "src/Presentation/SmartStore.Web above the test directory");
-
-            var webRoot = Path.Combine(dir.FullName, "src", "Presentation", "SmartStore.Web");
+            var webRoot = WebRoot();
             var gridScript = File.ReadAllText(Path.Combine(webRoot, "Scripts", "smartstore.grid.js"));
             var settings = Regex.Match(gridScript, @"var templateSettings = (\{[\s\S]+?\});").Groups[1].Value;
             Assert.That(settings, Is.Not.Empty, "templateSettings in smartstore.grid.js");
@@ -375,6 +437,34 @@ namespace SmartStore.Web.Framework.Tests.UI
                 .Editable(edit => edit.Mode(GridEditMode.InLine))
                 .ClientEvents(events => events.OnDataBinding("onRatesBinding"))
                 .EnableCustomBinding(true)
+                .ToHtmlString();
+
+            return Content(markup);
+        }
+
+        // Two keys, as admin's option and value grids declare them: the row's Id, and its parent's id under the action's parameter name.
+        public IActionResult TwoKeys()
+        {
+            var markup = CreateHtmlHelper().SmartStore().Grid<GridRow>()
+                .Name("values-grid")
+                .DataKeys(keys =>
+                {
+                    keys.Add(x => x.Id);
+                    keys.Add(x => x.ProductId).RouteKey("productId");
+                })
+                .Columns(columns =>
+                {
+                    columns.Bound(x => x.Name);
+                    columns.Bound(x => x.Price).ReadOnly();
+                    columns.Command(commands =>
+                    {
+                        commands.Edit();
+                        commands.Delete();
+                    });
+                })
+                .DataBinding(binding => binding.Ajax()
+                    .Update("Update", "GridTest")
+                    .Delete("Delete", "GridTest"))
                 .ToHtmlString();
 
             return Content(markup);

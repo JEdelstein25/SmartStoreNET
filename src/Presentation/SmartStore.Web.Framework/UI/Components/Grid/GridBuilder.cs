@@ -416,15 +416,26 @@ namespace SmartStore.Web.Framework.UI
             _grid = grid;
         }
 
-        public GridDataKeyFactory<T> Add<TValue>(Expression<Func<T, TValue>> expression)
+        public GridDataKeyBuilder Add<TValue>(Expression<Func<T, TValue>> expression)
         {
-            _grid.DataKey = GridExpressionHelper.GetMemberPath(expression);
-            return this;
+            var key = new GridDataKey { Name = GridExpressionHelper.GetMemberPath(expression) };
+            _grid.DataKeys.Add(key);
+            return new GridDataKeyBuilder(key);
+        }
+    }
+
+    public class GridDataKeyBuilder : IHideObjectMembers
+    {
+        private readonly GridDataKey _key;
+
+        public GridDataKeyBuilder(GridDataKey key)
+        {
+            _key = key;
         }
 
-        public GridDataKeyFactory<T> RouteKey(string routeKey)
+        public GridDataKeyBuilder RouteKey(string routeKey)
         {
-            _grid.RouteKey = routeKey;
+            _key.RouteKey = routeKey;
             return this;
         }
     }

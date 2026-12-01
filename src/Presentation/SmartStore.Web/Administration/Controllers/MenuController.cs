@@ -178,7 +178,7 @@ namespace SmartStore.Admin.Controllers
                 Services.EventPublisher.Publish(new ModelBoundEvent(model, menu, form));
 
                 NotifySuccess(T("Admin.Common.DataSuccessfullySaved"));
-                return continueEditing ? RedirectToAction("Edit", menu.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = menu.Id }) : RedirectToAction("List");
             }
 
             PrepareModel(model, menu);

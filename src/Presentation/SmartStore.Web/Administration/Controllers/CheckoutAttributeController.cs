@@ -240,7 +240,7 @@ namespace SmartStore.Admin.Controllers
                 _customerActivityService.InsertActivity("EditCheckoutAttribute", T("ActivityLog.EditCheckoutAttribute"), checkoutAttribute.Name);
 
                 NotifySuccess(T("Admin.Catalog.Attributes.CheckoutAttributes.Updated"));
-                return continueEditing ? RedirectToAction("Edit", checkoutAttribute.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = checkoutAttribute.Id }) : RedirectToAction("List");
             }
 
             PrepareCheckoutAttributeModel(model, checkoutAttribute, true);

@@ -34,6 +34,7 @@
 			.DataKeys(x =>
 			{
 				x.Add(y => y.Id).RouteKey("pvavId");
+				x.Add(y => y.ProductVariantAttributeId).RouteKey("productVariantAttributeId");
 			})
 			.Columns(columns =>
 			{
@@ -74,7 +75,7 @@
 			})
 			.DataBinding(dataBinding => dataBinding.Ajax()
 				.Select("ProductAttributeValueList", "Product", new { productVariantAttributeId = Model.ProductVariantAttributeId })
-				.Delete("ProductAttributeValueDelete", "Product", new { productVariantAttributeId = Model.ProductVariantAttributeId }))
+				.Delete("ProductAttributeValueDelete", "Product"))
 			.ToolBar(commands => commands.Template(gridCommands(null)))
 			.EnableCustomBinding(true))
 	</div>

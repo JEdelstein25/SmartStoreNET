@@ -283,7 +283,7 @@ namespace SmartStore.Admin.Controllers
                 _customerActivityService.InsertActivity("EditProductAttribute", T("ActivityLog.EditProductAttribute", productAttribute.Name));
 
                 NotifySuccess(T("Admin.Catalog.Attributes.ProductAttributes.Updated"));
-                return continueEditing ? RedirectToAction("Edit", productAttribute.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("Edit", new { id = productAttribute.Id }) : RedirectToAction("List");
             }
 
             return View(model);
