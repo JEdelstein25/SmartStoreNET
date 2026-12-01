@@ -140,14 +140,20 @@ namespace SmartStore.Linq
 
         public bool TailCall => Predicate.TailCall;
 
+        /// <remarks>
+        /// .NET (Core) has no LambdaExpression.CompileToMethod, so this always throws. Use <see cref="Compile()"/> instead.
+        /// </remarks>
         public void CompileToMethod(MethodBuilder method)
         {
-            Predicate.CompileToMethod(method);
+            throw new PlatformNotSupportedException("LambdaExpression.CompileToMethod is not available on .NET. Use Compile() instead.");
         }
 
+        /// <remarks>
+        /// .NET (Core) has no LambdaExpression.CompileToMethod, so this always throws. Use <see cref="Compile()"/> instead.
+        /// </remarks>
         public void CompileToMethod(MethodBuilder method, DebugInfoGenerator debugInfoGenerator)
         {
-            Predicate.CompileToMethod(method, debugInfoGenerator);
+            throw new PlatformNotSupportedException("LambdaExpression.CompileToMethod is not available on .NET. Use Compile() instead.");
         }
 
         #endregion
