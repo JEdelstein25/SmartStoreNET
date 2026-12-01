@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Services.Catalog.Modelling;
@@ -21,7 +21,7 @@ namespace SmartStore.Services.Catalog.Extensions
             ILocalizationService localization,
             IDownloadService downloadService,
             CatalogSettings catalogSettings,
-            HttpRequestBase request,
+            HttpRequest request,
             List<string> warnings)
         {
             var result = string.Empty;
@@ -104,10 +104,12 @@ namespace SmartStore.Services.Catalog.Extensions
                         }
                         else
                         {
-                            var postedFile = request.Files[ProductVariantQueryItem.CreateKey(productId, bundleItemId, pva.ProductAttributeId, pva.Id)];
+                            var postedFile = request.HasFormContentType
+                                ? request.Form.Files[ProductVariantQueryItem.CreateKey(productId, bundleItemId, pva.ProductAttributeId, pva.Id)]
+                                : null;
                             if (postedFile != null && postedFile.FileName.HasValue())
                             {
-                                if (postedFile.ContentLength > catalogSettings.FileUploadMaximumSizeBytes)
+                                if (postedFile.Length > catalogSettings.FileUploadMaximumSizeBytes)
                                 {
                                     warnings.Add(localization.GetResource("ShoppingCart.MaximumUploadedFileSize").FormatInvariant((int)(catalogSettings.FileUploadMaximumSizeBytes / 1024)));
                                 }
@@ -123,7 +125,10 @@ namespace SmartStore.Services.Catalog.Extensions
                                         EntityName = "ProductAttribute"
                                     };
 
-                                    downloadService.InsertDownload(download, postedFile.InputStream, postedFile.FileName);
+                                    using (var stream = postedFile.OpenReadStream())
+                                    {
+                                        downloadService.InsertDownload(download, stream, postedFile.FileName);
+                                    }
 
                                     result = productAttributeParser.AddProductAttribute(result, pva, download.DownloadGuid.ToString());
                                 }

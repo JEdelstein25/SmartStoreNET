@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.EntityFrameworkCore;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 using System.Xml.Linq;
 using System.IO;
 using System.Threading.Tasks;
@@ -52,7 +54,8 @@ namespace SmartStore.Services.Seo
         private readonly IUrlRecordService _urlRecordService;
         private readonly ICommonServices _services;
         private readonly ILockFileManager _lockFileManager;
-        private readonly UrlHelper _urlHelper;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private readonly IVirtualFolder _tenantFolder;
         private readonly string _baseDir;
@@ -64,7 +67,8 @@ namespace SmartStore.Services.Seo
             IUrlRecordService urlRecordService,
             ICommonServices services,
             ILockFileManager lockFileManager,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _publishers = publishers;
             _languageService = languageService;
@@ -72,7 +76,8 @@ namespace SmartStore.Services.Seo
             _urlRecordService = urlRecordService;
             _services = services;
             _lockFileManager = lockFileManager;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
 
             _tenantFolder = _services.ApplicationEnvironment.TenantFolder;
             _baseDir = _tenantFolder.Combine("Sitemaps");
@@ -201,8 +206,12 @@ namespace SmartStore.Services.Seo
         {
             Guard.NotNull(ctx, nameof(ctx));
 
-            // Double seo code otherwise
-            _urlHelper.RequestContext.RouteData.DataTokens["SeoCodeReplacement"] = string.Empty;
+            // The base URLs already contain the language SEO code, so generated paths must not take it
+            // from the ambient route values of the current request (double SEO code otherwise).
+            // Like the legacy UrlHelper, paths start with the application path of the request, if any.
+            var urlHelper = LinkGeneratorUrlHelper.WithoutRequest(
+                _linkGenerator,
+                _httpContextAccessor.HttpContext?.Request.PathBase ?? PathString.Empty);
 
             var languageData = new Dictionary<int, LanguageData>();
 
@@ -302,7 +311,7 @@ namespace SmartStore.Services.Seo
                                 // Create all node entries for this segment
                                 var entries = batch
                                     .Where(x => x.Entry.LanguageId.GetValueOrDefault() == 0 || x.Entry.LanguageId.Value == language.Id)
-                                    .Select(x => x.Provider.CreateNode(_urlHelper, baseUrl, x.Entry, slugs[x.Entry.EntityName], language));
+                                    .Select(x => x.Provider.CreateNode(urlHelper, baseUrl, x.Entry, slugs[x.Entry.EntityName], language));
                                 sitemaps[language.Id].AddRange(entries.Where(x => x != null));
 
                                 // Create index node for this segment/language combination
@@ -311,7 +320,7 @@ namespace SmartStore.Services.Seo
                                     indexNodes[language.Id].Add(new XmlSitemapNode
                                     {
                                         LastMod = sitemaps[language.Id].Select(x => x.LastMod).Where(x => x.HasValue).DefaultIfEmpty().Max(),
-                                        Loc = GetSitemapIndexUrl(segment, baseUrl),
+                                        Loc = GetSitemapIndexUrl(urlHelper, segment, baseUrl),
                                     });
                                 }
 
@@ -605,9 +614,9 @@ namespace SmartStore.Services.Seo
             return xml;
         }
 
-        private string GetSitemapIndexUrl(int index, string baseUrl)
+        private static string GetSitemapIndexUrl(IUrlHelper urlHelper, int index, string baseUrl)
         {
-            var url = _urlHelper.RouteUrl("XmlSitemap", new { index }).TrimStart('/');
+            var url = urlHelper.RouteUrl("XmlSitemap", new { index }).TrimStart('/');
             return baseUrl + url;
         }
 

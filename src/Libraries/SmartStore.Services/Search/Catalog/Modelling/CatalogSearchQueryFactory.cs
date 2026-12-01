@@ -1,8 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Web;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Search;
@@ -43,12 +44,12 @@ namespace SmartStore.Services.Search.Modelling
         protected readonly ICatalogSearchQueryAliasMapper _catalogSearchQueryAliasMapper;
 
         public CatalogSearchQueryFactory(
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             CatalogSettings catalogSettings,
             SearchSettings searchSettings,
             ICommonServices services,
             ICatalogSearchQueryAliasMapper catalogSearchQueryAliasMapper)
-            : base(httpContext)
+            : base(httpContextAccessor)
         {
             _catalogSettings = catalogSettings;
             _searchSettings = searchSettings;
@@ -66,12 +67,12 @@ namespace SmartStore.Services.Search.Modelling
 
         public CatalogSearchQuery CreateFromQuery()
         {
-            var ctx = _httpContext;
+            var httpContext = _httpContextAccessor.HttpContext;
 
-            if (ctx.Request == null)
+            if (httpContext == null)
                 return null;
 
-            var routeData = ctx.Request.RequestContext.RouteData;
+            var routeData = httpContext.GetRouteData();
             var area = routeData.GetAreaName();
             var controller = routeData.GetRequiredString("controller");
             var action = routeData.GetRequiredString("action");
@@ -170,7 +171,7 @@ namespace SmartStore.Services.Search.Modelling
             int? entityId;
             if (origin.IsCaseInsensitiveEqual("Catalog/Category"))
             {
-                entityId = (int?)routeData.Values["categoryId"];
+                entityId = routeData.Values["categoryId"].Convert<int?>();
                 if (entityId.HasValue)
                 {
                     entity = _services.Resolve<ICategoryService>().GetCategoryById(entityId.Value) as IPagingOptions;
@@ -179,7 +180,7 @@ namespace SmartStore.Services.Search.Modelling
             }
             else if (origin.IsCaseInsensitiveEqual("Catalog/Manufacturer"))
             {
-                entityId = (int?)routeData.Values["manufacturerId"];
+                entityId = routeData.Values["manufacturerId"].Convert<int?>();
                 if (entityId.HasValue)
                 {
                     entity = _services.Resolve<IManufacturerService>().GetManufacturerById(entityId.Value) as IPagingOptions;
@@ -211,17 +212,14 @@ namespace SmartStore.Services.Search.Modelling
             {
                 // Save the selection in session. We'll fetch this session value
                 // on subsequent requests for this route.
-                if (_httpContext.Session != null)
-                {
-                    _httpContext.Session[sessionKey] = selectedSize.Value;
-                }
+                Session?.SetString(sessionKey, selectedSize.Value.ToString(CultureInfo.InvariantCulture));
                 return selectedSize.Value;
             }
 
             // Return user size from session
-            if (_httpContext.Session != null)
+            if (Session != null)
             {
-                var sessionSize = _httpContext.Session[sessionKey].Convert<int?>();
+                var sessionSize = Session.GetString(sessionKey).Convert<int?>();
                 if (sessionSize.HasValue)
                 {
                     return sessionSize.Value;
@@ -254,18 +252,15 @@ namespace SmartStore.Services.Search.Modelling
             {
                 // Save the view mode selection in session. We'll fetch this session value
                 // on subsequent requests for this route.
-                if (_httpContext.Session != null)
-                {
-                    _httpContext.Session[sessionKey] = selectedViewMode;
-                }
+                Session?.SetString(sessionKey, selectedViewMode);
                 query.CustomData["ViewMode"] = selectedViewMode;
                 return;
             }
 
             // Set view mode from session
-            if (_httpContext.Session != null)
+            if (Session != null)
             {
-                var sessionViewMode = _httpContext.Session[sessionKey].Convert<string>();
+                var sessionViewMode = Session.GetString(sessionKey);
                 if (sessionViewMode != null)
                 {
                     query.CustomData["ViewMode"] = sessionViewMode;

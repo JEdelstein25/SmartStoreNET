@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
@@ -36,17 +38,37 @@ namespace SmartStore.Services.Messages
 
         private string BuildRouteUrl(object routeValues, MessageContext ctx)
         {
-            return ctx.BaseUri.GetLeftPart(UriPartial.Authority) + _urlHelper.RouteUrl(routeValues);
+            return BuildRouteUrl(null, routeValues, ctx);
         }
 
         private string BuildRouteUrl(string routeName, object routeValues, MessageContext ctx)
         {
-            return ctx.BaseUri.GetLeftPart(UriPartial.Authority) + _urlHelper.RouteUrl(routeName, routeValues);
+            var httpContext = _httpContextAccessor.HttpContext;
+            var values = new RouteValueDictionary(routeValues);
+
+            // Messages are also created by background tasks: without a request, use the path of the store's URL.
+            var path = httpContext != null
+                ? _linkGenerator.GetPathByRouteValues(httpContext, routeName, values)
+                : _linkGenerator.GetPathByRouteValues(routeName, values, GetPathBase(ctx));
+
+            return ctx.BaseUri.GetLeftPart(UriPartial.Authority) + path;
         }
 
         private string BuildActionUrl(string action, string controller, object routeValues, MessageContext ctx)
         {
-            return ctx.BaseUri.GetLeftPart(UriPartial.Authority) + _urlHelper.Action(action, controller, routeValues);
+            var httpContext = _httpContextAccessor.HttpContext;
+            var values = new RouteValueDictionary(routeValues);
+
+            var path = httpContext != null
+                ? _linkGenerator.GetPathByAction(httpContext, action, controller, values)
+                : _linkGenerator.GetPathByAction(action, controller, values, GetPathBase(ctx));
+
+            return ctx.BaseUri.GetLeftPart(UriPartial.Authority) + path;
+        }
+
+        private static PathString GetPathBase(MessageContext ctx)
+        {
+            return new PathString(ctx.BaseUri.AbsolutePath.TrimEnd('/').NullEmpty());
         }
 
         private void PublishModelPartCreatedEvent<T>(T source, dynamic part) where T : class

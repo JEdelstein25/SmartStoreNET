@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
@@ -35,12 +35,12 @@ namespace SmartStore.Services.Search.Modelling
 
         public ForumSearchQueryFactory(
             ICommonServices services,
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             IForumSearchQueryAliasMapper forumSearchQueryAliasMapper,
             IGenericAttributeService genericAttributeService,
             ForumSearchSettings searchSettings,
             ForumSettings forumSettings)
-            : base(httpContext)
+            : base(httpContextAccessor)
         {
             _services = services;
             _forumSearchQueryAliasMapper = forumSearchQueryAliasMapper;
@@ -61,12 +61,12 @@ namespace SmartStore.Services.Search.Modelling
 
         public ForumSearchQuery CreateFromQuery()
         {
-            var ctx = _httpContext;
+            var httpContext = _httpContextAccessor.HttpContext;
 
-            if (ctx.Request == null)
+            if (httpContext == null)
                 return null;
 
-            var routeData = ctx.Request.RequestContext.RouteData;
+            var routeData = httpContext.GetRouteData();
             var area = routeData.GetAreaName();
             var controller = routeData.GetRequiredString("controller");
             var action = routeData.GetRequiredString("action");

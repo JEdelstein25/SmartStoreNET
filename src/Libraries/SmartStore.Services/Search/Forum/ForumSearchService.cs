@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Autofac;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Logging;
@@ -17,20 +18,23 @@ namespace SmartStore.Services.Search
         private readonly IIndexManager _indexManager;
         private readonly Lazy<IForumService> _forumService;
         private readonly ILogger _logger;
-        private readonly UrlHelper _urlHelper;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public ForumSearchService(
             ICommonServices services,
             IIndexManager indexManager,
             Lazy<IForumService> forumService,
             ILogger logger,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _services = services;
             _indexManager = indexManager;
             _forumService = forumService;
             _logger = logger;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         /// <summary>
@@ -143,7 +147,7 @@ namespace SmartStore.Services.Search
                 }
                 else if (searchQuery.Origin.IsCaseInsensitiveEqual("Boards/Search"))
                 {
-                    IndexingRequiredNotification(_services, _urlHelper);
+                    IndexingRequiredNotification(_services, _linkGenerator, _httpContextAccessor.HttpContext);
                 }
             }
 

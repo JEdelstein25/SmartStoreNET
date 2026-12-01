@@ -1,7 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Autofac;
 using SmartStore.Core.Domain.Catalog;
@@ -23,7 +24,8 @@ namespace SmartStore.Services.Search
         private readonly Lazy<IProductService> _productService;
         private readonly ILogger _logger;
         private readonly IPriceFormatter _priceFormatter;
-        private readonly UrlHelper _urlHelper;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public CatalogSearchService(
             ICommonServices services,
@@ -31,14 +33,16 @@ namespace SmartStore.Services.Search
             Lazy<IProductService> productService,
             ILogger logger,
             IPriceFormatter priceFormatter,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _services = services;
             _indexManager = indexManager;
             _productService = productService;
             _logger = logger;
             _priceFormatter = priceFormatter;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
 
             T = NullLocalizer.Instance;
         }
@@ -243,7 +247,7 @@ namespace SmartStore.Services.Search
                 }
                 else if (searchQuery.Origin.IsCaseInsensitiveEqual("Search/Search"))
                 {
-                    IndexingRequiredNotification(_services, _urlHelper);
+                    IndexingRequiredNotification(_services, _linkGenerator, _httpContextAccessor.HttpContext);
                 }
             }
 

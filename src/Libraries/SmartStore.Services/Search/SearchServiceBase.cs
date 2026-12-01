@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Search;
 using SmartStore.Services.Customers;
@@ -100,16 +101,23 @@ namespace SmartStore.Services.Search
         /// <summary>
         /// Notifies the admin that indexing is required to use the advanced search.
         /// </summary>
-        protected virtual void IndexingRequiredNotification(ICommonServices services, UrlHelper urlHelper)
+        protected virtual void IndexingRequiredNotification(ICommonServices services, LinkGenerator linkGenerator, HttpContext httpContext)
         {
             if (services.WorkContext.CurrentCustomer.IsAdmin())
             {
-                var indexingUrl = urlHelper.Action("Indexing", "MegaSearch", new { area = "SmartStore.MegaSearch" });
-                var configureUrl = urlHelper.Action("ConfigurePlugin", "Plugin", new { area = "admin", systemName = "SmartStore.MegaSearch" });
+                var indexingUrl = GetActionPath(linkGenerator, httpContext, "Indexing", "MegaSearch", new { area = "SmartStore.MegaSearch" });
+                var configureUrl = GetActionPath(linkGenerator, httpContext, "ConfigurePlugin", "Plugin", new { area = "admin", systemName = "SmartStore.MegaSearch" });
                 var notification = services.Localization.GetResource("Search.IndexingRequiredNotification").FormatInvariant(indexingUrl, configureUrl);
 
                 services.Notifier.Information(notification);
             }
+        }
+
+        private static string GetActionPath(LinkGenerator linkGenerator, HttpContext httpContext, string action, string controller, object values)
+        {
+            return httpContext != null
+                ? linkGenerator.GetPathByAction(httpContext, action, controller, values)
+                : linkGenerator.GetPathByAction(action, controller, values);
         }
     }
 }

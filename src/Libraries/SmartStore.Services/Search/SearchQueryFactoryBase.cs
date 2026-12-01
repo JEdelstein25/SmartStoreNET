@@ -1,5 +1,7 @@
 ﻿using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Primitives;
 using SmartStore.Collections;
 using SmartStore.Utilities;
 
@@ -7,14 +9,19 @@ namespace SmartStore.Services.Search
 {
     public abstract partial class SearchQueryFactoryBase
     {
-        protected readonly HttpContextBase _httpContext;
+        protected readonly IHttpContextAccessor _httpContextAccessor;
 
         private Multimap<string, string> _aliases;
 
-        protected SearchQueryFactoryBase(HttpContextBase httpContext)
+        protected SearchQueryFactoryBase(IHttpContextAccessor httpContextAccessor)
         {
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
         }
+
+        /// <summary>
+        /// The current request, or <c>null</c> outside of a request.
+        /// </summary>
+        protected HttpRequest Request => _httpContextAccessor.HttpContext?.Request;
 
         protected abstract string[] Tokens { get; }
 
@@ -26,31 +33,27 @@ namespace SmartStore.Services.Search
                 {
                     _aliases = new Multimap<string, string>();
 
-                    if (_httpContext.Request != null)
+                    var request = Request;
+                    if (request != null)
                     {
                         var tokens = Tokens;
-                        var form = _httpContext.Request.Form;
-                        var query = _httpContext.Request.QueryString;
 
-                        if (form != null)
+                        if (request.HasFormContentType)
                         {
-                            foreach (var key in form.AllKeys)
+                            foreach (var pair in request.Form)
                             {
-                                if (key.HasValue() && !tokens.Contains(key))
+                                if (pair.Key.HasValue() && !tokens.Contains(pair.Key))
                                 {
-                                    _aliases.AddRange(key, form[key].SplitSafe(","));
+                                    _aliases.AddRange(pair.Key, pair.Value.ToString().SplitSafe(","));
                                 }
                             }
                         }
 
-                        if (query != null)
+                        foreach (var pair in request.Query)
                         {
-                            foreach (var key in query.AllKeys)
+                            if (pair.Key.HasValue() && !tokens.Contains(pair.Key))
                             {
-                                if (key.HasValue() && !tokens.Contains(key))
-                                {
-                                    _aliases.AddRange(key, query[key].SplitSafe(","));
-                                }
+                                _aliases.AddRange(pair.Key, pair.Value.ToString().SplitSafe(","));
                             }
                         }
                     }
@@ -67,7 +70,20 @@ namespace SmartStore.Services.Search
 
         protected virtual bool TryGetValueFor<T>(string key, out T value)
         {
-            var strValue = _httpContext.Request?.Unvalidated.Form?[key] ?? _httpContext.Request?.Unvalidated.QueryString?[key];
+            // Like NameValueCollection[key]: a form value wins when the key is posted, multiple values are joined by commas.
+            string strValue = null;
+            var request = Request;
+            if (request != null)
+            {
+                if (request.HasFormContentType && request.Form.TryGetValue(key, out StringValues formValue))
+                {
+                    strValue = formValue.ToString();
+                }
+                else if (request.Query.TryGetValue(key, out StringValues queryValue))
+                {
+                    strValue = queryValue.ToString();
+                }
+            }
 
             if (strValue.HasValue())
             {
@@ -77,6 +93,11 @@ namespace SmartStore.Services.Search
             value = default;
             return false;
         }
+
+        /// <summary>
+        /// The session of the current request, or <c>null</c> when there is no request or no session.
+        /// </summary>
+        protected ISession Session => _httpContextAccessor.HttpContext?.Features.Get<ISessionFeature>()?.Session;
 
         protected virtual bool TryParseRange<T>(string query, out T? min, out T? max) where T : struct
         {

@@ -5,7 +5,8 @@ using System.Drawing;
 using System.Dynamic;
 using System.Linq;
 using System.Linq.Expressions;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Collections;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
@@ -60,20 +61,23 @@ namespace SmartStore.Services.Messages
         private readonly ITemplateEngine _templateEngine;
         private readonly IMessageTemplateService _messageTemplateService;
         private readonly IEmailAccountService _emailAccountService;
-        private readonly UrlHelper _urlHelper;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public MessageModelProvider(
             ICommonServices services,
             ITemplateEngine templateEngine,
             IMessageTemplateService messageTemplateService,
             IEmailAccountService emailAccountService,
-            UrlHelper urlHelper)
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor)
         {
             _services = services;
             _templateEngine = templateEngine;
             _messageTemplateService = messageTemplateService;
             _emailAccountService = emailAccountService;
-            _urlHelper = urlHelper;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
 
             T = NullLocalizer.InstanceEx;
             Logger = NullLogger.Instance;
@@ -1181,7 +1185,7 @@ namespace SmartStore.Services.Messages
                 {
                     if (instanceLookup == null)
                     {
-                        instanceLookup = new HashSet<object>(ReferenceEqualityComparer.Default) { instance };
+                        instanceLookup = new HashSet<object>(SmartStore.ComponentModel.ReferenceEqualityComparer.Default) { instance };
                     }
 
                     var childInstance = prop.GetValue(instance);

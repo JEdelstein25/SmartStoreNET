@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Collections;
+using QueryString = SmartStore.Collections.QueryString;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Stores;
@@ -16,7 +16,8 @@ namespace SmartStore.Services.Catalog.Extensions
 {
     public class ProductUrlHelper
     {
-        private readonly HttpRequestBase _httpRequest;
+        private readonly LinkGenerator _linkGenerator;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ICommonServices _services;
         private readonly IProductAttributeParser _productAttributeParser;
         private readonly IProductAttributeService _productAttributeService;
@@ -27,7 +28,8 @@ namespace SmartStore.Services.Catalog.Extensions
         private readonly int _languageId;
 
         public ProductUrlHelper(
-            HttpRequestBase httpRequest,
+            LinkGenerator linkGenerator,
+            IHttpContextAccessor httpContextAccessor,
             ICommonServices services,
             IProductAttributeParser productAttributeParser,
             IProductAttributeService productAttributeService,
@@ -35,7 +37,8 @@ namespace SmartStore.Services.Catalog.Extensions
             Lazy<ICatalogSearchQueryAliasMapper> catalogSearchQueryAliasMapper,
             Lazy<LocalizationSettings> localizationSettings)
         {
-            _httpRequest = httpRequest;
+            _linkGenerator = linkGenerator;
+            _httpContextAccessor = httpContextAccessor;
             _services = services;
             _productAttributeParser = productAttributeParser;
             _productAttributeService = productAttributeService;
@@ -197,14 +200,18 @@ namespace SmartStore.Services.Catalog.Extensions
             if (productSeName.IsEmpty())
                 return null;
 
-            var url = Url ?? UrlHelper.GenerateUrl(
-                "Product",
-                null,
-                null,
-                new RouteValueDictionary(new { SeName = productSeName }),
-                RouteTable.Routes,
-                _httpRequest.RequestContext,
-                false);
+            var url = Url;
+            if (url == null)
+            {
+                var httpContext = _httpContextAccessor.HttpContext;
+                var routeValues = new RouteValueDictionary(new { SeName = productSeName });
+
+                // With a request, the route takes the language SEO code and the path base from it.
+                // Without one (e.g. in a scheduled task), use the path of the current store's URL.
+                url = httpContext != null
+                    ? _linkGenerator.GetPathByRouteValues(httpContext, "Product", routeValues)
+                    : _linkGenerator.GetPathByRouteValues("Product", routeValues, GetStorePathBase(_services.StoreContext.CurrentStore));
+            }
 
             return url + ToQueryString(query);
         }
@@ -240,7 +247,7 @@ namespace SmartStore.Services.Catalog.Extensions
             Store store = null,
             Language language = null)
         {
-            if (_httpRequest == null || productSeName.IsEmpty())
+            if (productSeName.IsEmpty())
                 return null;
 
             var url = Url;
@@ -248,7 +255,10 @@ namespace SmartStore.Services.Catalog.Extensions
             if (url.IsEmpty())
             {
                 // No given URL. Create SEO friendly URL.
-                var urlHelper = new LocalizedUrlHelper(_httpRequest.ApplicationPath, productSeName, false);
+                // Outside of a request the application path is "/", as it was for the fake request of background tasks.
+                var httpRequest = _httpContextAccessor.HttpContext?.Request;
+                var applicationPath = httpRequest != null ? LocalizedUrlHelper.GetApplicationPath(httpRequest) : "/";
+                var urlHelper = new LocalizedUrlHelper(applicationPath, productSeName, false);
 
                 store = store ?? _services.StoreContext.CurrentStore;
                 language = language ?? _services.WorkContext.WorkingLanguage;
@@ -287,6 +297,16 @@ namespace SmartStore.Services.Catalog.Extensions
             }
 
             return url;
+        }
+
+        private static PathString GetStorePathBase(Store store)
+        {
+            if (store?.Url != null && Uri.TryCreate(store.Url, UriKind.Absolute, out var uri))
+            {
+                return new PathString(uri.AbsolutePath.TrimEnd('/').NullEmpty());
+            }
+
+            return PathString.Empty;
         }
     }
 }

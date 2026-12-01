@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Pins the URLs that SmartStore.Services builds (task #88). SmartStore.Services does not build yet,
+    so this project compiles the URL helpers directly. Once SmartStore.Services builds (#94) and
+    SmartStore.Services.Tests is ported (#96), move these tests there and delete this project.
+  -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.Services.Tests.Urls</RootNamespace>
+    <AssemblyName>SmartStore.Services.Urls.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\Libraries\SmartStore.Services\Localization\LocalizedUrlHelper.cs" Link="Linked\LocalizedUrlHelper.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Search\Extensions\FacetUrlHelper.cs" Link="Linked\FacetUrlHelper.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Search\Catalog\Modelling\ICatalogSearchQueryAliasMapper.cs" Link="Linked\ICatalogSearchQueryAliasMapper.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Search\Forum\Modelling\IForumSearchQueryAliasMapper.cs" Link="Linked\IForumSearchQueryAliasMapper.cs" />
+    <Compile Include="..\..\Libraries\SmartStore.Services\Seo\LinkGeneratorUrlHelper.cs" Link="Linked\LinkGeneratorUrlHelper.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj" />
+  </ItemGroup>
+
+</Project>
