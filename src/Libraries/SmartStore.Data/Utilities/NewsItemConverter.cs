@@ -177,7 +177,7 @@ namespace SmartStore.Data.Utilities
             {
                 var ext = Path.GetExtension(fileName);
                 var mimeType = MimeTypes.MapNameToMimeType(ext);
-                var path = Path.Combine(CommonHelper.MapPath("~/App_Data/Samples/news/"), fileName).Replace('/', '\\');
+                var path = Path.Combine(CommonHelper.MapPath("~/App_Data/Samples/news/"), fileName);
                 var buffer = File.ReadAllBytes(path);
                 var now = DateTime.UtcNow;
 

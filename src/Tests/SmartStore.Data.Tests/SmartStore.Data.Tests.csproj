@@ -12,6 +12,8 @@
     <Compile Remove="**\*.cs" />
     <Compile Include="SchemaTests.cs" />
     <Compile Include="ObjectContextTests.cs" />
+    <!-- #117; covered by the wildcard once #114 removes the exclusion above. -->
+    <Compile Include="Utilities\*.cs" />
     <None Remove="App.config" />
   </ItemGroup>
 
