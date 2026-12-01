@@ -1,5 +1,4 @@
 ﻿@model ShippingMethodModel
-@using Telerik.Web.Mvc.UI;
 
 @Html.AntiForgeryToken()
 @Html.ValidationSummary(true)
@@ -7,13 +6,15 @@
 
 @Html.SmartStore().TabStrip().Name("shipping-method-edit").Style(TabsStyle.Material).Items(x =>
 {
-	x.Add().Text(T("Admin.Common.General").Text).Content(TabGeneral()).Selected(true);
+	x.Add().Text(T("Admin.Common.General").Text).Content(Helper(TabGeneral)).Selected(true);
 
 	EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "shipping-method-edit", this.Html, this.Model));
 })
 
-@helper TabGeneral()
+@functions {
+void TabGeneral()
 {
+<text>
 	@(Html.LocalizedEditor<ShippingMethodModel, ShippingMethodLocalizedModel>("shipping-method-localized",
 	@<table class="adminContent">
 		<tr>
@@ -99,4 +100,6 @@
             </td>
         </tr>
 	</table>
+</text>
+}
 }

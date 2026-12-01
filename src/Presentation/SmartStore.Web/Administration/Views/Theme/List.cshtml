@@ -1,7 +1,5 @@
 ﻿@model ThemeListModel
 
-@using SmartStore.Web.Framework.UI;
-@using SmartStore.Admin.Models.Themes;
 @using SmartStore.Core.Themes;
 
 @{
@@ -52,44 +50,23 @@
 
     @Html.SmartStore().TabStrip().Name("themes-tab").Style(TabsStyle.Material).Items(x =>
     {
-        x.Add().Text(T("Admin.Configuration.Themes")).Content(ThemesTab()).Selected(true);
-        x.Add().Text(T("Admin.Common.Settings")).Content(ThemeSettingsTab());
+        x.Add().Text(T("Admin.Configuration.Themes")).Content(Helper(ThemesTab)).Selected(true);
+        x.Add().Text(T("Admin.Common.Settings")).Content(Helper(ThemeSettingsTab));
 
         EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "themes-config", this.Html, this.Model));
     })
 }
 
-@helper ThemesTab()
+@functions {
+void ThemesTab()
 {
 	if (Model.Themes.Count > 0)
 	{
-        @ThemeList(Model.Themes, T("Admin.Configuration.Themes.AvailableDesktopThemes"))
-	}
-    
-    <script>
-		$(function () {
-            $("#themes-tab").on("click", ".set-as-defaulttheme", function (e) {
-                var el = $(this);
-                var name = el.data("name");
-                var hidden = $('#@Html.FieldIdFor(x => x.DefaultTheme)');
-
-                hidden.val(name);
-
-                el.closest("form").submit();
-
-                return false;
-            });
-        });
-    </script>
-}
-
-@helper ThemeList(IList<ThemeManifestModel> themes, string caption)
-{
 	<fieldset>
-		<legend class="mb-3">@caption</legend>
+		<legend class="mb-3">@T("Admin.Configuration.Themes.AvailableDesktopThemes")</legend>
 
 		<div id="theme-list" class="row sm-gutters">
-			@foreach (var theme in themes)
+			@foreach (var theme in Model.Themes)
 			{
 				var isActive = theme.IsActive;
 				var isBroken = theme.State != ThemeManifestState.Active;
@@ -163,10 +140,30 @@
 		</div>
 
 	</fieldset>
+	}
+    
+    <script>
+		$(function () {
+            $("#themes-tab").on("click", ".set-as-defaulttheme", function (e) {
+                var el = $(this);
+                var name = el.data("name");
+                var hidden = $('#@Html.FieldIdFor(x => x.DefaultTheme)');
+
+                hidden.val(name);
+
+                el.closest("form").submit();
+
+                return false;
+            });
+        });
+    </script>
+}
 }
 
-@helper ThemeSettingsTab()
+@functions {
+void ThemeSettingsTab()
 {
+<text>
     @Html.HiddenFor(x => x.DefaultTheme)
     
     @Html.ValidationSummary(false)
@@ -231,7 +228,9 @@
 				</a>
 			</td>
 		</tr>
-    </table> 
+    </table>
+</text>
+}
 }
 
 @{ Html.RenderAction("UploadPackage", "Packaging", new { isTheme = true }); }

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Tax;
 using SmartStore.Core.Domain.Tax;
 using SmartStore.Core.Security;
@@ -10,7 +10,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -101,7 +101,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Tax.Read)]
         public ActionResult Categories(GridCommand command)
         {
@@ -114,13 +114,10 @@ namespace SmartStore.Admin.Controllers
             model.Data = categoriesModel;
             model.Total = categoriesModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Tax.Update)]
         public ActionResult CategoryUpdate(TaxCategoryModel model, GridCommand command)
         {
@@ -138,9 +135,9 @@ namespace SmartStore.Admin.Controllers
             return Categories(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Tax.Create)]
-        public ActionResult CategoryAdd([Bind(Exclude = "Id")] TaxCategoryModel model, GridCommand command)
+        public ActionResult CategoryAdd(TaxCategoryModel model, GridCommand command)
         {
             if (!ModelState.IsValid)
             {
@@ -156,7 +153,7 @@ namespace SmartStore.Admin.Controllers
             return Categories(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Tax.Delete)]
         public ActionResult CategoryDelete(int id, GridCommand command)
         {
