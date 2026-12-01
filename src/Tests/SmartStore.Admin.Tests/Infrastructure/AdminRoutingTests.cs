@@ -79,6 +79,16 @@ namespace SmartStore.Admin.Tests.Infrastructure
         }
 
         [Test]
+        public async Task Admin_route_maps_the_role_picker_list_to_CustomerRoleController_AllCustomerRoles()
+        {
+            // The URL the CustomerRoles editor template requests (product Edit, customer settings).
+            var response = await _client.GetAsync("/admin/customerrole/allcustomerroles?selectedIds=2&includeSystemRoles=false");
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(await response.Content.ReadAsStringAsync(), Is.EqualTo("Admin|SmartStore.Admin.Controllers.CustomerRoleController|AllCustomerRoles|"));
+        }
+
+        [Test]
         public async Task Admin_route_does_not_match_controllers_outside_the_admin_namespace()
         {
             var response = await _client.GetAsync("/admin/notadmin/edit/5");
