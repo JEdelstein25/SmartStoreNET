@@ -7,14 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Minimal conversion for the EF Core model check (#112). The persistence tests still run on EF6 and
-         SQL Server Compact; #114 ports them and removes this exclusion. -->
-    <Compile Remove="**\*.cs" />
-    <Compile Include="SchemaTests.cs" />
-    <Compile Include="ObjectContextTests.cs" />
-    <!-- #117; covered by the wildcard once #114 removes the exclusion above. -->
-    <Compile Include="Utilities\*.cs" />
-    <None Remove="App.config" />
+    <!-- Tests LocaleResourcesMigrator from SmartStore.Data's Setup folder, which #116 ports. -->
+    <Compile Remove="Setup\MigrateBuilderTests.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
+    <ProjectReference Include="..\SmartStore.Tests\SmartStore.Tests.csproj" />
   </ItemGroup>
 
 </Project>

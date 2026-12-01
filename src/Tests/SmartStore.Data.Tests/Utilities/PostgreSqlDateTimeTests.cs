@@ -48,12 +48,12 @@ namespace SmartStore.Data.Tests.Utilities
         [Test]
         public void Utc_values_are_saved_and_found_by_linq_filters()
         {
-            if (Environment.GetEnvironmentVariable("SMARTSTORE_TEST_DB")?.Trim().ToLowerInvariant() != "postgres")
+            if (TestDatabase.ProviderName != "postgres")
             {
                 Assert.Ignore("PostgreSQL only: set SMARTSTORE_TEST_DB=postgres.");
             }
 
-            using var db = UtilitiesTestDatabase.Create();
+            using var db = TestDatabase.Create();
             var now = DateTime.UtcNow;
             // timestamp keeps microseconds; drop the last tick digit so the round trip compares exactly.
             now = new DateTime(now.Ticks - now.Ticks % 10, DateTimeKind.Utc);

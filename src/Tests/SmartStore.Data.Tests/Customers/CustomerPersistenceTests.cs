@@ -164,9 +164,13 @@ namespace SmartStore.Data.Tests.Customers
             fromDb.Addresses.Count.ShouldEqual(1);
             fromDb.BillingAddress.ShouldNotBeNull();
 
-            Assert.AreEqual(true, fromDb.Addresses.Contains(address));
+            // EF Core fills loaded collections with a HashSet that compares references, so unlike on EF6 an equal
+            // entity from another context (same Id, BaseEntity.Equals) is not found; the context's own instance is.
+            Assert.That(fromDb.Addresses.Contains(address), Is.False);
+            address = context.Set<Address>().Find(address.Id);
+            Assert.That(fromDb.Addresses.Contains(address), Is.True);
             fromDb.RemoveAddress(address);
-            Assert.AreEqual(false, fromDb.Addresses.Contains(address));
+            Assert.That(fromDb.Addresses.Contains(address), Is.False);
 
             context.SaveChanges();
 

@@ -16,6 +16,12 @@ namespace SmartStore.Data
     /// </remarks>
     public abstract partial class ObjectContextBase : DbContext
     {
+        /// <summary>
+        /// The ICU collation of every text column on PostgreSQL, so that equality, LIKE (PostgreSQL 18+) and unique indexes
+        /// ignore case as with SQL Server's default collation (decision #128). Accents still count, as on SQL Server.
+        /// </summary>
+        public const string PostgreSqlCaseInsensitiveCollation = "case_insensitive";
+
         protected ObjectContextBase(DbContextOptions options)
             : base(options)
         {
@@ -37,6 +43,7 @@ namespace SmartStore.Data
                 configurationBuilder.Properties<DateTime>()
                     .HaveColumnType("timestamp without time zone")
                     .HaveConversion<UnspecifiedKindConverter>();
+                configurationBuilder.Properties<string>().UseCollation(PostgreSqlCaseInsensitiveCollation);
             }
             else
             {
@@ -55,6 +62,16 @@ namespace SmartStore.Data
             {
                 configurationBuilder.Conventions.Add(_ => new PostgreSqlNamingConvention());
             }
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            if (Database.IsNpgsql())
+            {
+                modelBuilder.HasCollation(PostgreSqlCaseInsensitiveCollation, locale: "und-u-ks-level2", provider: "icu", deterministic: false);
+            }
+
+            base.OnModelCreating(modelBuilder);
         }
 
         private sealed class UnspecifiedKindConverter : ValueConverter<DateTime, DateTime>

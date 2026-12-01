@@ -15,12 +15,12 @@ namespace SmartStore.Data.Tests.Utilities
     [TestFixture]
     public class DataUtilitiesTests
     {
-        private UtilitiesTestDatabase _db;
+        private TestDatabase _db;
 
         [OneTimeSetUp]
         public void CreateDatabase()
         {
-            _db = UtilitiesTestDatabase.Create();
+            _db = TestDatabase.Create();
         }
 
         [OneTimeTearDown]
