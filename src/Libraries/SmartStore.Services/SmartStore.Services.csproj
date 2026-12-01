@@ -7,7 +7,6 @@
 
   <ItemGroup>
     <!-- Legacy sources that were never part of the project. -->
-    <Compile Remove="Media\Imaging\ImageSharpImageProcessor.cs" />
     <Compile Remove="Media\Legacy\IPictureService.cs" />
     <Compile Remove="Media\Legacy\PictureService.cs" />
   </ItemGroup>
@@ -28,8 +27,13 @@
     <PackageReference Include="MaxMind.GeoIP2" Version="6.2.0" />
     <PackageReference Include="ncrontab" Version="3.4.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="NuGet.Versioning" Version="8.0.0" />
     <PackageReference Include="PreMailer.Net" Version="2.7.4" />
-    <!-- EPPlus 4.5.3.3 depends on System.Drawing.Common 4.7.0, which has a critical vulnerability (GHSA-rxg9-xrhp-64gj). -->
+    <!-- Image processing (decision #195). NoDependencies bundles the Linux native library without fontconfig. -->
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />
+    <!-- EPPlus 4.5.3.3 depends on System.Drawing.Common 4.7.0, which has a critical vulnerability (GHSA-rxg9-xrhp-64gj).
+         Only EPPlus needs it: Media must not use System.Drawing.Common, which runs only on Windows. -->
     <PackageReference Include="System.Drawing.Common" Version="10.0.15" />
     <PackageReference Include="System.Linq.Dynamic.Core" Version="1.8.0" />
     <PackageReference Include="UAParser" Version="3.1.47" />

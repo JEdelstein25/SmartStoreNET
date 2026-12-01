@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Collections.Specialized;
 using SmartStore.Collections;
-using System.Drawing;
 
 namespace SmartStore.Services.Media.Imaging
 {
@@ -31,11 +30,6 @@ namespace SmartStore.Services.Media.Imaging
         }
 
         public ProcessImageQuery(Stream source)
-            : this(source, new NameValueCollection())
-        {
-        }
-
-        public ProcessImageQuery(Image source)
             : this(source, new NameValueCollection())
         {
         }
@@ -68,7 +62,7 @@ namespace SmartStore.Services.Media.Imaging
         }
 
         /// <summary>
-        /// The source image's physical path, app-relative virtual path, or a Stream, byte array, Image or IFile instance.
+        /// The source image's physical path, app-relative virtual path, or a Stream, byte array or IFile instance.
         /// </summary>
         public object Source { get; set; }
 

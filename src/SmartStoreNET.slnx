@@ -31,6 +31,7 @@
     <Project Path="Tests/SmartStore.Core.Tests/SmartStore.Core.Tests.csproj" />
     <Project Path="Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Services.Imaging.Tests/SmartStore.Services.Imaging.Tests.csproj" />
     <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Testing/SmartStore.Services.Testing.csproj" />
     <Project Path="Tests/SmartStore.Web.Framework.Tests/SmartStore.Web.Framework.Tests.csproj" />

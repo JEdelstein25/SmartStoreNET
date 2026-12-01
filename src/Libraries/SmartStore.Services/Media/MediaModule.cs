@@ -37,8 +37,8 @@ namespace SmartStore.Services.Media
             builder.RegisterType<MediaService>().As<IMediaService>().InstancePerRequest();
             builder.RegisterType<DownloadService>().As<IDownloadService>().InstancePerRequest();
 
-            // ImageProcessor adapter factory
-            builder.RegisterType<IPImageFactory>().As<IImageFactory>().SingleInstance();
+            // SkiaSharp image factory
+            builder.RegisterType<SkiaImageFactory>().As<IImageFactory>().SingleInstance();
 
             builder.RegisterType<ImageCache>().As<IImageCache>().InstancePerRequest();
             builder.RegisterType<DefaultImageProcessor>().As<IImageProcessor>().InstancePerRequest();
