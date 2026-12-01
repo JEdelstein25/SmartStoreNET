@@ -21,6 +21,10 @@ function New-ShopSession {
     $handler.UseCookies = $false
     $client = [System.Net.Http.HttpClient]::new($handler)
     $client.Timeout = [TimeSpan]::FromSeconds(300)
+    # A browser user agent: the shop serves requests without one as its search engine
+    # account and ignores the sign-in (WebWorkContext.TryGetSystemAccount).
+    $null = $client.DefaultRequestHeaders.TryAddWithoutValidation('User-Agent',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
     $client | Add-Member -NotePropertyName Jar -NotePropertyValue ([ordered]@{})
     $client
 }
