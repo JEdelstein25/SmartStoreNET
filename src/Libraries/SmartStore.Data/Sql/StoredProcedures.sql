@@ -1,33 +1,32 @@
-﻿CREATE FUNCTION [dbo].[sm_splitstring_to_table]
+CREATE PROCEDURE [dbo].[ProductTagCountLoadAll]
 (
-    @string NVARCHAR(MAX),
-    @delimiter CHAR(1)
+	@StoreId int,
+   @IncludeHidden bit = 0
 )
-RETURNS @output TABLE(
-    data NVARCHAR(MAX)
-)
+AS
 BEGIN
-    DECLARE @start INT, @end INT
-    SELECT @start = 1, @end = CHARINDEX(@delimiter, @string)
-
-    WHILE @start < LEN(@string) + 1 BEGIN
-        IF @end = 0 
-            SET @end = LEN(@string) + 1
-
-        INSERT INTO @output (data) 
-        VALUES(SUBSTRING(@string, @start, @end - @start))
-        SET @start = @end + 1
-        SET @end = CHARINDEX(@delimiter, @string, @start)
-    END
-    RETURN
+    SET NOCOUNT ON
+    SELECT pt.Id as [ProductTagId], COUNT(p.Id) as [ProductCount]
+    FROM ProductTag pt with (NOLOCK)
+	LEFT JOIN Product_ProductTag_Mapping pptm with (NOLOCK) ON pt.[Id] = pptm.[ProductTag_Id]
+	LEFT JOIN Product p with (NOLOCK) ON pptm.[Product_Id] = p.[Id]
+	WHERE
+		p.[Deleted] = 0
+		AND p.Published = 1
+		AND p.Visibility = 0
+		AND (@IncludeHidden = 1 Or pt.Published = 1)
+		AND (@StoreId = 0 or (p.LimitedToStores = 0 OR EXISTS (
+			SELECT 1 FROM [StoreMapping] sm
+			WHERE [sm].EntityId = p.Id AND [sm].EntityName = 'Product' and [sm].StoreId=@StoreId
+			)))
+	GROUP BY pt.Id
+	ORDER BY pt.Id
 END
 GO
 
-
-
 CREATE FUNCTION [dbo].[sm_getnotnullnotempty]
 (
-    @p1 nvarchar(max) = null, 
+    @p1 nvarchar(max) = null,
     @p2 nvarchar(max) = null
 )
 RETURNS nvarchar(max)
@@ -41,8 +40,6 @@ BEGIN
     return @p1
 END
 GO
-
-
 
 CREATE FUNCTION [dbo].[sm_getprimarykey_indexname]
 (
@@ -62,28 +59,27 @@ BEGIN
 END
 GO
 
-
-
-CREATE PROCEDURE [dbo].[ProductTagCountLoadAll]
+CREATE FUNCTION [dbo].[sm_splitstring_to_table]
 (
-	@StoreId int
+    @string NVARCHAR(MAX),
+    @delimiter CHAR(1)
 )
-AS
+RETURNS @output TABLE(
+    data NVARCHAR(MAX)
+)
 BEGIN
-	SET NOCOUNT ON
-	
-	SELECT pt.Id as [ProductTagId], COUNT(p.Id) as [ProductCount]
-	FROM ProductTag pt with (NOLOCK)
-	LEFT JOIN Product_ProductTag_Mapping pptm with (NOLOCK) ON pt.[Id] = pptm.[ProductTag_Id]
-	LEFT JOIN Product p with (NOLOCK) ON pptm.[Product_Id] = p.[Id]
-	WHERE
-		p.[Deleted] = 0
-		AND p.Published = 1
-		AND (@StoreId = 0 or (p.LimitedToStores = 0 OR EXISTS (
-			SELECT 1 FROM [StoreMapping] sm
-			WHERE [sm].EntityId = p.Id AND [sm].EntityName = 'Product' and [sm].StoreId=@StoreId
-			)))
-	GROUP BY pt.Id
-	ORDER BY pt.Id
+    DECLARE @start INT, @end INT
+    SELECT @start = 1, @end = CHARINDEX(@delimiter, @string)
+
+    WHILE @start < LEN(@string) + 1 BEGIN
+        IF @end = 0
+            SET @end = LEN(@string) + 1
+
+        INSERT INTO @output (data)
+        VALUES(SUBSTRING(@string, @start, @end - @start))
+        SET @start = @end + 1
+        SET @end = CHARINDEX(@delimiter, @string, @start)
+    END
+    RETURN
 END
 GO

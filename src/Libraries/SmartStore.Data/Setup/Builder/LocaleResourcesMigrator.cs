@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
 
@@ -136,7 +136,8 @@ namespace SmartStore.Data.Setup
 
             if (res == null)
             {
-                var query = _resources.Where(x => x.ResourceName.Equals(key, StringComparison.InvariantCultureIgnoreCase) && x.LanguageId == langId);
+                // Resource names compare case-insensitively in the database on SQL Server and PostgreSQL alike.
+                var query = _resources.Where(x => x.ResourceName == key && x.LanguageId == langId);
                 res = query.FirstOrDefault();
             }
 

@@ -7,11 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Tests LocaleResourcesMigrator from SmartStore.Data's Setup folder, which #116 ports. -->
-    <Compile Remove="Setup\MigrateBuilderTests.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <None Include="Fixtures\legacy-columns.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

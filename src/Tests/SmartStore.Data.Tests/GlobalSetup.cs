@@ -43,13 +43,16 @@ namespace SmartStore.Data.Tests
 
         private static TestDatabase _shared;
 
-        private TestDatabase(IEfDataProvider provider, string connectionString)
+        private TestDatabase(IEfDataProvider provider, string connectionString, bool createSchema)
         {
             DataProvider = provider;
             ConnectionString = connectionString;
 
-            using var ctx = CreateContext();
-            ctx.Database.EnsureCreated();
+            if (createSchema)
+            {
+                using var ctx = CreateContext();
+                ctx.Database.EnsureCreated();
+            }
         }
 
         public static string ProviderName => Environment.GetEnvironmentVariable(ProviderVariable)?.Trim().ToLowerInvariant();
@@ -67,10 +70,11 @@ namespace SmartStore.Data.Tests
 
         /// <summary>
         /// Creates a new database, for tests that need one to themselves; dispose it to drop it.
+        /// With <paramref name="createSchema"/> false, only picks a new name and leaves creating the database to the test.
         /// Ignores the calling test or fixture when SMARTSTORE_TEST_DB is unset, so the reason shows in the test output.
         /// An unknown provider or an unreachable server fails.
         /// </summary>
-        public static TestDatabase Create()
+        public static TestDatabase Create(bool createSchema = true)
         {
             if (string.IsNullOrEmpty(ProviderName))
             {
@@ -86,12 +90,12 @@ namespace SmartStore.Data.Tests
                     return new TestDatabase(new SqlServerDataProvider(), new SqlConnectionStringBuilder(GetServerConnectionString("SMARTSTORE_TEST_SQLSERVER"))
                     {
                         InitialCatalog = name
-                    }.ConnectionString);
+                    }.ConnectionString, createSchema);
                 case "postgres":
                     return new TestDatabase(new PostgreSqlDataProvider(), new NpgsqlConnectionStringBuilder(GetServerConnectionString("SMARTSTORE_TEST_POSTGRES"))
                     {
                         Database = name.ToLowerInvariant()
-                    }.ConnectionString);
+                    }.ConnectionString, createSchema);
                 default:
                     throw new InvalidOperationException($"{ProviderVariable}='{ProviderName}' is not supported. Use sqlserver or postgres.");
             }
