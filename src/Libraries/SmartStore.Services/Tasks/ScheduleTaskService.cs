@@ -479,21 +479,27 @@ namespace SmartStore.Services.Tasks
             }
 
             // We have to group by task otherwise we would only keep entries from very frequently executed tasks.
+            // EF Core cannot translate Skip inside a group, so we query each task on its own.
             if (_commonSettings.Value.MaxNumberOfScheduleHistoryEntries > 0)
             {
-                var query =
-                    from th in _taskHistoryRepository.TableUntracked
-                    where !th.IsRunning
-                    group th by th.ScheduleTaskId into grp
-                    select grp
+                var taskIds = _taskHistoryRepository.TableUntracked
+                    .Where(x => !x.IsRunning)
+                    .Select(x => x.ScheduleTaskId)
+                    .Distinct()
+                    .ToList();
+
+                foreach (var taskId in taskIds)
+                {
+                    var ids = _taskHistoryRepository.TableUntracked
+                        .Where(x => x.ScheduleTaskId == taskId && !x.IsRunning)
                         .OrderByDescending(x => x.StartedOnUtc)
                         .ThenByDescending(x => x.Id)
                         .Skip(_commonSettings.Value.MaxNumberOfScheduleHistoryEntries)
-                        .Select(x => x.Id);
+                        .Select(x => x.Id)
+                        .ToList();
 
-                var ids = query.SelectMany(x => x).ToList();
-
-                idsToDelete.AddRange(ids);
+                    idsToDelete.AddRange(ids);
+                }
             }
 
             try

@@ -27,6 +27,7 @@ using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Stores;
+using SmartStore.Core.Domain.Tasks;
 using SmartStore.Core.Domain.Tax;
 using SmartStore.Core.Domain.Themes;
 using SmartStore.Core.Domain.Topics;
@@ -68,6 +69,7 @@ using SmartStore.Services.Security;
 using SmartStore.Services.Seo;
 using SmartStore.Services.Shipping;
 using SmartStore.Services.Stores;
+using SmartStore.Services.Tasks;
 using SmartStore.Services.Tax;
 using SmartStore.Services.Themes;
 using SmartStore.Services.Topics;
@@ -1303,6 +1305,70 @@ namespace SmartStore.Services.Tests.Integration
             var languages = Construct<LanguageService>(Repo<Language>());
             Assert.That(languages.GetLanguageByCulture("EN-us")?.Id, Is.EqualTo(_shop.LanguageId));
             Assert.That(languages.GetLanguageBySeoCode("EN")?.Id, Is.EqualTo(_shop.LanguageId));
+        }
+
+        [Test]
+        public void Schedule_task_history_keeps_the_newest_entries_per_task()
+        {
+            Flow("ScheduleTaskService.DeleteHistoryEntries");
+            // Whole seconds, so tied start times stay equal in SQL Server's datetime columns.
+            var now = DateTime.UtcNow.Date.AddHours(DateTime.UtcNow.Hour);
+            var ids = new Dictionary<string, int>();
+
+            using (var setup = CreateContextWithHooks())
+            {
+                ScheduleTask AddTask(string name)
+                {
+                    var task = new ScheduleTask { Name = name, Type = "SmartStore.Flow." + name, CronExpression = "* * * * *", Enabled = true };
+                    setup.Add(task);
+                    setup.SaveChanges();
+                    return task;
+                }
+
+                // One save per entry, so the ids follow the order of the calls.
+                void AddEntry(string key, ScheduleTask task, DateTime startedOnUtc, bool isRunning = false)
+                {
+                    var entry = new ScheduleTaskHistory { ScheduleTaskId = task.Id, IsRunning = isRunning, MachineName = "flow", StartedOnUtc = startedOnUtc };
+                    setup.Add(entry);
+                    setup.SaveChanges();
+                    ids[key] = entry.Id;
+                }
+
+                var many = AddTask("Many");
+                // The running entry is the newest but neither counts toward nor is deleted by the limit.
+                AddEntry("many-running", many, now, isRunning: true);
+                AddEntry("many-newest", many, now.AddHours(-1));
+                // Tied start times: the higher id counts as newer, so only "many-tie-second" fits the limit of two.
+                AddEntry("many-tie-first", many, now.AddHours(-2));
+                AddEntry("many-tie-second", many, now.AddHours(-2));
+                AddEntry("many-oldest", many, now.AddHours(-3));
+
+                // Exactly at the limit, so nothing goes.
+                var two = AddTask("Two");
+                AddEntry("two-newer", two, now.AddHours(-5));
+                AddEntry("two-older", two, now.AddHours(-6));
+
+                // Under the limit, but older than the maximum age; a running entry stays however old it is.
+                var old = AddTask("Old");
+                AddEntry("old-running", old, now.AddDays(-50), isRunning: true);
+                AddEntry("old-expired", old, now.AddDays(-40));
+            }
+
+            var settings = new CommonSettings { MaxScheduleHistoryAgeInDays = 30, MaxNumberOfScheduleHistoryEntries = 2 };
+            var taskService = Construct<ScheduleTaskService>(Repo<ScheduleTask>(), Repo<ScheduleTaskHistory>(), settings);
+
+            var deleted = taskService.DeleteHistoryEntries();
+
+            var seededIds = ids.Values.ToList();
+            using var check = _db.CreateContext();
+            var remaining = check.Set<ScheduleTaskHistory>()
+                .Where(x => seededIds.Contains(x.Id))
+                .Select(x => x.Id)
+                .ToList();
+            var expected = new[] { "many-running", "many-newest", "many-tie-second", "two-newer", "two-older", "old-running" };
+
+            Assert.That(ids.Where(x => remaining.Contains(x.Value)).Select(x => x.Key), Is.EquivalentTo(expected));
+            Assert.That(deleted, Is.EqualTo(3));
         }
 
         #endregion
