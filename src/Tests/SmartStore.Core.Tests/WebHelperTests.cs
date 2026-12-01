@@ -72,6 +72,29 @@ namespace SmartStore.Core.Tests
             _webHelper.ServerVariables("Key3").ShouldEqual("");
         }
 
+        [Test]
+        public void Can_get_stable_clientIdent()
+        {
+            _httpContext = CreateHttpContext(serverVariables: new Dictionary<string, string> { { "REMOTE_ADDR", "203.0.113.7" } });
+            _httpContext.Request.Headers.UserAgent = "Mozilla/5.0 (X11; Linux x86_64) SmartStoreTest/1.0";
+            _webHelper = CreateWebHelper(_httpContext);
+
+            // Guests are looked up by this value after restarts and on other instances, so it is a literal
+            // (32-bit FNV-1a over UTF-8, fed through HashCodeCombiner) and must not depend on the process.
+            _webHelper.GetClientIdent().ShouldEqual("1659441131");
+        }
+
+        [Test]
+        public void ClientIdent_is_null_without_userAgent_or_ipAddress()
+        {
+            _httpContext = CreateHttpContext(serverVariables: new Dictionary<string, string> { { "REMOTE_ADDR", "203.0.113.7" } });
+            CreateWebHelper(_httpContext).GetClientIdent().ShouldBeNull();
+
+            _httpContext = CreateHttpContext();
+            _httpContext.Request.Headers.UserAgent = "Mozilla/5.0 (X11; Linux x86_64) SmartStoreTest/1.0";
+            CreateWebHelper(_httpContext).GetClientIdent().ShouldBeNull();
+        }
+
         //[Test]
         //public void Can_get_storeHost_without_ssl()
         //{
