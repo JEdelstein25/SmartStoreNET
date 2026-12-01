@@ -43,7 +43,6 @@
   <ItemGroup>
     <Compile Remove="Controllers/OData/**" />
     <Compile Remove="Controllers/Api/**" />
-    <Compile Remove="Controllers/WebApiController.cs" />
     <Compile Remove="Services/Swagger/**" />
     <Compile Remove="Services/WebApiCatalogSearchQueryModelBinder.cs" />
     <Compile Remove="Services/WebApiPdfHelper.cs" />

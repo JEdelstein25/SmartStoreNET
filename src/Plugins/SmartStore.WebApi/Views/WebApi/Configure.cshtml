@@ -1,9 +1,9 @@
-﻿@model WebApiConfigModel
+@model WebApiConfigModel
 @using SmartStore.WebApi;
 @using SmartStore.WebApi.Models;
 @using SmartStore.Web.Framework;
 @using SmartStore.Web.Framework.WebApi;
-@using Telerik.Web.Mvc.UI;
+@using SmartStore.Web.Framework.UI;
 @{
 	Layout = "";
 }
@@ -19,23 +19,11 @@
     @Html.Raw(@T("Plugins.Api.WebApi.AdminInstruction"))
 </div>
 
-@using (Html.BeginForm())
-{
-	@Html.AntiForgeryToken()
-
-	@Html.SmartStore().TabStrip().Name("web-api").Style(TabsStyle.Material).Items(x =>
-	{
-		x.Add().Text(T("Plugins.Api.WebApi.UserGridTabTitle").Text).Content(@TabUserGrid()).Selected(true);
-		x.Add().Text(T("Plugins.Api.WebApi.OptionsGridTabTitle").Text).Content(@TabOptions());
-	})
-}
-
-@helper TabUserGrid()
-{
-	<table id="apiuser-grid-container" class="adminContent" data-url="@(Url.Content("~/Plugins/SmartStore.WebApi"))" data-ask="@T("Admin.Common.AskToProceed")">
+@{
+	Func<dynamic, Microsoft.AspNetCore.Mvc.Razor.HelperResult> tabUserGrid = @<table id="apiuser-grid-container" class="adminContent" data-url="@(Url.Content("~/Plugins/SmartStore.WebApi"))" data-ask="@T("Admin.Common.AskToProceed")">
 		<tr>
 			<td>
-				@(Html.Telerik().Grid<WebApiUserModel>()
+				@(Html.SmartStore().Grid<WebApiUserModel>()
 			.Name("apiuser-grid")
 			.DataKeys(keys => keys.Add(x => x.Id).RouteKey("Id"))
 			.Columns(c =>
@@ -44,14 +32,14 @@
 				c.Bound(x => x.Username);
 				c.Bound(x => x.Email)
 					.ClientTemplate("<div><a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#= Email #></a></div><div class='mt-1'><#= AdminComment #></div>");
-				c.Template(x => Html.GridApiInfo())
-					.ClientTemplate(@Html.GridApiInfo())
+				c.Template()
+					.ClientTemplate(Html.GridApiInfo())
 					.Title(T("Plugins.Api.WebApi.ApiAccess"))
 					.Width(500);
 			})
 			.DataBinding(dataBinding =>
 			{
-				dataBinding.Ajax().Select("GridUserData", "WebApi", new { Namespaces = "SmartStore.WebApi.Controllers", area = WebApiGlobal.PluginSystemName });
+				dataBinding.Ajax().Select("GridUserData", "WebApi", new { area = WebApiGlobal.PluginSystemName });
 			})
 			.Filterable()
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
@@ -61,12 +49,9 @@
 				)
 			</td>
 		</tr>
-	</table>
-}
+	</table>;
 
-@helper TabOptions()
-{
-    <table class="adminContent">
+	Func<dynamic, Microsoft.AspNetCore.Mvc.Razor.HelperResult> tabOptions = @<table class="adminContent">
         <tr>
             <td class="adminTitle">
                 @Html.SmartLabelFor(model => model.ApiOdataUrl)
@@ -151,7 +136,18 @@
                 @Html.ValidationMessageFor(model => model.LogUnauthorized)
             </td>
         </tr>
-    </table>
+    </table>;
+}
+
+@using (Html.BeginForm())
+{
+	@Html.AntiForgeryToken()
+
+	@(Html.SmartStore().TabStrip().Name("web-api").Style(TabsStyle.Material).Items(x =>
+	{
+		x.Add().Text(T("Plugins.Api.WebApi.UserGridTabTitle").Text).Content(tabUserGrid).Selected(true);
+		x.Add().Text(T("Plugins.Api.WebApi.OptionsGridTabTitle").Text).Content(tabOptions);
+	}))
 }
 
 <script>
@@ -166,7 +162,7 @@
                 url: url,
 				data: { "__RequestVerificationToken": token },
 				callbackSuccess: function (resp) {
-					var grid = $('#apiuser-grid').data('tGrid');
+					var grid = $('#apiuser-grid').data('smartGrid');
 					grid.currentPage = 1;
 					grid.ajaxRequest();
 				}
