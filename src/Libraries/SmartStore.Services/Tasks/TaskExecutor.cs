@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,6 +24,9 @@ namespace SmartStore.Services.Tasks
 
         public const string CurrentCustomerIdParamName = "CurrentCustomerId";
         public const string CurrentStoreIdParamName = "CurrentStoreId";
+
+        // Task types that did not resolve and were already logged, so that each one is logged once and not on every poll.
+        private static readonly ConcurrentDictionary<string, bool> _unresolvedTaskTypes = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
 
         public TaskExecutor(
             IScheduleTaskService scheduledTaskService,
@@ -81,17 +85,27 @@ namespace SmartStore.Services.Tasks
                 StartedOnUtc = DateTime.UtcNow
             };
 
+            // Old shops keep task rows of removed plugins. Such a row is skipped: no history entry is written,
+            // the row stays enabled and unchanged so that the task runs again once its plugin is back,
+            // and no exception reaches the caller, so other pending tasks still run.
             try
             {
                 taskType = Type.GetType(entity.Type);
-                if (taskType == null)
-                {
-                    Logger.DebugFormat("Invalid scheduled task type: {0}", entity.Type.NaIfEmpty());
-                }
+            }
+            catch (Exception ex)
+            {
+                LogUnresolvedTaskType(entity, ex);
+                return;
+            }
 
-                if (taskType == null)
-                    return;
+            if (taskType == null)
+            {
+                LogUnresolvedTaskType(entity, null);
+                return;
+            }
 
+            try
+            {
                 if (!PluginManager.IsActivePluginAssembly(taskType.Assembly))
                     return;
 
@@ -208,6 +222,25 @@ namespace SmartStore.Services.Tasks
             if (throwOnError && exception != null)
             {
                 throw exception;
+            }
+        }
+
+        private void LogUnresolvedTaskType(ScheduleTask entity, Exception exception)
+        {
+            var typeName = entity.Type.NaIfEmpty();
+            if (_unresolvedTaskTypes.TryAdd(typeName, true))
+            {
+                var message = "Skipped scheduled task '{0}' because its type '{1}' cannot be loaded. The task runs again when its plugin is available."
+                    .FormatInvariant(entity.Name, typeName);
+
+                if (exception == null)
+                {
+                    Logger.Warn(message);
+                }
+                else
+                {
+                    Logger.Warn(exception, message);
+                }
             }
         }
     }

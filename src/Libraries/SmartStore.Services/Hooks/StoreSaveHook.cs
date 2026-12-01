@@ -1,4 +1,4 @@
-﻿using System.Web;
+﻿using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Data.Hooks;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Services.Stores;
@@ -11,13 +11,13 @@ namespace SmartStore.Services.Hooks
     {
         private readonly ITaskScheduler _taskScheduler;
         private readonly IStoreService _storeService;
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public StoreSaveHook(ITaskScheduler taskScheduler, IStoreService storeService, HttpContextBase httpContext)
+        public StoreSaveHook(ITaskScheduler taskScheduler, IStoreService storeService, IHttpContextAccessor httpContextAccessor)
         {
             _taskScheduler = taskScheduler;
             _storeService = storeService;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         protected override void OnUpdating(Store entity, IHookedEntity entry)
@@ -43,7 +43,7 @@ namespace SmartStore.Services.Hooks
         {
             if (CommonHelper.GetAppSetting<string>("sm:TaskSchedulerBaseUrl").IsWebUrl() == false)
             {
-                _taskScheduler.SetBaseUrl(_storeService, _httpContext);
+                _taskScheduler.SetBaseUrl(_storeService, _httpContextAccessor.HttpContext);
             }
         }
     }

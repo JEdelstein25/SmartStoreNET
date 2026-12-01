@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Collections;
 using SmartStore.Core;
 using SmartStore.Core.Data;
@@ -13,7 +13,6 @@ using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Shipping;
-using SmartStore.Core.Fakes;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Data.Caching;
@@ -34,7 +33,7 @@ namespace SmartStore.Services.Customers
         private readonly IGenericAttributeService _genericAttributeService;
         private readonly Lazy<RewardPointsSettings> _rewardPointsSettings;
         private readonly ICommonServices _services;
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IUserAgent _userAgent;
         private readonly CustomerSettings _customerSettings;
         private readonly Lazy<IGdprTool> _gdprTool;
@@ -49,7 +48,7 @@ namespace SmartStore.Services.Customers
             IGenericAttributeService genericAttributeService,
             Lazy<RewardPointsSettings> rewardPointsSettings,
             ICommonServices services,
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             IUserAgent userAgent,
             CustomerSettings customerSettings,
             Lazy<IGdprTool> gdprTool)
@@ -63,7 +62,7 @@ namespace SmartStore.Services.Customers
             _genericAttributeService = genericAttributeService;
             _rewardPointsSettings = rewardPointsSettings;
             _services = services;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _userAgent = userAgent;
             _customerSettings = customerSettings;
             _gdprTool = gdprTool;
@@ -429,7 +428,7 @@ namespace SmartStore.Services.Customers
 
         public virtual Customer FindGuestCustomerByClientIdent(string clientIdent = null, int maxAgeSeconds = 60)
         {
-            if (_httpContext.IsFakeContext() || _userAgent.IsBot || _userAgent.IsPdfConverter)
+            if (_httpContextAccessor.HttpContext == null || _userAgent.IsBot || _userAgent.IsPdfConverter)
             {
                 return null;
             }

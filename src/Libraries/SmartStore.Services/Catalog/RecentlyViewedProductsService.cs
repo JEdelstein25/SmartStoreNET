@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services.Security;
@@ -16,7 +17,9 @@ namespace SmartStore.Services.Catalog
         #region Fields
 
         private readonly ICommonServices _services;
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private const string CookieName = "SmartStore.RecentlyViewedProducts";
+        private const string ValueKey = "RecentlyViewedProductIds";
         private readonly IProductService _productService;
         private readonly IAclService _aclService;
         private readonly CatalogSettings _catalogSettings;
@@ -29,19 +32,19 @@ namespace SmartStore.Services.Catalog
         /// <summary>
         /// Ctor
         /// </summary>
-        /// <param name="httpContext">HTTP context</param>
+        /// <param name="httpContextAccessor">HTTP context accessor</param>
         /// <param name="productService">Product service</param>
         /// <param name="catalogSettings">Catalog settings</param>
         public RecentlyViewedProductsService(
             ICommonServices services,
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             IProductService productService,
             IAclService aclService,
             CatalogSettings catalogSettings,
             PrivacySettings privacySettings)
         {
             _services = services;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _productService = productService;
             _aclService = aclService;
             _catalogSettings = catalogSettings;
@@ -69,13 +72,12 @@ namespace SmartStore.Services.Catalog
         protected IList<int> GetRecentlyViewedProductsIds(int number)
         {
             var productIds = new List<int>();
-            var recentlyViewedCookie = _httpContext.Request.Cookies.Get("SmartStore.RecentlyViewedProducts");
-            if ((recentlyViewedCookie == null) || (recentlyViewedCookie.Values == null))
+            var recentlyViewedCookie = _httpContextAccessor.HttpContext?.Request.Cookies[CookieName];
+            if (recentlyViewedCookie.IsEmpty())
                 return productIds;
 
-            string[] values = recentlyViewedCookie.Values.GetValues("RecentlyViewedProductIds");
-            if (values == null)
-                return productIds;
+            // Same format as the former multi-value HttpCookie: "RecentlyViewedProductIds=1&RecentlyViewedProductIds=2".
+            var values = QueryHelpers.ParseQuery(recentlyViewedCookie)[ValueKey];
 
             productIds.AddRange(values.Select(x => int.Parse(x)).Distinct().Take(number));
 
@@ -119,8 +121,11 @@ namespace SmartStore.Services.Catalog
             newProductIds.Remove(productId);
             newProductIds.Insert(0, productId);
 
-            var recentlyViewedCookie = _httpContext.Request.Cookies.Get("SmartStore.RecentlyViewedProducts") ?? new HttpCookie("SmartStore.RecentlyViewedProducts");
-            recentlyViewedCookie.Values.Clear();
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext == null)
+            {
+                return;
+            }
 
             var maxProducts = _catalogSettings.RecentlyViewedProductsNumber;
             if (maxProducts <= 0)
@@ -128,17 +133,16 @@ namespace SmartStore.Services.Catalog
                 maxProducts = 8;
             }
 
-            newProductIds.Take(maxProducts).Each(x =>
+            var value = string.Join("&", newProductIds.Take(maxProducts).Select(x => ValueKey + "=" + x));
+            var secure = _services.WebHelper.IsCurrentConnectionSecured();
+
+            httpContext.Response.Cookies.Append(CookieName, value, new CookieOptions
             {
-                recentlyViewedCookie.Values.Add("RecentlyViewedProductIds", x.ToString());
+                Expires = DateTime.UtcNow.AddDays(10.0),
+                HttpOnly = true,
+                Secure = secure,
+                SameSite = secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax
             });
-
-            recentlyViewedCookie.Expires = DateTime.Now.AddDays(10.0);
-            recentlyViewedCookie.HttpOnly = true;
-            recentlyViewedCookie.Secure = _services.WebHelper.IsCurrentConnectionSecured();
-            recentlyViewedCookie.SameSite = recentlyViewedCookie.Secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax;
-
-            _httpContext.Response.Cookies.Set(recentlyViewedCookie);
         }
 
         #endregion

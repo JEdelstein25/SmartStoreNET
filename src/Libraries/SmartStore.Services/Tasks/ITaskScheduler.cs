@@ -1,7 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
+using SmartStore.Services.Common;
 using SmartStore.Services.Stores;
 
 namespace SmartStore.Services.Tasks
@@ -68,11 +69,13 @@ namespace SmartStore.Services.Tasks
 
     public static class ITaskSchedulerExtensions
     {
-        internal static void SetBaseUrl(this ITaskScheduler scheduler, IStoreService storeService, HttpContextBase httpContext)
+        /// <param name="httpContext">The current request, or <c>null</c> outside of a request. Then the default store's url is used.</param>
+        internal static void SetBaseUrl(this ITaskScheduler scheduler, IStoreService storeService, HttpContext httpContext)
         {
             string url = "";
+            var request = httpContext?.Request;
 
-            if (!httpContext.Request.IsLocal)
+            if (request == null || !request.IsLocal())
             {
                 var defaultStore = storeService.GetAllStores().FirstOrDefault(x => storeService.IsStoreDataValid(x));
                 if (defaultStore != null)
@@ -81,12 +84,15 @@ namespace SmartStore.Services.Tasks
                 }
             }
 
-            if (url.IsEmpty())
+            if (url.IsEmpty() && request != null)
             {
-                url = WebHelper.GetAbsoluteUrl(VirtualPathUtility.ToAbsolute("~/TaskScheduler"), httpContext.Request);
+                url = WebHelper.GetAbsoluteUrl("~/TaskScheduler", request);
             }
 
-            scheduler.BaseUrl = url;
+            if (url.HasValue())
+            {
+                scheduler.BaseUrl = url;
+            }
         }
     }
 }

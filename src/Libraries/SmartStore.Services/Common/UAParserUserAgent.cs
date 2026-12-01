@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Net.Http.Headers;
 using SmartStore.Utilities;
 using uap = UAParser;
 
@@ -105,7 +106,7 @@ namespace SmartStore.Services.Common
 
         #endregion
 
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private string _rawValue;
         private UserAgentInfo _userAgent;
@@ -125,9 +126,9 @@ namespace SmartStore.Services.Common
                 : uap.Parser.GetDefault();
         }
 
-        public UAParserUserAgent(HttpContextBase httpContext)
+        public UAParserUserAgent(IHttpContextAccessor httpContextAccessor)
         {
-            this._httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public string RawValue
@@ -136,14 +137,8 @@ namespace SmartStore.Services.Common
             {
                 if (_rawValue == null)
                 {
-                    if (_httpContext.Request != null)
-                    {
-                        _rawValue = _httpContext.Request.UserAgent.EmptyNull();
-                    }
-                    else
-                    {
-                        _rawValue = "";
-                    }
+                    // No request (e.g. a scheduled task) means no user agent, which counts as a bot.
+                    _rawValue = _httpContextAccessor?.HttpContext?.Request.Headers[HeaderNames.UserAgent].ToString() ?? "";
                 }
 
                 return _rawValue;
@@ -208,7 +203,8 @@ namespace SmartStore.Services.Common
                 if (!_isBot.HasValue)
                 {
                     // empty useragent > bad bot!
-                    _isBot = this.RawValue.IsEmpty() || _httpContext.Request.Browser.Crawler || this.Device.IsBot || this.UserAgent.IsBot;
+                    // ASP.NET Core has no browser capabilities (Request.Browser.Crawler); the UAParser checks cover crawlers.
+                    _isBot = this.RawValue.IsEmpty() || this.Device.IsBot || this.UserAgent.IsBot;
                 }
                 return _isBot.Value;
             }

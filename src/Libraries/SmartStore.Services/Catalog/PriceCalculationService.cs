@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Directory;
@@ -30,7 +30,7 @@ namespace SmartStore.Services.Catalog
         private readonly IProductAttributeService _productAttributeService;
         private readonly IDownloadService _downloadService;
         private readonly ICommonServices _services;
-        private readonly HttpRequestBase _httpRequestBase;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ITaxService _taxService;
         private readonly TaxSettings _taxSettings;
 
@@ -44,7 +44,7 @@ namespace SmartStore.Services.Catalog
             IProductAttributeService productAttributeService,
             IDownloadService downloadService,
             ICommonServices services,
-            HttpRequestBase httpRequestBase,
+            IHttpContextAccessor httpContextAccessor,
             ITaxService taxService,
             TaxSettings taxSettings)
         {
@@ -57,7 +57,7 @@ namespace SmartStore.Services.Catalog
             _productAttributeService = productAttributeService;
             _downloadService = downloadService;
             _services = services;
-            _httpRequestBase = httpRequestBase;
+            _httpContextAccessor = httpContextAccessor;
             _taxService = taxService;
             _taxSettings = taxSettings;
         }
@@ -374,7 +374,7 @@ namespace SmartStore.Services.Catalog
             if (!isBundle && query.Variants.Any())
             {
                 var attributeXml = query.CreateSelectedAttributesXml(product.Id, bundleItemId, attributes, _productAttributeParser, _services.Localization,
-                    _downloadService, _catalogSettings, _httpRequestBase, new List<string>());
+                    _downloadService, _catalogSettings, _httpContextAccessor.HttpContext?.Request, new List<string>());
 
                 var combinations = context.AttributeCombinations.GetOrLoad(product.Id);
 

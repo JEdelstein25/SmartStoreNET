@@ -8,8 +8,8 @@ using SmartStore.Services.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace SmartStore.Services.Customers
 {
@@ -27,7 +27,6 @@ namespace SmartStore.Services.Customers
     {
         private readonly ICommonServices _services;
         private readonly ITypeFinder _typeFinder;
-        private readonly HttpContextBase _httpContext;
         private readonly PrivacySettings _privacySettings;
 
         public const string ConsentCookieName = "CookieConsent";
@@ -38,12 +37,10 @@ namespace SmartStore.Services.Customers
         public CookieManager(
             ICommonServices services,
             ITypeFinder typeFinder,
-            HttpContextBase httpContext,
             PrivacySettings privacySettings)
         {
             _services = services;
             _typeFinder = typeFinder;
-            _httpContext = httpContext;
             _privacySettings = privacySettings;
         }
 
@@ -111,7 +108,7 @@ namespace SmartStore.Services.Customers
             {
                 try
                 {
-                    var cookieData = JsonConvert.DeserializeObject<ConsentCookie>(cookie.Value);
+                    var cookieData = JsonConvert.DeserializeObject<ConsentCookie>(cookie);
                     if ((cookieData.AllowAnalytics && cookieType == CookieType.Analytics) || (cookieData.AllowThirdParty && cookieType == CookieType.ThirdParty) || cookieType == CookieType.Required)
                     {
                         return true;
@@ -128,7 +125,7 @@ namespace SmartStore.Services.Customers
             return false;
         }
 
-        public virtual void SetConsentCookie(HttpResponseBase response, bool allowAnalytics = false, bool allowThirdParty = false)
+        public virtual void SetConsentCookie(HttpResponse response, bool allowAnalytics = false, bool allowThirdParty = false)
         {
             var expiry = TimeSpan.FromDays(365);
 
@@ -139,23 +136,20 @@ namespace SmartStore.Services.Customers
             };
 
             var secure = _services.WebHelper.IsCurrentConnectionSecured();
-            var consentCookie = new HttpCookie(ConsentCookieName)
+            // Store JSON serialized object which contains current allowed types (Analytics & ThirdParty) in cookie.
+            response.Cookies.Append(ConsentCookieName, JsonConvert.SerializeObject(cookieData), new CookieOptions
             {
-                // Store JSON serialized object which contains current allowed types (Analytics & ThirdParty) in cookie.
-                Value = JsonConvert.SerializeObject(cookieData),
                 Expires = DateTime.UtcNow + expiry,
                 Secure = secure,
                 SameSite = secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax
-            };
-
-            response.Cookies.Set(consentCookie);
+            });
         }
 
         public virtual ConsentCookie GetCookieData(ControllerContext context)
         {
             var httpContext = context.HttpContext;
 
-            if (httpContext.Items.Contains(ConsentCookieName))
+            if (httpContext.Items.ContainsKey(ConsentCookieName))
             {
                 return httpContext.Items[ConsentCookieName] as ConsentCookie;
             }
@@ -166,7 +160,7 @@ namespace SmartStore.Services.Customers
             {
                 try
                 {
-                    var cookieData = JsonConvert.DeserializeObject<ConsentCookie>(cookie.Value);
+                    var cookieData = JsonConvert.DeserializeObject<ConsentCookie>(cookie);
                     httpContext.Items[ConsentCookieName] = cookieData;
                     return cookieData;
                 }

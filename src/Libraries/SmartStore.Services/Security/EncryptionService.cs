@@ -2,7 +2,6 @@
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using System.Web.Security;
 using SmartStore.Core.Domain.Security;
 
 namespace SmartStore.Services.Security
@@ -67,11 +66,10 @@ namespace SmartStore.Services.Security
             if (String.IsNullOrEmpty(encryptionPrivateKey))
                 encryptionPrivateKey = _securitySettings.EncryptionKey;
 
-            var tDESalg = new TripleDESCryptoServiceProvider();
-            tDESalg.Key = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(0, 16));
-            tDESalg.IV = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(8, 8));
+            var key = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(0, 16));
+            var iv = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(8, 8));
 
-            byte[] encryptedBinary = EncryptTextToMemory(plainText, tDESalg.Key, tDESalg.IV);
+            byte[] encryptedBinary = EncryptTextToMemory(plainText, key, iv);
             return Convert.ToBase64String(encryptedBinary);
         }
 
@@ -89,21 +87,31 @@ namespace SmartStore.Services.Security
             if (String.IsNullOrEmpty(encryptionPrivateKey))
                 encryptionPrivateKey = _securitySettings.EncryptionKey;
 
-            var tDESalg = new TripleDESCryptoServiceProvider();
-            tDESalg.Key = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(0, 16));
-            tDESalg.IV = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(8, 8));
+            var key = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(0, 16));
+            var iv = new ASCIIEncoding().GetBytes(encryptionPrivateKey.Substring(8, 8));
 
             byte[] buffer = Convert.FromBase64String(cipherText);
-            return DecryptTextFromMemory(buffer, tDESalg.Key, tDESalg.IV);
+            return DecryptTextFromMemory(buffer, key, iv);
         }
 
         #region Utilities
+
+        // TripleDES.Create() has the same defaults as the former TripleDESCryptoServiceProvider (CBC, PKCS7),
+        // so text encrypted by the legacy build still decrypts. Don't change mode, padding or text encoding.
+        private static TripleDES CreateTripleDes()
+        {
+            var tripleDes = TripleDES.Create();
+            tripleDes.Mode = CipherMode.CBC;
+            tripleDes.Padding = PaddingMode.PKCS7;
+            return tripleDes;
+        }
 
         private byte[] EncryptTextToMemory(string data, byte[] key, byte[] iv)
         {
             using (var ms = new MemoryStream())
             {
-                using (var cs = new CryptoStream(ms, new TripleDESCryptoServiceProvider().CreateEncryptor(key, iv), CryptoStreamMode.Write))
+                using (var tripleDes = CreateTripleDes())
+                using (var cs = new CryptoStream(ms, tripleDes.CreateEncryptor(key, iv), CryptoStreamMode.Write))
                 {
                     byte[] toEncrypt = new UnicodeEncoding().GetBytes(data);
                     cs.Write(toEncrypt, 0, toEncrypt.Length);
@@ -118,7 +126,8 @@ namespace SmartStore.Services.Security
         {
             using (var ms = new MemoryStream(data))
             {
-                using (var cs = new CryptoStream(ms, new TripleDESCryptoServiceProvider().CreateDecryptor(key, iv), CryptoStreamMode.Read))
+                using (var tripleDes = CreateTripleDes())
+                using (var cs = new CryptoStream(ms, tripleDes.CreateDecryptor(key, iv), CryptoStreamMode.Read))
                 {
                     var sr = new StreamReader(cs, new UnicodeEncoding());
                     return sr.ReadLine();

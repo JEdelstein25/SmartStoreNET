@@ -11,7 +11,7 @@ using SmartStore.Core.Events;
 using System.Xml;
 using SmartStore.Core;
 using System.Net;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using System.IO;
 
 namespace SmartStore.Services.Themes
@@ -26,7 +26,7 @@ namespace SmartStore.Services.Themes
         private readonly IRequestCache _requestCache;
         private readonly IEventPublisher _eventPublisher;
         private readonly Lazy<IThemeFileResolver> _themeFileResolver;
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public ThemeVariablesService(
             IRepository<ThemeVariable> rsVariables,
@@ -34,14 +34,14 @@ namespace SmartStore.Services.Themes
             IRequestCache requestCache,
             IEventPublisher eventPublisher,
             Lazy<IThemeFileResolver> themeFileResolver,
-            HttpContextBase httpContext)
+            IHttpContextAccessor httpContextAccessor)
         {
             _rsVariables = rsVariables;
             _themeRegistry = themeRegistry;
             _requestCache = requestCache;
             _eventPublisher = eventPublisher;
             _themeFileResolver = themeFileResolver;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public virtual ExpandoObject GetThemeVariables(string themeName, int storeId)
@@ -322,6 +322,13 @@ namespace SmartStore.Services.Themes
         {
             string error = string.Empty;
 
+            var httpRequest = _httpContextAccessor.HttpContext?.Request;
+            if (httpRequest == null)
+            {
+                // The app calls itself over HTTP to validate, which needs the current request's host.
+                return error;
+            }
+
             var virtualPath = "~/Themes/{0}/Content/theme.scss".FormatCurrent(manifest.ThemeName);
             var resolver = _themeFileResolver.Value;
             var file = resolver.Resolve(virtualPath);
@@ -331,7 +338,7 @@ namespace SmartStore.Services.Themes
             }
 
             var url = "{0}?storeId={1}&theme={2}&validate=1".FormatInvariant(
-                WebHelper.GetAbsoluteUrl(virtualPath, _httpContext.Request),
+                WebHelper.GetAbsoluteUrl(virtualPath, httpRequest),
                 storeId,
                 manifest.ThemeName);
 

@@ -1,8 +1,9 @@
 ﻿using System.Globalization;
-using System.Web;
-using System.Web.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Media;
+using SmartStore.Services.Common;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Media.Imaging;
 
@@ -10,8 +11,6 @@ namespace SmartStore.Services.Media
 {
     public partial class MediaUrlGenerator : IMediaUrlGenerator
     {
-        private readonly HttpContextBase _httpContext;
-
         private readonly string _host;
         private readonly string _appPath;
         private readonly string _fallbackImageFileName;
@@ -29,25 +28,24 @@ namespace SmartStore.Services.Media
             ISettingService settingService,
             MediaSettings mediaSettings,
             IStoreContext storeContext,
-            HttpContextBase httpContext)
+            IHttpContextAccessor httpContextAccessor)
         {
-            _httpContext = httpContext;
-
             string appPath = "/";
 
-            if (HostingEnvironment.IsHosted)
+            if (CommonHelper.IsHosted)
             {
-                appPath = HostingEnvironment.ApplicationVirtualPath.EmptyNull();
+                // Outside of a request (e.g. in a scheduled task) the app is assumed to run at the root, as with the former fake context.
+                var request = httpContextAccessor.HttpContext?.Request;
+                appPath = request?.PathBase.Value.NullEmpty() ?? "/";
 
                 var cdn = storeContext.CurrentStore.ContentDeliveryNetwork;
-                if (cdn.HasValue() && !_httpContext.IsDebuggingEnabled && !_httpContext.Request.IsLocal)
+                if (cdn.HasValue() && !CommonHelper.HostEnvironment.IsDevelopment() && request?.IsLocal() != true)
                 {
                     _host = cdn;
                 }
-                else if (mediaSettings.AutoGenerateAbsoluteUrls)
+                else if (mediaSettings.AutoGenerateAbsoluteUrls && request != null)
                 {
-                    var uri = httpContext.Request.Url;
-                    _host = "//{0}{1}".FormatInvariant(uri.Authority, appPath);
+                    _host = "//{0}{1}".FormatInvariant(request.Host.ToUriComponent(), appPath);
                 }
                 else
                 {
