@@ -179,7 +179,7 @@
 				cache: true,
 				dataType: 'json',
 				type: 'GET',
-				url: '@Url.Action("GetGoogleCategories", "FeedGoogleMerchantCenter", new { Namespaces = "SmartStore.GoogleMerchantCenter.Controllers", area = GoogleMerchantCenterFeedPlugin.SystemName })',
+				url: '@Url.Action("GetGoogleCategories", "FeedGoogleMerchantCenter", new { area = GoogleMerchantCenterFeedPlugin.SystemName })',
 				data: function (params) {
 					var query = {
 						search: params.term,
