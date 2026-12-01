@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 /*
 	Copied over from Microsoft.Framework.Internal
@@ -69,13 +70,34 @@ namespace SmartStore.Utilities
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public HashCodeCombiner Add(string s)
         {
-            var hashCode = (s != null) ? s.GetHashCode() : 0;
-            return Add(hashCode);
+            if (s == null)
+            {
+                return Add(0);
+            }
+
+            // string.GetHashCode() is randomized per process on .NET Core, but hashes such as
+            // DirectoryHasher's are persisted and compared across starts. So hash the UTF-8 bytes
+            // with 32-bit FNV-1a, which gives the same value in every process.
+            unchecked
+            {
+                var hash = 2166136261u;
+                foreach (var b in Encoding.UTF8.GetBytes(s))
+                {
+                    hash = (hash ^ b) * 16777619u;
+                }
+
+                return Add((int)hash);
+            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public HashCodeCombiner Add(object o)
         {
+            if (o is string s)
+            {
+                return Add(s);
+            }
+
             var hashCode = (o != null) ? o.GetHashCode() : 0;
             return Add(hashCode);
         }
