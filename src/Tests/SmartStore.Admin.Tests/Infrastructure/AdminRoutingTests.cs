@@ -16,7 +16,7 @@ using SmartStore.Admin.Infrastructure;
 namespace SmartStore.Admin.Tests.Infrastructure
 {
     // Outside SmartStore.Admin.Controllers: must not be reachable through the admin route.
-    public class OrderController : Controller
+    public class NotAdminController : Controller
     {
         public IActionResult Edit(int id) => Content("not admin");
     }
@@ -81,7 +81,7 @@ namespace SmartStore.Admin.Tests.Infrastructure
         [Test]
         public async Task Admin_route_does_not_match_controllers_outside_the_admin_namespace()
         {
-            var response = await _client.GetAsync("/admin/order/edit/5");
+            var response = await _client.GetAsync("/admin/notadmin/edit/5");
 
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
         }
