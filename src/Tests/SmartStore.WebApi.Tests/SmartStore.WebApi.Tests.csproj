@@ -7,9 +7,12 @@
     <AssemblyName>SmartStore.WebApi.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- The configuration page view compiles at runtime, as in the store (decision #211). -->
+    <PreserveCompilationContext>true</PreserveCompilationContext>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation" Version="10.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="Moq" Version="4.20.72" />
@@ -24,6 +27,10 @@
     <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
     <ProjectReference Include="..\..\Plugins\SmartStore.WebApi\SmartStore.WebApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\Plugins\SmartStore.WebApi\Views\**\*.cshtml" LinkBase="Plugins\SmartStore.WebApi\Views" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

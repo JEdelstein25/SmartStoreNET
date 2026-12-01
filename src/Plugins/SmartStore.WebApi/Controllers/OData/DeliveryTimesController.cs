@@ -1,13 +1,12 @@
-﻿using System;
+using System;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Security;
 using SmartStore.Services.Directory;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.WebApi.Models.OData;
 
 namespace SmartStore.WebApi.Controllers.OData
@@ -17,27 +16,27 @@ namespace SmartStore.WebApi.Controllers.OData
     {
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Create)]
-        public IHttpActionResult Post(DeliveryTime entity)
+        public IActionResult Post([FromBody] DeliveryTime entity)
         {
             var result = Insert(entity, () => Service.InsertDeliveryTime(entity));
             return result;
@@ -45,7 +44,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Update)]
-        public async Task<IHttpActionResult> Put(int key, DeliveryTime entity)
+        public async Task<IActionResult> Put(int key, [FromBody] DeliveryTime entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateDeliveryTime(entity));
             return result;
@@ -53,14 +52,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<DeliveryTime> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<DeliveryTime> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateDeliveryTime(entity));
             return result;
         }
 
         [WebApiAuthenticate(Permission = Permissions.Configuration.DeliveryTime.Delete)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteDeliveryTime(entity));
             return result;
@@ -68,22 +67,13 @@ namespace SmartStore.WebApi.Controllers.OData
 
         #region Actions and functions
 
-        public static void Init(WebApiConfigurationBroadcaster configData)
-        {
-            var entityConfig = configData.ModelBuilder.EntityType<DeliveryTime>();
-
-            entityConfig.Collection
-                .Function("GetDeliveryDate")
-                .Returns<SimpleRange<DateTime?>>()
-                .Parameter<int>("Id");
-        }
-
         /// GET /DeliveryTimes/GetDeliveryDate(Id=123)
         [HttpGet]
         [WebApiAuthenticate]
-        public IHttpActionResult GetDeliveryDate(int id)
+        // Named as the function parameter: OData routes a function only to an action whose parameter names match it exactly.
+        public IActionResult GetDeliveryDate(int Id)
         {
-            var deliveryTime = Service.GetDeliveryTimeById(id);
+            var deliveryTime = Service.GetDeliveryTimeById(Id);
             if (deliveryTime == null)
             {
                 return NotFound();
