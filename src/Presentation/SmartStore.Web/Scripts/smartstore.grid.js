@@ -456,8 +456,16 @@
             var token = antiforgeryToken();
             if (token) data.__RequestVerificationToken = token;
 
+            // Numbers post invariant ("1234.5"); "__Invariant" tells model binding not to read them with the working culture.
+            var columns = this.options.columns;
+            var invariant = _.filter(_.keys(data), function (key) {
+                var col = _.findWhere(columns, { field: key });
+                return typeof data[key] === 'number' || (col && col.editor === 'number');
+            });
+            var body = $.param(data) + (invariant.length ? '&' + $.param({ __Invariant: invariant }, true) : '');
+
             return new Promise(function (resolve, reject) {
-                $.ajax({ url: url, type: 'POST', data: data, dataType: 'json', cache: false, global: false })
+                $.ajax({ url: url, type: 'POST', data: body, dataType: 'json', cache: false, global: false })
                     .done(function (response) { resolve(response); })
                     .fail(function (xhr) {
                         self._onError(xhr);
