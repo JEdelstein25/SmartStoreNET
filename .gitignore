@@ -328,3 +328,7 @@ src/Presentation/SmartStore.Web/Themes/FlexMuseo/
 
 # Amp orb portal state
 .amp/portals/
+
+# .NET SDK
+*.binlog
+.dotnet/
