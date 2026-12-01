@@ -1,6 +1,18 @@
-﻿@model ProductModel
+@model ProductModel
 
-@using Telerik.Web.Mvc.UI;
+@{
+	Func<object, IHtmlContent> gridCommands =
+	@<text>
+	@(Html.SmartStore().EntityPicker()
+		.IconCssClass("fa fa-plus")
+		.DisableGroupedProducts(true)
+		.HtmlAttribute("class", "btn btn-primary btn-sm")
+		.DialogTitle(T("Admin.Catalog.Products.AssociatedProducts.AddNew").Text.EncodeJsString('\'', false))
+		.Caption(T("Admin.Catalog.Products.AssociatedProducts.AddNew").Text.EncodeJsString('\'', false))
+		.OnSelectionCompleted("AssociatedProducts_Selected"))
+	</text>;
+}
+
 
 @if (Model.Id > 0)
 {
@@ -12,7 +24,7 @@
     </div>
 
 	<div>
-		@(Html.Telerik().Grid<ProductModel.AssociatedProductModel>()
+		@(Html.SmartStore().Grid<ProductModel.AssociatedProductModel>()
 				.Name("associatedproducts-grid")
 				.DataKeys(keys =>
 				{
@@ -50,7 +62,8 @@
 					.HtmlAttributes(new { align = "right" })
 					.Width("20%");
 				})
-				.ToolBar(commands => commands.Template(GridCommands))
+				.ToolBar(commands => commands.Template(gridCommands(null)))
+				.Editable(editing => editing.Mode(GridEditMode.InLine))
 				.EnableCustomBinding(true))
 	</div>
 
@@ -62,16 +75,6 @@ else
 	</p>	
 }
 
-@helper GridCommands(Grid<ProductModel.AssociatedProductModel> grid)
-{
-	@(Html.SmartStore().EntityPicker()
-		.IconCssClass("fa fa-plus")
-		.DisableGroupedProducts(true)
-		.HtmlAttribute("class", "t-button t-button-primary")
-		.DialogTitle(T("Admin.Catalog.Products.AssociatedProducts.AddNew").Text.EncodeJsString('\'', false))
-		.Caption(T("Admin.Catalog.Products.AssociatedProducts.AddNew").Text.EncodeJsString('\'', false))
-		.OnSelectionCompleted("AssociatedProducts_Selected"))
-}
 
 <script>
     function AssociatedProducts_Selected(ids) {
@@ -79,14 +82,14 @@ else
 
 		$({}).doAjax({
 			type: 'POST',
-			url: '@Url.Action("AssociatedProductAdd")',
+			url: '@Url.Action("AssociatedProductAdd", "Product")',
             data: {
                 "productId": @Model.Id,
                 "selectedProductIds": ids,
 				"__RequestVerificationToken": token 
             },
 			callbackSuccess: function () {
-				$('#associatedproducts-grid').data('tGrid').ajaxRequest();
+				$('#associatedproducts-grid').data('smartGrid').ajaxRequest();
 			}
 		});
 		return true;

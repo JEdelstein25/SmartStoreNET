@@ -1,6 +1,21 @@
-﻿@model ProductModel
+@model ProductModel
 
-@using Telerik.Web.Mvc.UI;
+@{
+	Func<object, IHtmlContent> gridCommands =
+	@<text>
+	@(Html.SmartStore().EntityPicker()
+		.HtmlAttribute("class", "btn btn-primary btn-sm")
+		.DialogTitle(T("Admin.Catalog.Products.BundleItems.AddNew").Text.EncodeJsString('\'', false))
+		.Caption(T("Common.AddNew").Text.EncodeJsString('\'', false))
+		.DisableBundleProducts(true)
+		.DisableGroupedProducts(true)
+		.IconCssClass("fa fa-plus")
+		.OnSelectionCompleted("EntPicker_Completed"))
+
+	<input type="submit" id="btnRefreshBundleItems" name="btnRefreshBundleItems" class="d-none" />
+	</text>;
+}
+
 
 @if (Model.Id > 0)
 {
@@ -85,7 +100,7 @@
     
 
 	<div>
-		@(Html.Telerik().Grid<ProductModel.BundleItemModel>()
+		@(Html.SmartStore().Grid<ProductModel.BundleItemModel>()
 			.Name("bundleitems-grid")
             .DataKeys(x =>
             {
@@ -124,7 +139,7 @@
 				}).HtmlAttributes(new { align = "right" });
 			})
 			.ClientEvents(events => events.OnRowDataBound("onRowDataBound_bundleItems"))
-			.ToolBar(commands => commands.Template(GridCommands))
+			.ToolBar(commands => commands.Template(gridCommands(null)))
 			.EnableCustomBinding(true))
 	</div>
 
@@ -135,7 +150,7 @@
             token = $('input[name="__RequestVerificationToken"]').val();
 
 			$('#btnRefreshBundleItems').on('click', function () {
-				$("#bundleitems-grid").data('tGrid').ajaxRequest();
+				$("#bundleitems-grid").data('smartGrid').ajaxRequest();
 				return false;
 			});
 
@@ -146,11 +161,10 @@
 				info.slideToggle(200);
 			});
 
-			$('#bundleitems-grid').on('click', '.t-grid-edit-bundle-part', function (e) {
+			$('#bundleitems-grid').on('click', '.grid-cmd-edit-bundle-part', function (e) {
 				e.preventDefault();
-				var grid = $('#bundleitems-grid').data('tGrid');
-				var tr = $(this).closest('tr');
-				var id = grid.dataItem(tr).Id;
+				var grid = $('#bundleitems-grid').data('smartGrid');
+				var id = grid.dataItem(this).Id;
 				var href = '@Url.Content("~/Admin/Product/BundleItemEditPopup/")' + id + '?btnId=btnRefreshBundleItems&formId=product-form';
 
 				openPopup(href);
@@ -169,7 +183,7 @@
 					"__RequestVerificationToken": token 
                 },
 				callbackSuccess: function () {
-					$("#bundleitems-grid").data('tGrid').ajaxRequest();
+					$("#bundleitems-grid").data('smartGrid').ajaxRequest();
 				}
 			});
 			return true;
@@ -189,16 +203,3 @@ else
 	</p>
 }
 
-@helper GridCommands(Grid<ProductModel.BundleItemModel> grid)
-{
-	@(Html.SmartStore().EntityPicker()
-		.HtmlAttribute("class", "t-button t-button-primary")
-		.DialogTitle(T("Admin.Catalog.Products.BundleItems.AddNew").Text.EncodeJsString('\'', false))
-		.Caption(T("Common.AddNew").Text.EncodeJsString('\'', false))
-		.DisableBundleProducts(true)
-		.DisableGroupedProducts(true)
-		.IconCssClass("fa fa-plus")
-		.OnSelectionCompleted("EntPicker_Completed"))
-
-	<input type="submit" id="btnRefreshBundleItems" name="btnRefreshBundleItems" class="d-none" />
-}

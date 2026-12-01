@@ -1,4 +1,3 @@
-﻿@using Telerik.Web.Mvc.UI;
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     
@@ -14,7 +13,7 @@
     </div>
 
     <div>
-		@(Html.Telerik().Grid<ProductTagModel>()
+		@(Html.SmartStore().Grid<ProductTagModel>()
             .Name("product-tags-grid")
             .DataKeys(x => { x.Add(y => y.Id); })
             .Columns(columns =>
@@ -54,15 +53,14 @@
 <script>
 	$(function() {
 		$('#btnRefresh').click(function () {
-			$('#product-tags-grid').data('tGrid').ajaxRequest();
+			$('#product-tags-grid').data('smartGrid').ajaxRequest();
 			return false;
 		});
 
-		$('#product-tags-grid').on('click', '.t-grid-edit-product-tag', function (e) {
+		$('#product-tags-grid').on('click', '.grid-cmd-edit-product-tag', function (e) {
 			e.preventDefault();
-			var grid = $('#product-tags-grid').data('tGrid');
-			var tr = $(this).closest('tr');
-			var id = grid.dataItem(tr).Id;
+			var grid = $('#product-tags-grid').data('smartGrid');
+			var id = grid.dataItem(this).Id;
 			var href = "@Url.Content("~/Admin/Product/EditProductTag/")" + id + "?btnId=btnRefresh&formId=product-tags-form";
 
 			openPopup(href);

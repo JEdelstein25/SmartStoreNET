@@ -1,28 +1,23 @@
-﻿@model ProductModel
+@model ProductModel
 
-@using Telerik.Web.Mvc.UI;
 
 @if (Model.Id > 0)
 {
     if (Model.NumberOfAvailableManufacturers > 0)
     {
-        <script>
-			function onProductManufacturerEdit(e) {
-				if (e.mode == "edit") {
-					$('#Manufacturer')
-						.data('select-selected-id', e.dataItem['ManufacturerId'])
-						.data('select-init-text', e.dataItem['Manufacturer'])
-						.val(e.dataItem['ManufacturerId'])
-						.trigger('change');
-				}
-			}
-
-			function onProductManufacturerDataBound(e) {
-				$('#Manufacturer').selectWrapper({ resetDataUrl: '@Url.Action("AllManufacturers", "Manufacturer")' });
-			}
-        </script>
 	
-		@(Html.Telerik().Grid<ProductModel.ProductManufacturerModel>()
+		<script>
+			// The Manufacturer column edits ManufacturerId; the insert and update actions read the chosen id from Manufacturer, as Telerik's editor template posted it.
+			function onProductManufacturerSave(e) {
+				if (!e.values.ManufacturerId) {
+					e.preventDefault();
+					return;
+				}
+				e.values.Manufacturer = e.values.ManufacturerId;
+			}
+		</script>
+		
+		@(Html.SmartStore().Grid<ProductModel.ProductManufacturerModel>()
 			.Name("productmanufacturers-grid")
 			.DataKeys(keys => { keys.Add(x => x.Id); })
 			.DataBinding(dataBinding =>
@@ -35,13 +30,13 @@
 			})
 			.Columns(columns =>
 			{
-				columns.Bound(x => x.Manufacturer)
+				columns.Bound(x => x.ManufacturerId)
+					.Title(T("Admin.Catalog.Products.Manufacturers.Fields.Manufacturer").Text)
+					.Editor((IEnumerable<SelectListItem>)ViewBag.AvailableManufacturers)
 					.Width("60%")
-					.Template(x => Html.ActionLink(x.Manufacturer, "Edit", "Manufacturer", new { id = x.ManufacturerId }))
-					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Manufacturer/Edit/") + "<#= ManufacturerId #>\"><#= Manufacturer #></a>");
+					.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Manufacturer/Edit/") + "<#= ManufacturerId #>\"><#: Manufacturer #></a>");
 				columns.Bound(x => x.IsFeaturedProduct)
 					.Width(100)
-					.Template(item => Html.SymbolForBool(item.IsFeaturedProduct))
 					.ClientTemplate(Html.SymbolForBool("IsFeaturedProduct"))
 					.Centered();
 				columns.Bound(x => x.DisplayOrder)
@@ -55,11 +50,8 @@
 				.HtmlAttributes(new { align = "right" });
 			})
 			.ToolBar(commands => commands.Insert())
-			.ClientEvents(events =>
-			{
-				events.OnEdit("onProductManufacturerEdit");
-				events.OnDataBound("onProductManufacturerDataBound");
-			})
+			.ClientEvents(events => events.OnSave("onProductManufacturerSave"))
+			.Editable(editing => editing.Mode(GridEditMode.InLine))
 			.EnableCustomBinding(true))
     }
     else

@@ -50,6 +50,23 @@
         // RangeSlider
         function (ctx) {
             ctx.find(".range-slider").rangeSlider();
+        },
+        // Grids in AJAX content, such as tabs loaded on demand (smartstore.grid.js initializes the page's grids on DOM ready only).
+        // Tabulator sizes percentage columns from the visible width, so a grid in a hidden tab waits until the tab is shown.
+        function (ctx) {
+            if (!$.fn.smGrid) return;
+
+            ctx.find("[data-sm-grid]").each(function () {
+                var el = $(this);
+                var paneId = el.closest(".tab-pane").attr("id");
+
+                if (el.is(":visible") || !paneId) {
+                    el.smGrid();
+                }
+                else {
+                    $('[data-toggle="tab"][href="#' + paneId + '"]').one("shown.bs.tab", function () { el.smGrid(); });
+                }
+            });
         }
     ];
 

@@ -1,7 +1,8 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Modelling;
@@ -17,7 +18,6 @@ namespace SmartStore.Admin.Models.Catalog
         }
 
         [SmartResourceDisplayName("Admin.Catalog.ProductTags.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.ProductTags.Published")]
@@ -34,7 +34,6 @@ namespace SmartStore.Admin.Models.Catalog
         public int LanguageId { get; set; }
 
         [SmartResourceDisplayName("Admin.Catalog.ProductTags.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
     }
 

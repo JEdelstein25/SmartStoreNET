@@ -37,10 +37,6 @@
     <Content Remove="Views/Shared/Partials/Navbar.cshtml" /> <!-- #65: needs Models/Common; rendered by CommonController.Navbar -->
     <Content Remove="Views/Shared/EditorTemplates/Address.cshtml" /> <!-- #65: needs Models/Common -->
 
-    <!-- #59 Product editing -->
-    <Compile Remove="Controllers/ProductController.cs" />
-    <Content Remove="Views/Product/**" />
-
     <!-- #60 Catalog -->
     <Compile Remove="Controllers/CategoryController.cs" />
     <Compile Remove="Controllers/ManufacturerController.cs" />
@@ -48,7 +44,9 @@
     <Compile Remove="Controllers/SpecificationAttributeController.cs" />
     <Compile Remove="Controllers/ProductReviewController.cs" />
     <Compile Remove="Controllers/CheckoutAttributeController.cs" />
-    <Compile Remove="Models/Catalog/**" />
+    <Compile Remove="Models/Catalog/Category*.cs" /> <!-- #59 ported the product models in Models/Catalog -->
+    <Compile Remove="Models/Catalog/Manufacturer*.cs" />
+    <Compile Remove="Models/Catalog/SpecificationAttribute*.cs" />
     <Content Remove="Views/Category/**" />
     <Content Remove="Views/Manufacturer/**" />
     <Content Remove="Views/ProductAttribute/**" />
