@@ -103,6 +103,10 @@ namespace SmartStore.WebApi.Tests
                 .Setup(x => x.GetNodeByPath(SystemAlbumProvider.Catalog))
                 .Returns(new TreeNode<MediaFolderNode>(new MediaFolderNode { Id = CatalogAlbumId, Name = "catalog", Path = "catalog" }));
 
+            var root = new TreeNode<MediaFolderNode>(new MediaFolderNode { Id = 0, Name = "Root", Path = "" });
+            root.Append(new MediaFolderNode { Id = CatalogAlbumId, Name = "catalog", Path = "catalog", IsAlbum = true });
+            folderService.Setup(x => x.GetRootNode()).Returns(root);
+
             var storeService = new Mock<IStoreService>();
             storeService.Setup(x => x.GetHost(It.IsAny<Store>(), It.IsAny<bool?>())).Returns("http://store.example.com/");
             var storeContext = new Mock<IStoreContext>();
@@ -411,7 +415,7 @@ namespace SmartStore.WebApi.Tests
                 ("GET", "/odata/v1/MediaFiles(1)"), ("GET", "/odata/v1/MediaFiles/GetFilesByIds(Ids=[1,2])"), ("GET", "/odata/v1/MediaFiles/Download(Id=1)"),
                 ("POST", "/odata/v1/MediaFiles/GetFileByPath"), ("POST", "/odata/v1/MediaFiles/SearchFiles"), ("POST", "/odata/v1/MediaFiles(1)/MoveFile"),
                 ("POST", "/odata/v1/MediaFiles(1)/DeleteFile"), ("POST", "/odata/v1/MediaFiles/CountFilesGrouped"),
-                ("GET", "/odata/v1/MediaFolders"), ("GET", "/odata/v1/MediaFolders/GetRootNode"), ("POST", "/odata/v1/MediaFolders/CreateFolder"),
+                ("GET", "/odata/v1/MediaFolders"), ("GET", "/odata/v1/MediaFolders/GetRootNode"), ("GET", "/odata/v1/MediaFolders/GetRootNode()"), ("POST", "/odata/v1/MediaFolders/CreateFolder"),
                 ("POST", "/odata/v1/MediaFolders/DeleteFolder"),
                 ("GET", "/odata/v1/Downloads"), ("GET", "/odata/v1/Downloads(1)"), ("GET", "/odata/v1/Downloads(1)/DownloadUrl"),
                 ("POST", "/odata/v1/Downloads"), ("PUT", "/odata/v1/Downloads(1)"), ("PATCH", "/odata/v1/Downloads(1)"), ("DELETE", "/odata/v1/Downloads(1)")
@@ -422,6 +426,17 @@ namespace SmartStore.WebApi.Tests
                 var response = await _client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
                 Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized), $"{method} {path}");
             }
+        }
+
+        [TestCase("/odata/v1/MediaFolders/GetRootNode")]
+        [TestCase("/odata/v1/MediaFolders/GetRootNode()")]
+        public async Task GetRootNode_is_called_with_and_without_parentheses(string path)
+        {
+            var (status, body, _) = await SendWithClient("GET", path);
+
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body);
+            var nodes = (JArray)JObject.Parse(body)["value"];
+            Assert.That(nodes.Select(x => ((int)x["Id"], (string)x["Name"])), Is.EqualTo(new[] { (0, "Root"), (CatalogAlbumId, "catalog") }), body);
         }
 
         [Test]

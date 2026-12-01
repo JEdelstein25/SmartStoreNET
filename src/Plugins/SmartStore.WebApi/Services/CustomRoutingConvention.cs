@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.OData.Routing;
 using Microsoft.AspNetCore.OData.Routing.Conventions;
 using Microsoft.AspNetCore.OData.Routing.Template;
 using Microsoft.OData.Edm;
+using Microsoft.OData.ModelBuilder;
 
 namespace SmartStore.WebApi.Services
 {
@@ -15,6 +16,9 @@ namespace SmartStore.WebApi.Services
     /// <item>~/entityset/key/navigation and ~/entityset/key/navigation/key: Get{Navigation}, Post{Navigation} and Delete{Navigation}
     /// with the parameters key and relatedKey. Post requires the related key; Delete without one removes all assignments.</item>
     /// <item>~/entityset/key/property: GetProperty(key, propertyName) for every structural property.</item>
+    /// <item>~/entityset/function() for functions without parameters bound to the entity set, as Web API 2 accepted it.
+    /// The built-in convention serves ~/entityset/function, because the plugin enables
+    /// <see cref="ODataRouteOptions.EnableNonParenthesisForEmptyParameterFunction"/>, and it builds only one of the two forms.</item>
     /// </list>
     /// Standard OData paths differ: ~/entityset/key/navigation/$ref (OData 4 "reference").
     /// <see href="https://learn.microsoft.com/en-us/odata/webapi-8/fundamentals/routing-overview"/>
@@ -65,6 +69,20 @@ namespace SmartStore.WebApi.Services
                 return true;
             }
 
+            var emptyParameterFunction = FindEmptyParameterFunction(context.Model, entitySet, actionName);
+            if (emptyParameterFunction != null)
+            {
+                var returnedSet = context.Model.GetAnnotationValue<ReturnedEntitySetAnnotation>(emptyParameterFunction)?.EntitySetName;
+                var template = new ODataPathTemplate(
+                    new EntitySetSegmentTemplate(entitySet),
+                    new ParenthesizedFunctionSegmentTemplate(emptyParameterFunction, returnedSet != null ? context.Model.EntityContainer.FindEntitySet(returnedSet) : null));
+
+                action.AddSelector("Get", context.Prefix, context.Model, template, context.Options?.RouteOptions);
+
+                // The built-in function convention adds the form without parentheses.
+                return false;
+            }
+
             var method = _navigationMethods.FirstOrDefault(x => actionName.StartsWith(x, StringComparison.Ordinal));
             if (method == null || !HasParameter(action, "key"))
             {
@@ -101,6 +119,15 @@ namespace SmartStore.WebApi.Services
             return true;
         }
 
+        private static IEdmFunction FindEmptyParameterFunction(IEdmModel model, IEdmEntitySet entitySet, string name)
+        {
+            return model.SchemaElements
+                .OfType<IEdmFunction>()
+                .FirstOrDefault(x => x.IsBound && x.Name == name && x.Parameters.Count() == 1 &&
+                    x.Parameters.First().Type is IEdmCollectionTypeReference collection &&
+                    collection.ElementType().Definition == entitySet.EntityType);
+        }
+
         private static bool HasParameter(Microsoft.AspNetCore.Mvc.ApplicationModels.ActionModel action, string name)
         {
             return action.Parameters.Any(x => x.ParameterName.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -110,6 +137,29 @@ namespace SmartStore.WebApi.Services
         {
             var keys = entityType.Key().ToDictionary(x => x.Name, x => template);
             return new KeySegmentTemplate(keys, entityType, navigationSource);
+        }
+
+        /// <summary>
+        /// A function segment whose templates keep the parentheses of an empty parameter list.
+        /// </summary>
+        private class ParenthesizedFunctionSegmentTemplate : FunctionSegmentTemplate
+        {
+            public ParenthesizedFunctionSegmentTemplate(IEdmFunction function, IEdmNavigationSource navigationSource)
+                : base(function, navigationSource)
+            {
+            }
+
+            public override IEnumerable<string> GetTemplates(ODataRouteOptions options)
+            {
+                options ??= new ODataRouteOptions();
+
+                return base.GetTemplates(new ODataRouteOptions
+                {
+                    EnableQualifiedOperationCall = options.EnableQualifiedOperationCall,
+                    EnableUnqualifiedOperationCall = options.EnableUnqualifiedOperationCall,
+                    EnableNonParenthesisForEmptyParameterFunction = false
+                });
+            }
         }
 
         /// <summary>
