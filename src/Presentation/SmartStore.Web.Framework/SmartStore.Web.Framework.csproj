@@ -31,8 +31,6 @@
     <Compile Remove="Theming/**" />
     <Compile Remove="UI/**" />
     <Compile Remove="Validators/**" />
-    <Compile Remove="DependencyRegistrar.cs" />
-    <Compile Remove="SmartDependencyResolver.cs" />
     <Compile Remove="SmartUrlRoutingModule.cs" />
     <Compile Remove="WebApi/Caching/**" />
     <Compile Remove="WebApi/Extensions/**" />

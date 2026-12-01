@@ -22,24 +22,24 @@ namespace SmartStore.Services.Media
         protected override void Load(ContainerBuilder builder)
         {
             // Utils
-            builder.RegisterType<MediaHelper>().InstancePerRequest();
-            builder.RegisterType<MediaExceptionFactory>().InstancePerRequest();
+            builder.RegisterType<MediaHelper>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaExceptionFactory>().InstancePerLifetimeScope();
 
-            builder.RegisterType<MediaTypeResolver>().As<IMediaTypeResolver>().InstancePerRequest();
-            builder.RegisterType<MediaUrlGenerator>().As<IMediaUrlGenerator>().InstancePerRequest();
-            builder.RegisterType<AlbumRegistry>().As<IAlbumRegistry>().InstancePerRequest();
-            builder.RegisterType<FolderService>().As<IFolderService>().InstancePerRequest();
-            builder.RegisterType<MediaTracker>().As<IMediaTracker>().InstancePerRequest();
-            builder.RegisterType<MediaSearcher>().As<IMediaSearcher>().InstancePerRequest();
-            builder.RegisterType<MediaService>().As<IMediaService>().InstancePerRequest();
-            builder.RegisterType<DownloadService>().As<IDownloadService>().InstancePerRequest();
+            builder.RegisterType<MediaTypeResolver>().As<IMediaTypeResolver>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaUrlGenerator>().As<IMediaUrlGenerator>().InstancePerLifetimeScope();
+            builder.RegisterType<AlbumRegistry>().As<IAlbumRegistry>().InstancePerLifetimeScope();
+            builder.RegisterType<FolderService>().As<IFolderService>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaTracker>().As<IMediaTracker>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaSearcher>().As<IMediaSearcher>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaService>().As<IMediaService>().InstancePerLifetimeScope();
+            builder.RegisterType<DownloadService>().As<IDownloadService>().InstancePerLifetimeScope();
 
             // SkiaSharp image factory
             builder.RegisterType<SkiaImageFactory>().As<IImageFactory>().SingleInstance();
 
-            builder.RegisterType<ImageCache>().As<IImageCache>().InstancePerRequest();
-            builder.RegisterType<DefaultImageProcessor>().As<IImageProcessor>().InstancePerRequest();
-            builder.RegisterType<MediaMover>().As<IMediaMover>().InstancePerRequest();
+            builder.RegisterType<ImageCache>().As<IImageCache>().InstancePerLifetimeScope();
+            builder.RegisterType<DefaultImageProcessor>().As<IImageProcessor>().InstancePerLifetimeScope();
+            builder.RegisterType<MediaMover>().As<IMediaMover>().InstancePerLifetimeScope();
 
             // Register factory for currently active media storage provider
             if (DataSettings.DatabaseIsInstalled())
@@ -55,11 +55,11 @@ namespace SmartStore.Services.Media
             var albumProviderTypes = _typeFinder.FindClassesOfType<IAlbumProvider>(ignoreInactivePlugins: true);
             foreach (var type in albumProviderTypes)
             {
-                builder.RegisterType(type).As<IAlbumProvider>().Keyed<IAlbumProvider>(type).InstancePerRequest();
+                builder.RegisterType(type).As<IAlbumProvider>().Keyed<IAlbumProvider>(type).InstancePerLifetimeScope();
             }
 
             // Handlers
-            builder.RegisterType<ImageHandler>().As<IMediaHandler>().InstancePerRequest();
+            builder.RegisterType<ImageHandler>().As<IMediaHandler>().InstancePerLifetimeScope();
         }
 
         private static Func<IMediaStorageProvider> MediaStorageProviderFactory(IComponentContext c)
