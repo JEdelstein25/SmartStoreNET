@@ -233,7 +233,7 @@ namespace SmartStore.WebApi.Tests
             _host.Dispose();
             Directory.Delete(_tempDir, true);
 
-            // Outside a host, the tenant folder resolves to SmartStore.Web's App_Data.
+            // The import folder is under GlobalSetup's temporary content root; delete it with the fixture.
             var importFolder = _importProfile.GetImportFolder();
             if (Directory.Exists(importFolder))
             {
