@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using NUnit.Framework;
-using SmartStore.Core.Plugins;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -33,8 +32,6 @@ namespace SmartStore.Web.Framework.Tests
             var builder = WebApplication.CreateBuilder();
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["sm:EnableDynamicDiscovery"] = "false" });
             builder.Services.AddRouting();
-            // ProviderManager (Plugins/, #158) is not ported yet; CurrencyService, and so IWorkContext, needs one.
-            builder.Services.AddScoped(_ => new Mock<IProviderManager>().Object);
             builder.Host.UseSmartStoreEngine();
             _app = builder.Build();
 

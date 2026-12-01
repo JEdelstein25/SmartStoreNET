@@ -7,8 +7,8 @@
     <AssemblyName>SmartStore.Web.Framework.Tests</AssemblyName>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- Session/TestPlugin is its own project. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);Session/TestPlugin/**</DefaultItemExcludes>
+    <!-- Session/TestPlugin and Plugins/TestPlugin are their own projects. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Session/TestPlugin/**;Plugins/TestPlugin/**</DefaultItemExcludes>
     <!-- Theming/ThemeViewTests compiles the test themes' views at runtime, which needs the reference assemblies. -->
     <PreserveCompilationContext>true</PreserveCompilationContext>
   </PropertyGroup>
@@ -24,12 +24,23 @@
 
   <ItemGroup>
     <None Update="Theming/App/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Plugins/App/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
     <ProjectReference Include="..\SmartStore.Services.Testing\SmartStore.Services.Testing.csproj" />
     <ProjectReference Include="Session\TestPlugin\SessionTestPlugin.csproj" />
+    <!-- Built first, but not referenced: PluginManager loads it from the plugin folder (see CopyTestPlugin). -->
+    <ProjectReference Include="Plugins\TestPlugin\TestPlugin.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <!-- Deploys the test plugin's assembly to Plugins/App/Plugins/SmartStore.TestPlugin, the test app's plugin folder. -->
+  <Target Name="CopyTestPlugin" AfterTargets="Build">
+    <MSBuild Projects="Plugins\TestPlugin\TestPlugin.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_TestPluginAssembly" />
+    </MSBuild>
+    <Copy SourceFiles="@(_TestPluginAssembly)" DestinationFolder="$(OutDir)Plugins/App/Plugins/SmartStore.TestPlugin" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

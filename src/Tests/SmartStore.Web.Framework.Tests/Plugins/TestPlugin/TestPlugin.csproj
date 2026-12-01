@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- A plugin for PluginApplicationPartTests. The test project does not reference its assembly:
+       its build copies TestPlugin.dll into the test app's plugin folder, where PluginManager loads it. -->
+
+  <PropertyGroup>
+    <AssemblyName>TestPlugin</AssemblyName>
+    <RootNamespace>TestPlugin</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

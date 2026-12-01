@@ -88,6 +88,7 @@ using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
 using SmartStore.Utilities;
 using SmartStore.Web.Framework.Filters;
+using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Theming;
 using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
@@ -95,7 +96,7 @@ using Module = Autofac.Module;
 // Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
 // with the task that ports them: #120 Telerik grid, #149 controllers and filters, #151 routing,
 // #152 localization helpers, #154 theming, #155 bundling and assets, #156 UI components,
-// #157 menus and widgets, #158 plugins, #159 and section #22 Web API.
+// #157 menus and widgets, #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
 {
     public class DependencyRegistrar : IDependencyRegistrar
@@ -105,7 +106,7 @@ namespace SmartStore.Web.Framework
             // plugins
             var pluginFinder = PluginFinder.Current;
             builder.RegisterInstance(pluginFinder);
-            // #158: builder.RegisterType<PluginMediator>();
+            builder.RegisterType<PluginMediator>();
 
             // modules
             builder.RegisterModule(new CoreModule(typeFinder));
@@ -808,7 +809,7 @@ namespace SmartStore.Web.Framework
 
         protected override void Load(ContainerBuilder builder)
         {
-            // #158 (Plugins/ProviderManager.cs): builder.RegisterType<ProviderManager>().As<IProviderManager>().InstancePerLifetimeScope();
+            builder.RegisterType<ProviderManager>().As<IProviderManager>().InstancePerLifetimeScope();
 
             if (!DataSettings.DatabaseIsInstalled())
                 return;
