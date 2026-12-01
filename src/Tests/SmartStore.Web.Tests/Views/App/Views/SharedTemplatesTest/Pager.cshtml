@@ -1,0 +1,5 @@
+@{
+    // Page 4 of 10.
+    var pager = Html.SmartStore().Pager(3, 10, 100).ToComponent();
+}
+@await Html.PartialAsync("~/Views/Shared/Components/Product.List.Pager.cshtml", pager)

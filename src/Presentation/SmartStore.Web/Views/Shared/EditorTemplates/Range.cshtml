@@ -20,7 +20,7 @@
 
 	var sliderCssClass = "form-control-range px-0 custom-range";
 
-	var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+	var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
 	var name = ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty);
 
 	var min = (GetMetadata<decimal?>("min") ?? 0m).ToString(CultureInfo.InvariantCulture);

@@ -15,12 +15,12 @@
 	private string GenerateUrl(int pageNumber)
 	{
 		Model.ModifyParam(pageNumber);
-		return Model.GenerateUrl(this.ViewContext.RequestContext);
+		return Model.GenerateUrl(Url);
 	}
 }
 
 <nav class="paginator">
-	<form method="get" action="@Request.RawUrl" class="form-inline">
+	<form method="get" action="@(Context.Request.PathBase + Context.Request.Path + Context.Request.QueryString)" class="form-inline">
 		<div class="form-group">
 			@if (pageable.PageNumber > 1)
 			{
@@ -30,7 +30,8 @@
 			<select name="i" class="paginator-select form-control form-control-sm noskin">
 			@for (var i = 1; i <= pageable.TotalPages; i++)
 			{
-				<option value="@GenerateUrl(i)" @Html.Attr("selected", "selected", i == pageable.PageNumber)>Seite @i von @pageable.TotalPages</option>
+				@* "!" opts out of the option tag helper, which allows no C# in the attribute area. *@
+				<!option value="@GenerateUrl(i)" @Html.Attr("selected", "selected", i == pageable.PageNumber)>Seite @i von @pageable.TotalPages</!option>
 			}
 			</select>
 

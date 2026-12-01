@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Localization;
@@ -66,7 +67,8 @@ namespace SmartStore.Web.Framework.Theming
             if (!_initialized)
             {
                 _actionContext = actionContext;
-                UrlHelper ??= new UrlHelper(actionContext);
+                // A plain UrlHelper needs the action context's IRouter, which endpoint routing does not set.
+                UrlHelper ??= actionContext.HttpContext.RequestServices.GetRequiredService<IUrlHelperFactory>().GetUrlHelper(actionContext);
                 IdentifyPage();
                 _initialized = true;
             }
