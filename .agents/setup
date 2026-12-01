@@ -66,7 +66,7 @@ write_agent_notes() {
   cat >>"$notes" <<EOF
 
 $marker
-- Start SQL Server 2022, PostgreSQL 17 and Mailpit with \`amp orb services ensure\` (declared in .amp/services.yaml, run as Docker containers; use \`sudo docker\`).
+- Start SQL Server 2022, PostgreSQL 18 and Mailpit with \`amp orb services ensure\` (declared in .amp/services.yaml, run as Docker containers; use \`sudo docker\`).
 - SQL Server: localhost,$SQLSERVER_PORT, user sa, password in .agents/dev-services.env. \`sqlcmd -S localhost,$SQLSERVER_PORT -U sa -P "\$SQLSERVER_SA_PASSWORD" -C -Q "select @@version"\` after \`source .agents/dev-services.env\`.
 - PostgreSQL: localhost:$POSTGRES_PORT, database $POSTGRES_DB, user $POSTGRES_USER, password $POSTGRES_PASSWORD.
 - Mail: send SMTP to localhost:$MAILPIT_SMTP_PORT; read it at http://localhost:$MAILPIT_HTTP_PORT/api/v1/messages or the Mailpit portal.

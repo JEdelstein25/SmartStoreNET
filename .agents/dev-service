@@ -31,7 +31,8 @@ case "$name" in
       -e POSTGRES_USER="$POSTGRES_USER"
       -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD"
       -e POSTGRES_DB="$POSTGRES_DB"
-      -v smartstore-postgres:/var/lib/postgresql/data
+      # PostgreSQL 18+ images keep data in a versioned directory under /var/lib/postgresql.
+      -v smartstore-pgdata:/var/lib/postgresql
       "$POSTGRES_IMAGE"
       # Dev data only: trade durability for speed.
       -c port="$POSTGRES_PORT" -c fsync=off -c synchronous_commit=off -c full_page_writes=off
