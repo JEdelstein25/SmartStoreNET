@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Autofac;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -34,8 +34,6 @@ namespace SmartStore.Web.Framework.Tests
             builder.Services.AddRouting();
             // ProviderManager (Plugins/, #158) is not ported yet; CurrencyService, and so IWorkContext, needs one.
             builder.Services.AddScoped(_ => new Mock<IProviderManager>().Object);
-            // LiquidTemplateEngine takes Work<LocalizerEx> (IText, #152), which needs it registered.
-            builder.Services.AddScoped<LocalizerEx>(_ => (key, languageId, args) => new LocalizedString(key));
             builder.Host.UseSmartStoreEngine();
             _app = builder.Build();
 

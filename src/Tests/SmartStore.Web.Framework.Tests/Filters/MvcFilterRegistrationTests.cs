@@ -1,8 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
+using Autofac;
+using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -13,11 +15,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
 using NUnit.Framework;
+using SmartStore.Core;
 using SmartStore.Core.Data;
-using SmartStore.Core.Localization;
+using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Plugins;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
+using SmartStore.Web.Framework.Localization;
 
 namespace SmartStore.Web.Framework.Tests.Filters
 {
@@ -55,10 +59,20 @@ namespace SmartStore.Web.Framework.Tests.Filters
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string> { ["sm:EnableDynamicDiscovery"] = "false" });
             builder.Services.AddControllers().AddApplicationPart(typeof(MvcFilterRegistrationTests).Assembly);
             builder.Services.AddScoped(_ => new Mock<IProviderManager>().Object);
-            builder.Services.AddScoped<LocalizerEx>(_ => (key, languageId, args) => new LocalizedString(key));
             builder.Host.UseSmartStoreEngine();
 
             _app = builder.Build();
+
+            // SetWorkingCultureAttribute reads the working language, which needs the database; a fixed work context stands in.
+            var workContext = new Mock<IWorkContext>();
+            workContext.SetupGet(x => x.WorkingLanguage).Returns(new Language { Id = 1, LanguageCulture = "en-US" });
+            _app.Use((context, next) =>
+            {
+                var scope = context.RequestServices.GetRequiredService<ILifetimeScope>().BeginLifetimeScope(b => b.RegisterInstance(workContext.Object));
+                context.Response.RegisterForDispose(scope);
+                context.RequestServices = new AutofacServiceProvider(scope);
+                return next(context);
+            });
             _app.MapControllerRoute("default", "{controller}/{action}");
             await _app.StartAsync();
         }
@@ -82,7 +96,7 @@ namespace SmartStore.Web.Framework.Tests.Filters
         [Test]
         public void Adds_framework_filters_by_controller_type()
         {
-            Assert.That(FilterTypes<FilterTestSmartController>(), Does.Contain(typeof(HandleExceptionFilter)).And.Not.Contain(typeof(CookieConsentFilter)));
+            Assert.That(FilterTypes<FilterTestSmartController>(), Does.Contain(typeof(HandleExceptionFilter)).And.Contain(typeof(SetWorkingCultureAttribute)).And.Not.Contain(typeof(CookieConsentFilter)));
             Assert.That(FilterTypes<FilterTestPublicController>(), Does.Contain(typeof(HandleExceptionFilter)).And.Contain(typeof(CookieConsentFilter)));
             Assert.That(FilterTypes<FilterTestPlainController>(), Does.Not.Contain(typeof(HandleExceptionFilter)).And.Not.Contain(typeof(CookieConsentFilter)));
         }

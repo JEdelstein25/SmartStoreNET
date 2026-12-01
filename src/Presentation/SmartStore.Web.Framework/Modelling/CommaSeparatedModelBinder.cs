@@ -1,57 +1,59 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using System.Web.Mvc;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SmartStore.Web.Framework.Modelling
 {
-    public class CommaSeparatedModelBinder : DefaultModelBinder
+    /// <summary>
+    /// Binds a comma-separated value, such as <c>ids=1,2,3</c>, to an array or list of convertible values.
+    /// Use it with <c>[ModelBinder(typeof(CommaSeparatedModelBinder))]</c> on a property or action parameter.
+    /// </summary>
+    public class CommaSeparatedModelBinder : IModelBinder
     {
-        private static readonly MethodInfo ToArrayMethod = typeof(Enumerable).GetMethod("ToArray");
-
-        public override object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public Task BindModelAsync(ModelBindingContext bindingContext)
         {
-            return BindCsv(bindingContext.ModelType, bindingContext.ModelName, bindingContext)
-                    ?? base.BindModel(controllerContext, bindingContext);
-        }
+            var type = bindingContext.ModelType;
+            var valueType = type.IsArray ? type.GetElementType() : type.GetGenericArguments().FirstOrDefault();
+            var result = bindingContext.ValueProvider.GetValue(bindingContext.ModelName);
 
-        protected override object GetPropertyValue(ControllerContext controllerContext, ModelBindingContext bindingContext, System.ComponentModel.PropertyDescriptor propertyDescriptor, IModelBinder propertyBinder)
-        {
-            return BindCsv(propertyDescriptor.PropertyType, propertyDescriptor.Name, bindingContext)
-                    ?? base.GetPropertyValue(controllerContext, bindingContext, propertyDescriptor, propertyBinder);
-        }
-
-        private object BindCsv(Type type, string name, ModelBindingContext bindingContext)
-        {
-            if (type.GetInterface(typeof(IEnumerable).Name) != null)
+            if (result == ValueProviderResult.None || valueType == null || !typeof(IEnumerable).IsAssignableFrom(type) || !typeof(IConvertible).IsAssignableFrom(valueType))
             {
-                var actualValue = bindingContext.ValueProvider.GetValue(name);
+                return Task.CompletedTask;
+            }
 
-                if (actualValue != null)
+            bindingContext.ModelState.SetModelValue(bindingContext.ModelName, result);
+
+            var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(valueType));
+
+            try
+            {
+                foreach (var value in result.Values.SelectMany(x => x.Split(',')))
                 {
-                    var valueType = type.GetElementType() ?? type.GetGenericArguments().FirstOrDefault();
-
-                    if (valueType != null && valueType.GetInterface(typeof(IConvertible).Name) != null)
+                    if (!string.IsNullOrWhiteSpace(value))
                     {
-                        var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(valueType));
-
-                        foreach (var splitValue in actualValue.AttemptedValue.Split(new[] { ',' }))
-                        {
-                            if (!String.IsNullOrWhiteSpace(splitValue))
-                                list.Add(Convert.ChangeType(splitValue, valueType));
-                        }
-
-                        if (type.IsArray)
-                            return ToArrayMethod.MakeGenericMethod(valueType).Invoke(this, new[] { list });
-                        else
-                            return list;
+                        list.Add(Convert.ChangeType(value.Trim(), valueType, result.Culture));
                     }
                 }
             }
+            catch (Exception ex) when (ex is FormatException || ex is InvalidCastException || ex is OverflowException)
+            {
+                bindingContext.ModelState.TryAddModelError(bindingContext.ModelName, ex, bindingContext.ModelMetadata);
+                return Task.CompletedTask;
+            }
 
-            return null;
+            object model = list;
+            if (type.IsArray)
+            {
+                var array = Array.CreateInstance(valueType, list.Count);
+                list.CopyTo(array, 0);
+                model = array;
+            }
+
+            bindingContext.Result = ModelBindingResult.Success(model);
+            return Task.CompletedTask;
         }
     }
 }

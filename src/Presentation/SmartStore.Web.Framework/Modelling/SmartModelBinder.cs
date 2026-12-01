@@ -1,87 +1,139 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Security;
-using System.Web.Mvc;
-using SmartStore.Core.Html;
-using SmartStore.Web.Framework.Security;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Binders;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using SmartStore.Services.Catalog.Modelling;
+using SmartStore.Services.Search;
+using SmartStore.Services.Search.Modelling;
 
 namespace SmartStore.Web.Framework.Modelling
 {
-    public class SmartModelBinder : DefaultModelBinder
+    /// <summary>
+    /// Returns SmartStore's model binders: <see cref="CustomPropertiesDictionary"/>, <see cref="ModelBase"/> models
+    /// (which get <see cref="ModelBase.BindModel"/> after MVC bound them), and the search and variant query binders from Services.
+    /// Insert it into <c>MvcOptions.ModelBinderProviders</c> ahead of the defaults.
+    /// </summary>
+    public class SmartModelBinderProvider : IModelBinderProvider
     {
-        public override object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        private static readonly Dictionary<Type, Type> _serviceBinders = new Dictionary<Type, Type>
         {
-            var modelType = bindingContext.ModelType;
+            [typeof(CatalogSearchQuery)] = typeof(CatalogSearchQueryModelBinder),
+            [typeof(ForumSearchQuery)] = typeof(ForumSearchQueryModelBinder),
+            [typeof(ProductVariantQuery)] = typeof(ProductAttributeQueryModelBinder)
+        };
+
+        private readonly ComplexObjectModelBinderProvider _complexProvider = new ComplexObjectModelBinderProvider();
+
+        public IModelBinder GetBinder(ModelBinderProviderContext context)
+        {
+            Guard.NotNull(context, nameof(context));
+
+            var modelType = context.Metadata.ModelType;
+
+            if (_serviceBinders.TryGetValue(modelType, out var binderType))
+            {
+                return new RequestServicesModelBinder(binderType);
+            }
 
             if (modelType == typeof(CustomPropertiesDictionary))
             {
-                return BindCustomPropertiesDictioary(controllerContext, bindingContext);
+                return new CustomPropertiesDictionaryModelBinder();
             }
 
-            var model = base.BindModel(controllerContext, bindingContext);
-
-            if (model is ModelBase)
+            if (typeof(ModelBase).IsAssignableFrom(modelType))
             {
-                ((ModelBase)model).BindModel(controllerContext, bindingContext);
+                var inner = _complexProvider.GetBinder(context);
+                return inner == null ? null : new SmartModelBinder(inner);
             }
 
-            return model;
+            return null;
         }
+    }
 
-        protected override void SetProperty(ControllerContext controllerContext, ModelBindingContext bindingContext, PropertyDescriptor property, object value)
+    /// <summary>
+    /// Binds a <see cref="ModelBase"/> with MVC's binder, then lets the model bind anything else through <see cref="ModelBase.BindModel"/>.
+    /// </summary>
+    public class SmartModelBinder : IModelBinder
+    {
+        private readonly IModelBinder _inner;
+
+        public SmartModelBinder(IModelBinder inner)
         {
-            var attrs = property.Attributes;
-            var sanitizeHtmlAttr = attrs.OfType<SanitizeHtmlAttribute>().FirstOrDefault();
-
-            if (property.PropertyType == typeof(string) && sanitizeHtmlAttr != null && value is string input && !string.IsNullOrWhiteSpace(input))
-            {
-                value = HtmlUtils.SanitizeHtml(input, sanitizeHtmlAttr.IsFragment);
-            }
-
-            base.SetProperty(controllerContext, bindingContext, property, value);
+            _inner = inner;
         }
 
-        private CustomPropertiesDictionary BindCustomPropertiesDictioary(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public async Task BindModelAsync(ModelBindingContext bindingContext)
+        {
+            await _inner.BindModelAsync(bindingContext);
+
+            if (bindingContext.Result.IsModelSet && bindingContext.Result.Model is ModelBase model)
+            {
+                model.BindModel(bindingContext);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Creates the binder from the request's services for each binding, so binders with request-scoped dependencies work.
+    /// </summary>
+    internal class RequestServicesModelBinder : IModelBinder
+    {
+        private readonly Type _binderType;
+
+        public RequestServicesModelBinder(Type binderType)
+        {
+            _binderType = binderType;
+        }
+
+        public Task BindModelAsync(ModelBindingContext bindingContext)
+        {
+            var binder = (IModelBinder)ActivatorUtilities.GetServiceOrCreateInstance(bindingContext.HttpContext.RequestServices, _binderType);
+            return binder.BindModelAsync(bindingContext);
+        }
+    }
+
+    /// <summary>
+    /// Binds <c>CustomProperties[key]</c> form, route and query values. Complex values name their type in <c>CustomProperties[key].__Type__</c>,
+    /// and that type must be decorated with <see cref="CustomModelPartAttribute"/>.
+    /// </summary>
+    public class CustomPropertiesDictionaryModelBinder : IModelBinder
+    {
+        private const string TypeSuffix = ".__Type__";
+
+        public async Task BindModelAsync(ModelBindingContext bindingContext)
         {
             var model = bindingContext.Model as CustomPropertiesDictionary ?? new CustomPropertiesDictionary();
-
-            var keys = GetValueProviderKeys(controllerContext, bindingContext.ModelName + "[");
-            if (keys.Count == 0)
-            {
-                return model;
-            }
+            var prefix = bindingContext.ModelName + "[";
+            var keys = GetValueProviderKeys(bindingContext.HttpContext, prefix);
 
             foreach (var key in keys)
             {
-                var keyName = GetKeyName(key);
-                if (keyName == null || model.ContainsKey(keyName))
+                var keyEnd = key.IndexOf(']', prefix.Length);
+                if (keyEnd == -1)
                     continue;
 
-                var valueBinder = this.Binders.DefaultBinder;
-
-                var subPropertyName = GetSubPropertyName(key);
-                if (subPropertyName.IsCaseInsensitiveEqual("__Type__"))
+                var keyName = key.Substring(prefix.Length, keyEnd - prefix.Length);
+                if (model.ContainsKey(keyName))
                     continue;
 
-                if (subPropertyName == null)
+                var modelName = key.Substring(0, keyEnd + 1);
+                var isComplex = key.Length > modelName.Length;
+
+                if (!isComplex)
                 {
-                    var simpleBindingContext = new ModelBindingContext
-                    {
-                        ModelMetadata = ModelMetadataProviders.Current.GetMetadataForType(null, GetValueType(keys, key, bindingContext.ValueProvider)),
-                        ModelName = key,
-                        ModelState = bindingContext.ModelState,
-                        PropertyFilter = bindingContext.PropertyFilter,
-                        ValueProvider = bindingContext.ValueProvider
-                    };
-                    var value = valueBinder.BindModel(controllerContext, simpleBindingContext);
-                    model[keyName] = value;
+                    // A simple value, optionally converted to the type named by __Type__.
+                    var valueType = GetValueType(keys, modelName, bindingContext.ValueProvider);
+                    var value = bindingContext.ValueProvider.GetValue(key).FirstValue;
+                    model[keyName] = valueType == typeof(object) ? value : value.Convert(valueType);
                 }
-                else
+                else if (!key.EndsWith(TypeSuffix, StringComparison.OrdinalIgnoreCase))
                 {
-                    // Is Complex type
-                    var modelName = key.Substring(0, key.Length - subPropertyName.Length - 1);
                     var valueType = GetValueType(keys, modelName, bindingContext.ValueProvider);
                     if (!valueType.HasAttribute<CustomModelPartAttribute>(false))
                     {
@@ -90,63 +142,50 @@ namespace SmartStore.Web.Framework.Modelling
                             typeof(CustomModelPartAttribute).AssemblyQualifiedNameWithoutVersion()));
                     }
 
-                    valueBinder = this.Binders.GetBinder(valueType);
-                    var complexBindingContext = new ModelBindingContext
+                    var services = bindingContext.HttpContext.RequestServices;
+                    var metadata = services.GetRequiredService<IModelMetadataProvider>().GetMetadataForType(valueType);
+                    var binder = services.GetRequiredService<IModelBinderFactory>().CreateBinder(new ModelBinderFactoryContext
                     {
-                        ModelMetadata = ModelMetadataProviders.Current.GetMetadataForType(null, valueType),
-                        ModelName = key.Substring(0, key.Length - subPropertyName.Length - 1),
-                        ModelState = bindingContext.ModelState,
-                        PropertyFilter = bindingContext.PropertyFilter,
-                        ValueProvider = bindingContext.ValueProvider
-                    };
-                    var value = valueBinder.BindModel(controllerContext, complexBindingContext);
-                    model[keyName] = value;
+                        Metadata = metadata,
+                        CacheToken = metadata
+                    });
+
+                    using (bindingContext.EnterNestedScope(metadata, keyName, modelName, null))
+                    {
+                        await binder.BindModelAsync(bindingContext);
+                        if (bindingContext.Result.IsModelSet)
+                        {
+                            model[keyName] = bindingContext.Result.Model;
+                        }
+                    }
                 }
             }
 
-            return model;
+            bindingContext.Result = ModelBindingResult.Success(model);
         }
 
-        private HashSet<string> GetValueProviderKeys(ControllerContext context, string prefix)
+        private static List<string> GetValueProviderKeys(HttpContext httpContext, string prefix)
         {
-            var keys = context.HttpContext.Request.Form.Keys.Cast<string>()
-                .Concat(((IDictionary<string, object>)context.RouteData.Values).Keys.Cast<string>())
-                .Concat(context.HttpContext.Request.QueryString.Keys.Cast<string>())
-                .Concat(context.HttpContext.Request.Files.Keys.Cast<string>())
-                .Where(x => x.StartsWith(prefix, StringComparison.InvariantCultureIgnoreCase));
+            var request = httpContext.Request;
+            var keys = request.Query.Keys.Concat(httpContext.GetRouteData().Values.Keys);
 
-            return new HashSet<string>(keys, StringComparer.InvariantCultureIgnoreCase);
-        }
-
-        private string GetKeyName(string key)
-        {
-            int startBracket = key.IndexOf("[");
-            int endBracket = key.IndexOf("]", startBracket);
-
-            if (endBracket == -1)
-                return null;
-
-            return key.Substring(startBracket + 1, endBracket - startBracket - 1);
-        }
-
-        private string GetSubPropertyName(string key)
-        {
-            var parts = key.Split('.');
-            if (parts.Length > 1)
+            if (request.HasFormContentType)
             {
-                return parts[1];
+                keys = keys.Concat(request.Form.Keys).Concat(request.Form.Files.Select(x => x.Name));
             }
 
-            return null;
+            return keys
+                .Where(x => x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
-        private Type GetValueType(HashSet<string> keys, string prefix, IValueProvider valueProvider)
+        private static Type GetValueType(List<string> keys, string modelName, IValueProvider valueProvider)
         {
-            var typeKey = prefix + ".__Type__";
-            if (keys.Contains(typeKey))
+            var typeKey = modelName + TypeSuffix;
+            if (keys.Contains(typeKey, StringComparer.OrdinalIgnoreCase))
             {
-                var type = Type.GetType(valueProvider.GetValue(typeKey).AttemptedValue, true);
-                return type;
+                return Type.GetType(valueProvider.GetValue(typeKey).FirstValue, true);
             }
 
             return typeof(object);

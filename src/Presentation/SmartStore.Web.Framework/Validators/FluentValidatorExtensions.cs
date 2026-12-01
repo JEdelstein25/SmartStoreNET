@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using FluentValidation;
 using FluentValidation.Validators;
@@ -11,7 +11,7 @@ namespace SmartStore.Web.Framework.Validators
     {
         public static IRuleBuilderOptions<T, string> CreditCardCvvNumber<T>(this IRuleBuilder<T, string> ruleBuilder)
         {
-            return ruleBuilder.SetValidator(new CreditCardCvvNumberValidator());
+            return ruleBuilder.SetValidator(new CreditCardCvvNumberValidator<T>());
         }
 
         public static IRuleBuilderOptions<T, string> Password<T>(
@@ -75,7 +75,7 @@ namespace SmartStore.Web.Framework.Validators
     }
 
 
-    public class CreditCardCvvNumberValidator : RegularExpressionValidator
+    public class CreditCardCvvNumberValidator<T> : RegularExpressionValidator<T>
     {
         public CreditCardCvvNumberValidator()
             : base(@"^[0-9]{3,4}$")

@@ -3,7 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using SmartStore.Core;
+using SmartStore.Core.Domain.Customers;
+using SmartStore.Services.Common;
+using SmartStore.Services.Stores;
 using SmartStore.ComponentModel;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Services.Configuration;
@@ -23,21 +28,36 @@ namespace SmartStore.Web.Framework.Settings
 
         public static string ViewDataKey => "StoreDependingSettingData";
 
+        /// <summary>
+        /// Gets the active store scope (for multi-store configuration mode).
+        /// </summary>
+        /// <returns>Store ID; 0 if we are in a shared mode</returns>
+        public static int GetActiveStoreScopeConfiguration(IStoreService storeService, IWorkContext workContext)
+        {
+            // Ensure that we have 2 (or more) stores
+            if (storeService.GetAllStores().Count < 2)
+                return 0;
+
+            var storeId = workContext.CurrentCustomer.GetAttribute<int>(SystemCustomerAttributeNames.AdminAreaStoreScopeConfiguration);
+            var store = storeService.GetStoreById(storeId);
+            return store != null ? store.Id : 0;
+        }
+
         public StoreDependingSettingData Data => _viewData[ViewDataKey] as StoreDependingSettingData;
 
-        public bool IsOverrideChecked(object settings, string name, FormCollection form)
+        public bool IsOverrideChecked(object settings, string name, IFormCollection form)
         {
             var key = settings.GetType().Name + "." + name;
             return IsOverrideChecked(key, form);
         }
 
-        private bool IsOverrideChecked(string settingKey, FormCollection form)
+        private bool IsOverrideChecked(string settingKey, IFormCollection form)
         {
-            var rawOverrideKey = form.AllKeys.FirstOrDefault(k => k.IsCaseInsensitiveEqual(settingKey + "_OverrideForStore"));
+            var rawOverrideKey = form.Keys.FirstOrDefault(k => k.IsCaseInsensitiveEqual(settingKey + "_OverrideForStore"));
 
             if (rawOverrideKey.HasValue())
             {
-                var checkboxValue = form[rawOverrideKey].EmptyNull().ToLower();
+                var checkboxValue = form[rawOverrideKey].ToString().ToLower();
                 return checkboxValue.Contains("on") || checkboxValue.Contains("true");
             }
 
@@ -192,7 +212,7 @@ namespace SmartStore.Web.Framework.Settings
         /// <param name="propertyNameMapper">Function to map property names. Return <c>null</c> to skip a property.</param>
         public void UpdateSettings(
             object settings,
-            FormCollection form,
+            IFormCollection form,
             int storeId,
             ISettingService settingService,
             Func<string, string> propertyNameMapper = null)
@@ -228,7 +248,7 @@ namespace SmartStore.Web.Framework.Settings
             string formKey,
             string settingName,
             object settings,
-            FormCollection form,
+            IFormCollection form,
             int storeId,
             ISettingService settingService)
         {

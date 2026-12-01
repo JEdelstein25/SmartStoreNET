@@ -1,51 +1,34 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
 namespace SmartStore.Web.Framework.Modelling
 {
     /// <summary>
-	/// This MetadataProvider adds some functionality on top of the default CachedDataAnnotationsModelMetadataProvider.
-    /// It adds custom attributes (implementing IModelAttribute) to the AdditionalValues property of the model's metadata
-    /// so that it can be retrieved later.
+    /// Adds the custom attributes of a model (implementing <see cref="IModelAttribute"/>) to <c>ModelMetadata.AdditionalValues</c>,
+    /// so that they can be retrieved later, and takes display names from <see cref="SmartResourceDisplayName"/>.
+    /// Add it to <c>MvcOptions.ModelMetadataDetailsProviders</c> after the data annotations provider.
     /// </summary>
-    public class SmartMetadataProvider : CachedDataAnnotationsModelMetadataProvider
+    public class SmartMetadataProvider : IDisplayMetadataProvider
     {
-        [SuppressMessage("ReSharper", "PossibleMultipleEnumeration")]
-        [SuppressMessage("ReSharper", "SuspiciousTypeConversion.Global")]
-        protected override CachedDataAnnotationsModelMetadata CreateMetadataPrototype(IEnumerable<Attribute> attributes, Type containerType, Type modelType, string propertyName)
+        public void CreateDisplayMetadata(DisplayMetadataProviderContext context)
         {
-            var metadata = base.CreateMetadataPrototype(attributes, containerType, modelType, propertyName);
-            var attrs = attributes.OfType<IModelAttribute>().ToList();
+            var metadata = context.DisplayMetadata;
 
-            foreach (var attr in attrs)
+            foreach (var attr in context.Attributes.OfType<IModelAttribute>())
             {
                 if (metadata.AdditionalValues.ContainsKey(attr.Name))
                 {
                     throw new SmartException("There is already an attribute with the name of '{0}' on this model.".FormatCurrent(attr.Name));
                 }
+
                 metadata.AdditionalValues.Add(attr.Name, attr);
-            }
 
-            return metadata;
-        }
-
-        protected override CachedDataAnnotationsModelMetadata CreateMetadataFromPrototype(CachedDataAnnotationsModelMetadata prototype, Func<object> modelAccessor)
-        {
-            var result = base.CreateMetadataFromPrototype(prototype, modelAccessor);
-
-            if (prototype.AdditionalValues.Count > 0)
-            {
-                var attrs = prototype.AdditionalValues.Where(x => x.Value is IModelAttribute).ToArray();
-                if (attrs.Any())
+                if (attr is SmartResourceDisplayName displayName)
                 {
-                    result.AdditionalValues.AddRange(attrs);
+                    // Evaluated whenever the display name is needed, in the working language of that request.
+                    metadata.DisplayName = () => displayName.DisplayName;
                 }
             }
-
-            return result;
         }
     }
 }
