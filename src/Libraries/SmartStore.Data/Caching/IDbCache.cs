@@ -77,6 +77,10 @@ namespace SmartStore.Data.Caching
         void RequestInvalidateItem(string key);
     }
 
+    /// <summary>
+    /// The registered <see cref="IDbCache"/>. EF Core has no hook for the EF6 second-level query cache,
+    /// so queries always go to the database and the service-level caches do the caching.
+    /// </summary>
     public class NullDbCache : IDbCache
     {
         public bool Enabled

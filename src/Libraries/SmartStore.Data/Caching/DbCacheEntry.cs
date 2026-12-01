@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 
 namespace SmartStore.Data.Caching
 {
@@ -21,21 +20,5 @@ namespace SmartStore.Data.Caching
 
             return false;
         }
-    }
-
-    [Serializable]
-    public class CachedRecords
-    {
-        public List<object[]> Records { get; set; }
-        public int RecordsAffected { get; set; }
-        public ColumnMetadata[] TableMetadata { get; set; }
-    }
-
-    [Serializable]
-    public class ColumnMetadata
-    {
-        public string Name { get; set; }
-        public string DataTypeName { get; set; }
-        public Type DataType { get; set; }
     }
 }
