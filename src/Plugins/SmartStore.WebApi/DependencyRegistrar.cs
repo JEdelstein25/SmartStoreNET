@@ -15,6 +15,7 @@ namespace SmartStore.WebApi
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
             builder.RegisterType<WebApiPluginService>().As<IWebApiPluginService>().InstancePerLifetimeScope();
+            builder.RegisterType<WebApiPdfHelper>().InstancePerLifetimeScope();
             builder.RegisterType<WebApiConfigurationPublisher>().As<IWebApiConfigurationPublisher>().SingleInstance();
 
             // The host activates controllers from the container and registers only those of the store's assemblies,

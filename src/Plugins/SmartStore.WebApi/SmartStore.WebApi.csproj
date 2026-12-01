@@ -35,29 +35,8 @@
     <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
     <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
-  </ItemGroup>
-
-  <!--
-    Not ported yet; each task re-includes its files:
-    #132 the remaining OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #133 media and uploads, #134 the store, localization, directory and content ones).
-  -->
-  <ItemGroup>
-    <Compile Remove="Controllers/OData/AddressesController.cs" />
-    <Compile Remove="Controllers/OData/CustomerRoleMappingsController.cs" />
-    <Compile Remove="Controllers/OData/CustomerRolesController.cs" />
-    <Compile Remove="Controllers/OData/CustomersController.cs" />
-    <Compile Remove="Controllers/OData/DiscountsController.cs" />
-    <Compile Remove="Controllers/OData/OrderItemsController.cs" />
-    <Compile Remove="Controllers/OData/OrderNotesController.cs" />
-    <Compile Remove="Controllers/OData/OrdersController.cs" />
-    <Compile Remove="Controllers/OData/PaymentMethodsController.cs" />
-    <Compile Remove="Controllers/OData/ReturnRequestsController.cs" />
-    <Compile Remove="Controllers/OData/RewardPointsHistoryController.cs" />
-    <Compile Remove="Controllers/OData/ShipmentItemsController.cs" />
-    <Compile Remove="Controllers/OData/ShipmentsController.cs" />
-    <Compile Remove="Controllers/OData/ShippingMethodsController.cs" />
-    <Compile Remove="Controllers/Api/PaymentsController.cs" />
-    <Compile Remove="Services/WebApiPdfHelper.cs" />
+    <!-- The order PDF renders the storefront's order print view with its OrderHelper and OrderDetailsModel, as OrderController.Print does. -->
+    <ProjectReference Include="..\..\Presentation\SmartStore.Web\SmartStore.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

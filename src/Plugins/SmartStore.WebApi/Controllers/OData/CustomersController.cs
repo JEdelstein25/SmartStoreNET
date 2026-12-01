@@ -1,15 +1,15 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Security;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.OData;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.Web.Framework.WebApi.Security;
 
 namespace SmartStore.WebApi.Controllers.OData
@@ -24,7 +24,7 @@ namespace SmartStore.WebApi.Controllers.OData
             _addressService = addressService;
         }
 
-        protected override IQueryable<Customer> GetEntitySet()
+        protected internal override IQueryable<Customer> GetEntitySet()
         {
             var query =
                 from x in this.Repository.Table
@@ -36,27 +36,27 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Create)]
-        public IHttpActionResult Post(Customer entity)
+        public IActionResult Post([FromBody] Customer entity)
         {
             var result = Insert(entity, () => Service.InsertCustomer(entity));
             return result;
@@ -64,7 +64,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Update)]
-        public async Task<IHttpActionResult> Put(int key, Customer entity)
+        public async Task<IActionResult> Put(int key, [FromBody] Customer entity)
         {
             var result = await UpdateAsync(entity, key, () =>
             {
@@ -80,7 +80,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<Customer> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<Customer> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity =>
             {
@@ -95,7 +95,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.Delete)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity =>
             {
@@ -114,7 +114,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetAddresses(int key, int relatedKey = 0 /*addressId*/)
+        public IActionResult GetAddresses(int key, int relatedKey = 0 /*addressId*/)
         {
             var addresses = GetRelatedCollection(key, x => x.Addresses);
 
@@ -129,7 +129,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.EditAddress)]
-        public IHttpActionResult PostAddresses(int key, int relatedKey /*addressId*/)
+        public IActionResult PostAddresses(int key, int relatedKey /*addressId*/)
         {
             var entity = GetExpandedEntity(key, x => x.Addresses);
             var address = entity.Addresses.FirstOrDefault(x => x.Id == relatedKey);
@@ -153,7 +153,7 @@ namespace SmartStore.WebApi.Controllers.OData
         }
 
         [WebApiAuthenticate(Permission = Permissions.Customer.EditAddress)]
-        public IHttpActionResult DeleteAddresses(int key, int relatedKey = 0 /*addressId*/)
+        public IActionResult DeleteAddresses(int key, int relatedKey = 0 /*addressId*/)
         {
             var entity = GetExpandedEntity(key, x => x.Addresses);
 
@@ -176,48 +176,48 @@ namespace SmartStore.WebApi.Controllers.OData
                 }
             }
 
-            return StatusCode(HttpStatusCode.NoContent);
+            return StatusCode((int)HttpStatusCode.NoContent);
         }
 
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetBillingAddress(int key)
+        public IActionResult GetBillingAddress(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.BillingAddress));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetShippingAddress(int key)
+        public IActionResult GetShippingAddress(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.ShippingAddress));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetOrders(int key)
+        public IActionResult GetOrders(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.Orders));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.ReturnRequest.Read)]
-        public IHttpActionResult GetReturnRequests(int key)
+        public IActionResult GetReturnRequests(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.ReturnRequests));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Role.Read)]
-        public IHttpActionResult GetCustomerRoleMappings(int key)
+        public IActionResult GetCustomerRoleMappings(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.CustomerRoleMappings));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetRewardPointsHistory(int key)
+        public IActionResult GetRewardPointsHistory(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.RewardPointsHistory));
         }

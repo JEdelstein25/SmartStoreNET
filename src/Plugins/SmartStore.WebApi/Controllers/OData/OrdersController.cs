@@ -1,16 +1,15 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Net.Http;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
+using Microsoft.AspNetCore.OData.Formatter;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.Core.Security;
 using SmartStore.Services.Orders;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.Web.Framework.WebApi.Security;
 using SmartStore.WebApi.Models.OData;
 using SmartStore.WebApi.Services;
@@ -31,7 +30,7 @@ namespace SmartStore.WebApi.Controllers.OData
             _apiPdfHelper = apiPdfHelper;
         }
 
-        protected override IQueryable<Order> GetEntitySet()
+        protected internal override IQueryable<Order> GetEntitySet()
         {
             var query =
                 from x in Repository.Table
@@ -43,27 +42,27 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Create)]
-        public IHttpActionResult Post(Order entity)
+        public IActionResult Post([FromBody] Order entity)
         {
             var result = Insert(entity, () => Service.InsertOrder(entity));
             return result;
@@ -71,7 +70,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public async Task<IHttpActionResult> Put(int key, Order entity)
+        public async Task<IActionResult> Put(int key, [FromBody] Order entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdateOrder(entity));
             return result;
@@ -79,14 +78,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<Order> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<Order> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdateOrder(entity));
             return result;
         }
 
         [WebApiAuthenticate(Permission = Permissions.Order.Delete)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteOrder(entity));
             return result;
@@ -96,49 +95,49 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Customer.Read)]
-        public IHttpActionResult GetCustomer(int key)
+        public IActionResult GetCustomer(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.Customer));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetBillingAddress(int key)
+        public IActionResult GetBillingAddress(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.BillingAddress));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetShippingAddress(int key)
+        public IActionResult GetShippingAddress(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.ShippingAddress));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetOrderNotes(int key)
+        public IActionResult GetOrderNotes(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.OrderNotes));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetShipments(int key)
+        public IActionResult GetShipments(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.Shipments));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetOrderItems(int key)
+        public IActionResult GetOrderItems(int key)
         {
             return Ok(GetRelatedCollection(key, x => x.OrderItems));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetRedeemedRewardPointsEntry(int key)
+        public IActionResult GetRedeemedRewardPointsEntry(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.RedeemedRewardPointsEntry));
         }
@@ -147,48 +146,9 @@ namespace SmartStore.WebApi.Controllers.OData
 
         #region Actions
 
-        public static void Init(WebApiConfigurationBroadcaster configData)
-        {
-            var entityConfig = configData.ModelBuilder.EntityType<Order>();
-
-            entityConfig
-                .Action("Infos")
-                .Returns<OrderInfo>();
-
-            entityConfig.Action("Pdf");
-
-            entityConfig
-                .Action("PaymentPending")
-                .ReturnsFromEntitySet<Order>("Orders");
-
-            entityConfig
-                .Action("PaymentPaid")
-                .ReturnsFromEntitySet<Order>("Orders")
-                .Parameter<string>("PaymentMethodName");
-
-            entityConfig
-                .Action("PaymentRefund")
-                .ReturnsFromEntitySet<Order>("Orders")
-                .Parameter<bool>("Online");
-
-            entityConfig
-                .Action("Cancel")
-                .ReturnsFromEntitySet<Order>("Orders");
-
-            var addShipment = entityConfig
-                .Action("AddShipment")
-                .ReturnsFromEntitySet<Order>("Orders");
-            addShipment.Parameter<string>("TrackingNumber");
-            addShipment.Parameter<bool?>("SetAsShipped");
-
-            entityConfig
-                .Action("CompleteOrder")
-                .ReturnsFromEntitySet<Order>("Orders");
-        }
-
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Infos(int key)
+        public IActionResult Infos(int key)
         {
             var result = new OrderInfo();
             var entity = GetByKeyNotNull(key);
@@ -205,25 +165,25 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Pdf(int key)
+        public IActionResult Pdf(int key)
         {
-            HttpResponseMessage response = null;
+            IActionResult result = null;
 
             this.ProcessEntity(() =>
             {
                 var order = GetByKeyNotNull(key);
-                var pdfData = _apiPdfHelper.Value.OrderToPdf(order);
+                var pdfData = _apiPdfHelper.Value.OrderToPdf(order, ControllerContext);
 
                 var fileName = Services.Localization.GetResource("Order.PdfInvoiceFileName").FormatInvariant(order.Id);
-                response = _apiPdfHelper.Value.CreateResponse(Request, pdfData, fileName);
+                result = _apiPdfHelper.Value.CreateResult(pdfData, fileName, ControllerContext);
             });
 
-            return ResponseMessage(response);
+            return result;
         }
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public IHttpActionResult PaymentPending(int key)
+        public IActionResult PaymentPending(int key)
         {
             var order = GetByKeyNotNull(key);
 
@@ -238,7 +198,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public IHttpActionResult PaymentPaid(int key, ODataActionParameters parameters)
+        public IActionResult PaymentPaid(int key, [FromBody] ODataActionParameters parameters)
         {
             var order = GetByKeyNotNull(key);
 
@@ -260,7 +220,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public IHttpActionResult PaymentRefund(int key, ODataActionParameters parameters)
+        public IActionResult PaymentRefund(int key, [FromBody] ODataActionParameters parameters)
         {
             var order = GetByKeyNotNull(key);
 
@@ -285,7 +245,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public IHttpActionResult Cancel(int key)
+        public IActionResult Cancel(int key)
         {
             var order = GetByKeyNotNull(key);
 
@@ -299,7 +259,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.EditShipment)]
-        public IHttpActionResult AddShipment(int key, ODataActionParameters parameters)
+        public IActionResult AddShipment(int key, [FromBody] ODataActionParameters parameters)
         {
             var order = GetByKeyNotNull(key);
 
@@ -326,7 +286,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [HttpPost, WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Update)]
-        public IHttpActionResult CompleteOrder(int key)
+        public IActionResult CompleteOrder(int key)
         {
             var order = GetByKeyNotNull(key);
 
