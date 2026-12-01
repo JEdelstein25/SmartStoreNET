@@ -1,9 +1,12 @@
-﻿using System.Web.Mvc;
-using Autofac.Integration.Mvc;
+﻿using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace SmartStore.Services.Catalog.Modelling
 {
-    [ModelBinderType(typeof(ProductVariantQuery))]
+    /// <summary>
+    /// Binds <see cref="ProductVariantQuery"/> from the current request through <see cref="IProductVariantQueryFactory"/>.
+    /// The web framework registers it for <see cref="ProductVariantQuery"/> with a model binder provider.
+    /// </summary>
     public class ProductAttributeQueryModelBinder : IModelBinder
     {
         private readonly IProductVariantQueryFactory _factory;
@@ -13,29 +16,24 @@ namespace SmartStore.Services.Catalog.Modelling
             _factory = factory;
         }
 
-        public object BindModel(ControllerContext controllerContext, ModelBindingContext bindingContext)
+        public Task BindModelAsync(ModelBindingContext bindingContext)
         {
             if (_factory.Current != null)
             {
-                // Don't bind again for current request
-                return _factory.Current;
-            }
-
-            if (controllerContext.IsChildAction)
-            {
-                // Never attempt to bind in child actions. We require the binding to happen in a parent action.
-                return _factory.Current;
+                // Don't bind again for current request.
+                bindingContext.Result = ModelBindingResult.Success(_factory.Current);
+                return Task.CompletedTask;
             }
 
             var modelType = bindingContext.ModelType;
-
             if (modelType != typeof(ProductVariantQuery))
             {
-                return new ProductVariantQuery();
+                bindingContext.Result = ModelBindingResult.Success(new ProductVariantQuery());
+                return Task.CompletedTask;
             }
 
-            var query = _factory.CreateFromQuery();
-            return query;
+            bindingContext.Result = ModelBindingResult.Success(_factory.CreateFromQuery());
+            return Task.CompletedTask;
         }
     }
 }

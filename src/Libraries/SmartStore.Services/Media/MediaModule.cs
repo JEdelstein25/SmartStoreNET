@@ -6,7 +6,6 @@ using SmartStore.Core.Plugins;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Media.Imaging;
 using SmartStore.Services.Media.Imaging.Impl;
-using SmartStore.Services.Media.Migration;
 using SmartStore.Services.Media.Storage;
 
 namespace SmartStore.Services.Media
@@ -23,8 +22,6 @@ namespace SmartStore.Services.Media
         protected override void Load(ContainerBuilder builder)
         {
             // Utils
-            builder.RegisterType<MediaMigrator>().InstancePerRequest();
-            builder.RegisterType<MediaMigrator3>().InstancePerRequest();
             builder.RegisterType<MediaHelper>().InstancePerRequest();
             builder.RegisterType<MediaExceptionFactory>().InstancePerRequest();
 

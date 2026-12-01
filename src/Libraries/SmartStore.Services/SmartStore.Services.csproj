@@ -6,12 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Legacy sources that were never part of the project. -->
-    <Compile Remove="Media\Legacy\IPictureService.cs" />
-    <Compile Remove="Media\Legacy\PictureService.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

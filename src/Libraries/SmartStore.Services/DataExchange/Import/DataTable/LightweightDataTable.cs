@@ -6,7 +6,7 @@ using System.Data.Common;
 using System.Dynamic;
 using System.IO;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Services.DataExchange.Csv;
 using SmartStore.Services.DataExchange.Excel;
 
@@ -114,24 +114,26 @@ namespace SmartStore.Services.DataExchange.Import
         }
 
         public static IDataTable FromPostedFile(
-            HttpPostedFileBase file,
+            IFormFile file,
             int skip = 0,
             int take = int.MaxValue)
         {
             Guard.NotNull(file, nameof(file));
 
-            return FromFile(file.FileName, file.InputStream, file.ContentLength, new CsvConfiguration(), skip, take);
+            using var stream = file.OpenReadStream();
+            return FromFile(file.FileName, stream, file.Length, new CsvConfiguration(), skip, take);
         }
 
         public static IDataTable FromPostedFile(
-            HttpPostedFileBase file,
+            IFormFile file,
             CsvConfiguration configuration,
             int skip = 0,
             int take = int.MaxValue)
         {
             Guard.NotNull(file, nameof(file));
 
-            return FromFile(file.FileName, file.InputStream, file.ContentLength, configuration, skip, take);
+            using var stream = file.OpenReadStream();
+            return FromFile(file.FileName, stream, file.Length, configuration, skip, take);
         }
 
         public static IDataTable FromFile(

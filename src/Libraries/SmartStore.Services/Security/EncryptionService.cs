@@ -43,7 +43,6 @@ namespace SmartStore.Services.Security
                 passwordFormat = "SHA1";
             string saltAndPassword = String.Concat(password, saltkey);
 
-            //return FormsAuthentication.HashPasswordForStoringInConfigFile(saltAndPassword, passwordFormat);
             var algorithm = HashAlgorithm.Create(passwordFormat);
             if (algorithm == null)
                 throw new ArgumentException("Unrecognized hash name", "hashName");
