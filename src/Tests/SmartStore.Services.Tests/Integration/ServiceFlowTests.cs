@@ -991,6 +991,36 @@ namespace SmartStore.Services.Tests.Integration
         }
 
         [Test]
+        public void Language_lookups_by_culture_and_seo_code_ignore_case()
+        {
+            Flow("LanguageService.GetLanguageByCulture and GetLanguageBySeoCode");
+
+            // A second language, so that a lookup that matches every row fails.
+            var german = new Language { Name = "Flow German", LanguageCulture = "de-DE", UniqueSeoCode = "de", Published = true };
+            _ctx.Set<Language>().Add(german);
+            _ctx.SaveChanges();
+
+            try
+            {
+                var languages = new LanguageService(NullRequestCache.Instance, NullCache.Instance, Repo<Language>(), Mock.Of<ISettingService>(),
+                    new LocalizationSettings(), Mock.Of<IEventPublisher>(), Mock.Of<IStoreMappingService>(), Mock.Of<IStoreService>(), Mock.Of<IStoreContext>());
+
+                // Stored as "en-US" / "en" and "de-DE" / "de".
+                Assert.That(languages.GetLanguageByCulture("en-us")?.Id, Is.EqualTo(_shop.LanguageId));
+                Assert.That(languages.GetLanguageBySeoCode("EN")?.Id, Is.EqualTo(_shop.LanguageId));
+                Assert.That(languages.GetLanguageByCulture("DE-de")?.Id, Is.EqualTo(german.Id));
+                Assert.That(languages.GetLanguageBySeoCode("De")?.Id, Is.EqualTo(german.Id));
+                Assert.That(languages.GetLanguageByCulture("fr-FR"), Is.Null);
+                Assert.That(languages.GetLanguageBySeoCode("fr"), Is.Null);
+            }
+            finally
+            {
+                _ctx.Set<Language>().Remove(german);
+                _ctx.SaveChanges();
+            }
+        }
+
+        [Test]
         public void Customer_export_preview_eager_loads_addresses_and_roles()
         {
             Flow("DataExporter customer export preview");

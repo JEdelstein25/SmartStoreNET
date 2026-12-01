@@ -122,7 +122,8 @@ namespace SmartStore.Services.Localization
                 return null;
 
             return _languageRepository.Table
-                .Where(x => culture.Equals(x.LanguageCulture, StringComparison.InvariantCultureIgnoreCase))
+                // Case-insensitive on both databases: SQL Server's default collation and the case-insensitive collation of text columns on PostgreSQL.
+                .Where(x => x.LanguageCulture == culture)
                 .FirstOrDefaultCached("db.lang.culture-" + culture);
         }
 
@@ -132,7 +133,7 @@ namespace SmartStore.Services.Localization
                 return null;
 
             return _languageRepository.Table
-                .Where(x => seoCode.Equals(x.UniqueSeoCode, StringComparison.InvariantCultureIgnoreCase))
+                .Where(x => x.UniqueSeoCode == seoCode)
                 .FirstOrDefaultCached("db.lang.seo-" + seoCode);
         }
 
