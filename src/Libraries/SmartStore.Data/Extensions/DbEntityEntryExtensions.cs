@@ -1,14 +1,14 @@
-﻿using System.Collections.Generic;
-using System.Data.Entity.Infrastructure;
+using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using SmartStore.Core.Data;
-using EfState = System.Data.Entity.EntityState;
+using EfState = Microsoft.EntityFrameworkCore.EntityState;
 
 namespace SmartStore.Data
 {
     public static class DbEntityEntryExtensions
     {
-        public static void ReloadEntity(this DbEntityEntry entry)
+        public static void ReloadEntity(this EntityEntry entry)
         {
             try
             {
@@ -16,7 +16,7 @@ namespace SmartStore.Data
             }
             catch
             {
-                // Can occur when entity has been detached in the meantime (for whatever fucking reasons)
+                // Can occur when entity has been detached in the meantime
                 if (entry.State == EfState.Detached)
                 {
                     entry.State = EfState.Unchanged;
@@ -35,30 +35,22 @@ namespace SmartStore.Data
         /// was attached to the context the first time)
         /// Returns an empty dictionary if no modification could be detected.
         /// </returns>
-        public static IDictionary<string, object> GetModifiedProperties(this DbEntityEntry entry, IDbContext ctx)
+        public static IDictionary<string, object> GetModifiedProperties(this EntityEntry entry, IDbContext ctx)
         {
-            var props = GetModifiedPropertyEntries(entry, ctx).ToDictionary(k => k.Name, v => v.OriginalValue);
-
-            //System.Diagnostics.Debug.WriteLine("GetModifiedProperties: " + String.Join(", ", props.Select(x => x.Key)));
-
-            return props;
+            return GetModifiedPropertyEntries(entry, ctx).ToDictionary(k => k.Metadata.Name, v => v.OriginalValue);
         }
 
         /// <summary>
-        /// Checks whether an entity entry has any modified property. 
-        /// Only entities in <see cref="System.Data.Entity.EntityState.Modified"/> state are scanned for changes.
-        /// Merged values provided by the <see cref="IMergedData"/> are ignored.
+        /// Checks whether an entity entry has any modified property.
+        /// Only entities in Modified state are scanned for changes.
+        /// Merged values provided by the <see cref="Core.IMergedData"/> are ignored.
         /// </summary>
-        /// <param name="entry">The entry instance</param>
-        /// <param name="ctx">The data context</param>
-        /// <returns><c>true</c> if any property has changed, <c>false</c> otherwise</returns>
-        public static bool HasChanges(this DbEntityEntry entry, IDbContext ctx)
+        public static bool HasChanges(this EntityEntry entry, IDbContext ctx)
         {
-            var hasChanges = GetModifiedPropertyEntries(entry, ctx).Any();
-            return hasChanges;
+            return GetModifiedPropertyEntries(entry, ctx).Any();
         }
 
-        internal static IEnumerable<DbPropertyEntry> GetModifiedPropertyEntries(this DbEntityEntry entry, IDbContext ctx)
+        internal static IEnumerable<PropertyEntry> GetModifiedPropertyEntries(this EntityEntry entry, IDbContext ctx)
         {
             // Be aware of the entity state. you cannot get modified properties for detached entities.
             EnsureChangesDetected(entry, ctx);
@@ -68,24 +60,21 @@ namespace SmartStore.Data
                 yield break;
             }
 
-            foreach (var name in entry.CurrentValues.PropertyNames)
+            foreach (var prop in entry.Properties)
             {
-                var prop = entry.Property(name);
-                if (prop != null && PropIsModified(prop, ctx))
+                if (PropIsModified(prop, ctx))
                 {
-                    // INFO: under certain conditions DbPropertyEntry.IsModified returns true, even when values are equal
                     yield return prop;
                 }
             }
         }
 
-        public static bool IsPropertyModified(this DbEntityEntry entry, IDbContext ctx, string propertyName)
+        public static bool IsPropertyModified(this EntityEntry entry, IDbContext ctx, string propertyName)
         {
-            object originalValue;
-            return TryGetModifiedProperty(entry, ctx, propertyName, out originalValue);
+            return TryGetModifiedProperty(entry, ctx, propertyName, out _);
         }
 
-        public static bool TryGetModifiedProperty(this DbEntityEntry entry, IDbContext ctx, string propertyName, out object originalValue)
+        public static bool TryGetModifiedProperty(this EntityEntry entry, IDbContext ctx, string propertyName, out object originalValue)
         {
             Guard.NotEmpty(propertyName, nameof(propertyName));
 
@@ -98,10 +87,15 @@ namespace SmartStore.Data
                 return false;
             }
 
-            var prop = entry.Property(propertyName);
-            if (prop != null && PropIsModified(prop, ctx))
+            // EF Core's Entry.Property() throws for unknown properties; EF6 callers got false.
+            if (entry.Metadata.FindProperty(propertyName) == null)
             {
-                // INFO: under certain conditions DbPropertyEntry.IsModified returns true, even when values are equal
+                return false;
+            }
+
+            var prop = entry.Property(propertyName);
+            if (PropIsModified(prop, ctx))
+            {
                 originalValue = prop.OriginalValue;
                 return true;
             }
@@ -109,7 +103,7 @@ namespace SmartStore.Data
             return false;
         }
 
-        private static void EnsureChangesDetected(DbEntityEntry entry, IDbContext ctx)
+        private static void EnsureChangesDetected(EntityEntry entry, IDbContext ctx)
         {
             var state = entry.State;
 
@@ -127,51 +121,16 @@ namespace SmartStore.Data
             }
         }
 
-        public static void DetectChangesInProperties(this DbEntityEntry entry, IDbContext ctx)
+        public static void DetectChangesInProperties(this EntityEntry entry, IDbContext ctx)
         {
-            ctx.DetectChanges();
-
-            #region Experimental
-
-            //// ChangeDetection for single entity: calls DbEntityEntry.InternalEntry > ObjectStateEntry._stateEntry.DetectChangesInProperties(bool)
-            //var invoked = false;
-
-            //try
-            //{
-            //	var internalEntry = FastProperty.GetProperty(entry.GetType(), "InternalEntry").GetValue(entry);
-            //	if (internalEntry != null)
-            //	{
-            //		var objectStateEntry = FastProperty.GetProperty(internalEntry.GetType(), "ObjectStateEntry").GetValue(internalEntry);
-            //		if (objectStateEntry != null)
-            //		{
-            //			var innerStateEntry = objectStateEntry.GetType().GetField("_stateEntry", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(objectStateEntry);
-            //			if (innerStateEntry != null)
-            //			{
-            //				var dcMethod = innerStateEntry.GetType().GetMethod("DetectChangesInProperties", BindingFlags.NonPublic | BindingFlags.Instance);
-            //				if (dcMethod != null)
-            //				{
-            //					//var requiresScalarChangeTracking = (bool)FastProperty.GetProperty(objectStateEntry.GetType(), "RequiresScalarChangeTracking").GetValue(objectStateEntry);
-            //					//var requiresComplexChangeTracking = (bool)FastProperty.GetProperty(objectStateEntry.GetType(), "RequiresComplexChangeTracking").GetValue(objectStateEntry);
-            //					dcMethod.Invoke(innerStateEntry, new object[] { false });
-            //					invoked = true;
-            //				}
-            //			}
-            //		}
-            //	}
-            //}
-            //finally
-            //{
-            //	if (!invoked) ctx.DetectChanges();
-            //}
-
-            #endregion
+            // EF Core can detect changes for a single entry.
+            entry.DetectChanges();
         }
 
-        private static bool PropIsModified(DbPropertyEntry prop, IDbContext ctx)
+        private static bool PropIsModified(PropertyEntry prop, IDbContext ctx)
         {
-            // INFO: "CurrentValue" cannot be used for entities in the Deleted state.
-            // INFO: "OriginalValues" cannot be used for entities in the Added state.
-            //return !AreEqual(prop.CurrentValue, prop.OriginalValue);
+            // INFO: under certain conditions IsModified returns true, even when values are equal
+            // (e.g. after setting the state to Modified), so compare values when change detection is off.
             return ctx.AutoDetectChangesEnabled
                 ? prop.IsModified
                 : !AreEqual(prop.CurrentValue, prop.OriginalValue);

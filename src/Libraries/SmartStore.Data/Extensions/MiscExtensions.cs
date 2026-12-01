@@ -1,4 +1,5 @@
-﻿using System.Linq;
+using System.Linq;
+using Microsoft.EntityFrameworkCore.Query.Internal;
 
 namespace SmartStore
 {
@@ -6,7 +7,7 @@ namespace SmartStore
     {
         public static bool IsEntityFrameworkProvider(this IQueryProvider provider)
         {
-            return provider.GetType().FullName == "System.Data.Objects.ELinq.ObjectQueryProvider";
+            return provider is EntityQueryProvider;
         }
     }
 }

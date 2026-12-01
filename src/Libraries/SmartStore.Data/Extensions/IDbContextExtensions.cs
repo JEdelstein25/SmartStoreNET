@@ -1,27 +1,21 @@
 using System;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
-using System.Data.SqlClient;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Text.RegularExpressions;
-using Microsoft.SqlServer.Management.Common;
-using Microsoft.SqlServer.Management.Smo;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using SmartStore.Core;
 using SmartStore.Core.Data;
-using SmartStore.Data;
 
 namespace SmartStore
 {
     public static class IDbContextExtensions
     {
+        private static readonly Regex _goSeparator = new Regex(@"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         /// <summary>
         /// Loads the database copy.
         /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="context">The context.</param>
-        /// <param name="currentCopy">The current copy.</param>
-        /// <returns></returns>
         public static T LoadDatabaseCopy<T>(this IDbContext context, T currentCopy) where T : BaseEntity
         {
             return InnerGetCopy(context, currentCopy, e => e.GetDatabaseValues());
@@ -30,26 +24,20 @@ namespace SmartStore
         /// <summary>
         /// Loads the original copy.
         /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="context">The context.</param>
-        /// <param name="currentCopy">The current copy.</param>
-        /// <returns></returns>
         public static T LoadOriginalCopy<T>(this IDbContext context, T currentCopy) where T : BaseEntity
         {
             return InnerGetCopy(context, currentCopy, e => e.OriginalValues);
         }
 
-        public static DbEntityEntry<T> GetEntry<T>(this IDbContext context, T entity) where T : BaseEntity
+        public static EntityEntry<T> GetEntry<T>(this IDbContext context, T entity) where T : BaseEntity
         {
-            var entry = CastOrThrow<DbContext>(context).Entry<T>(entity);
-            return entry;
+            return CastOrThrow(context).Entry(entity);
         }
 
         public static bool IsPropertyModified<T>(this IDbContext ctx, T entity, Expression<Func<T, object>> propertySelector)
             where T : BaseEntity
         {
-            object originalValue;
-            return TryGetModifiedProperty(ctx, entity, propertySelector, out originalValue);
+            return TryGetModifiedProperty(ctx, entity, propertySelector, out _);
         }
 
         public static bool TryGetModifiedProperty<T>(this IDbContext ctx, T entity, Expression<Func<T, object>> propertySelector, out object originalValue)
@@ -65,7 +53,6 @@ namespace SmartStore
         /// <summary>
         /// Executes the <c>DBCC SHRINKDATABASE(0)</c> command against the SQL Server (Express) database
         /// </summary>
-        /// <param name="context">The context</param>
         /// <returns><c>true</c>, when the operation completed successfully.</returns>
         public static bool ShrinkDatabase(this IDbContext context)
         {
@@ -83,96 +70,43 @@ namespace SmartStore
         }
 
         /// <summary>
-        /// Executes sql by using SQL-Server Management Objects which supports GO statements.
+        /// Executes a SQL script that may contain GO batch separators, one batch at a time.
         /// </summary>
+        /// <remarks>
+        /// EF6 ran SQL Server scripts through SQL Server Management Objects, which have no .NET 10 equivalent
+        /// that this library references; splitting on GO lines covers what the admin SQL console needs.
+        /// </remarks>
         public static int ExecuteSqlThroughSmo(this IDbContext ctx, string sql)
         {
             Guard.NotEmpty(sql, "sql");
 
-            int result = 0;
+            var result = 0;
 
-            try
+            foreach (var batch in _goSeparator.Split(sql).Where(x => x.HasValue() && x.Trim().Length > 0))
             {
-                bool isSqlServer = DataSettings.Current.IsSqlServer;
-
-                if (!isSqlServer)
-                {
-                    result = ctx.ExecuteSqlCommand(sql);
-                }
-                else
-                {
-                    using (var sqlConnection = new SqlConnection(ObjectContextBase.GetConnectionString()))
-                    {
-                        var serverConnection = new ServerConnection(sqlConnection);
-                        var server = new Server(serverConnection);
-
-                        result = server.ConnectionContext.ExecuteNonQuery(sql);
-                    }
-                }
+                result += ctx.ExecuteSqlCommand(batch);
             }
-            catch (Exception)
-            {
-                // remove the GO statements
-                sql = Regex.Replace(sql, @"\r{0,1}\n[Gg][Oo]\r{0,1}\n", "\n");
 
-                result = ctx.ExecuteSqlCommand(sql);
-            }
             return result;
         }
 
         #region Utils
 
-        private static bool IsInSaveOperation(this IDbContext context)
+        private static T InnerGetCopy<T>(IDbContext context, T currentCopy, Func<EntityEntry<T>, PropertyValues> func) where T : BaseEntity
         {
-            return (context as ObjectContextBase)?.IsInSaveOperation == true;
-        }
+            var dbContext = CastOrThrow(context);
 
-        private static T InnerGetCopy<T>(IDbContext context, T currentCopy, Func<DbEntityEntry<T>, DbPropertyValues> func) where T : BaseEntity
-        {
-            // Get the database context
-            var dbContext = CastOrThrow<DbContext>(context);
+            // Only tracked entities have original or database values.
+            var entry = dbContext.ChangeTracker.Entries<T>().FirstOrDefault(e => e.Entity == currentCopy);
 
-            // Get the entity tracking object
-            DbEntityEntry<T> entry = GetEntityOrDefault(currentCopy, dbContext);
-
-            // The output 
-            T output = null;
-
-            // Try and get the values
-            if (entry != null)
-            {
-                DbPropertyValues dbPropertyValues = func(entry);
-                if (dbPropertyValues != null)
-                {
-                    output = dbPropertyValues.ToObject() as T;
-                }
-            }
-
-            return output;
-        }
-
-        /// <summary>
-        /// Gets the entity or return null.
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="currentCopy">The current copy.</param>
-        /// <param name="dbContext">The db context.</param>
-        /// <returns></returns>
-        private static DbEntityEntry<T> GetEntityOrDefault<T>(T currentCopy, DbContext dbContext) where T : BaseEntity
-        {
-            return dbContext.ChangeTracker.Entries<T>().Where(e => e.Entity == currentCopy).FirstOrDefault();
+            return entry != null
+                ? func(entry)?.ToObject() as T
+                : null;
         }
 
         private static DbContext CastOrThrow(IDbContext context)
         {
-            return CastOrThrow<DbContext>(context);
-        }
-
-        private static T CastOrThrow<T>(IDbContext context) where T : DbContext
-        {
-            var dbContext = (context as T);
-
-            if (dbContext == null)
+            if (context is not DbContext dbContext)
             {
                 throw new InvalidOperationException("Context does not support operation.");
             }

@@ -2,62 +2,43 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.Common;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Proxies.Internal;
+using Microsoft.EntityFrameworkCore.Storage;
 using SmartStore.ComponentModel;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Data.Hooks;
 using SmartStore.Utilities;
-using EfState = System.Data.Entity.EntityState;
+using EfState = Microsoft.EntityFrameworkCore.EntityState;
+using EntityState = SmartStore.Core.Data.EntityState;
 
 namespace SmartStore.Data
 {
-    [DbConfigurationType(typeof(SmartDbConfiguration))]
-    public abstract partial class ObjectContextBase : DbContext, IDbContext
+    public abstract partial class ObjectContextBase : IDbContext
     {
-        private static bool? _isSqlServer2012OrHigher = null;
-        private static int? _commandTimeoutInSeconds = CommonHelper.GetAppSetting<int?>("sm:EfCommandTimeout");
+        private static readonly MethodInfo _sqlQueryEntityMethod = typeof(ObjectContextBase)
+            .GetMethod(nameof(SqlQueryEntity), BindingFlags.NonPublic | BindingFlags.Instance);
 
-        // Instance of the internal ObjectStateManager.TransactionManager
-        // required for detecting if EF performs change detection
-        private object _transactionManager;
+        private bool _isDetectingChanges;
 
         /// <summary>
-        /// Parameterless constructor for tooling support, e.g. EF Migrations.
+        /// The command timeout from the app setting <c>sm:EfCommandTimeout</c>, applied by the data providers.
         /// </summary>
-        protected ObjectContextBase()
-            : this(GetConnectionString(), null)
-        {
-        }
+        public static int? CommandTimeoutInSeconds { get; } = CommonHelper.GetAppSetting<int?>("sm:EfCommandTimeout");
 
-        protected ObjectContextBase(string nameOrConnectionString, string alias = null)
-            : base(nameOrConnectionString)
-        {
-            this.HooksEnabled = true;
-            this.AutoCommitEnabled = true;
-            this.Alias = null;
-            this.DbHookHandler = NullDbHookHandler.Instance;
-
-            if (_commandTimeoutInSeconds >= 0 && DataSettings.Current.IsSqlServer)
-            {
-                Database.CommandTimeout = _commandTimeoutInSeconds;
-            }
-        }
-
-        public bool HooksEnabled
-        {
-            get;
-            set;
-        }
+        public bool HooksEnabled { get; set; } = true;
 
         #region IDbContext members
 
         public virtual string CreateDatabaseScript()
         {
-            return ((IObjectContextAdapter)this).ObjectContext.CreateDatabaseScript();
+            return Database.GenerateCreateScript();
         }
 
         public new DbSet<TEntity> Set<TEntity>() where TEntity : BaseEntity
@@ -65,91 +46,37 @@ namespace SmartStore.Data
             return base.Set<TEntity>();
         }
 
-        private IEnumerable<DbParameter> ToParameters(params object[] parameters)
-        {
-            if (parameters == null || parameters.Length == 0)
-                return Enumerable.Empty<DbParameter>();
-
-            return parameters.Cast<DbParameter>();
-        }
-
+        /// <summary>
+        /// Executes a stored procedure that returns entities. <paramref name="commandText"/> is the procedure name;
+        /// the parameters must be <see cref="DbParameter"/> instances. SQL Server only.
+        /// </summary>
         public virtual IList<TEntity> ExecuteStoredProcedureList<TEntity>(string commandText, params object[] parameters) where TEntity : BaseEntity, new()
         {
-            // Add parameters to command
-            var commandText2 = commandText;
-            var dbParams = ToParameters(parameters);
-            bool firstParam = true;
-            bool hasOutputParams = false;
-            foreach (var p in dbParams)
+            if (!Database.IsSqlServer())
             {
-                commandText += firstParam ? " " : ", ";
+                throw new NotSupportedException("Stored procedures are only supported on SQL Server.");
+            }
+
+            var sql = "EXEC " + commandText;
+            var firstParam = true;
+
+            foreach (var p in (parameters ?? Array.Empty<object>()).Cast<DbParameter>())
+            {
+                sql += firstParam ? " " : ", ";
                 firstParam = false;
 
-                commandText += "@" + p.ParameterName;
+                sql += "@" + p.ParameterName;
                 if (p.Direction == ParameterDirection.InputOutput || p.Direction == ParameterDirection.Output)
                 {
-                    // output parameter
-                    hasOutputParams = true;
-                    commandText += " output";
+                    sql += " output";
                 }
             }
 
-
-            var isLegacyDb = !this.IsSqlServer2012OrHigher();
-            if (isLegacyDb && hasOutputParams)
-            {
-                // SQL Server 2008 or lower is not capable of handling 
-                // stored procedures with output parameters
-                return ExecuteStoredProcedureListLegacy<TEntity>(commandText2, dbParams);
-            }
-
-            var result = this.Database.SqlQuery<TEntity>(commandText, parameters).ToList();
-            if (!ForceNoTracking)
-            {
-                using (var scope = new DbContextScope(this, autoDetectChanges: false))
-                {
-                    for (int i = 0; i < result.Count; i++)
-                    {
-                        result[i] = Attach(result[i]);
-                    }
-                }
-            }
-            return result;
-        }
-
-        private IList<TEntity> ExecuteStoredProcedureListLegacy<TEntity>(string commandText, IEnumerable<DbParameter> parameters) where TEntity : BaseEntity, new()
-        {
-            var connection = this.Database.Connection;
-            // Don't close the connection after command execution
-
-            // open the connection for use
-            if (connection.State == ConnectionState.Closed)
-                connection.Open();
-
-            // create a command object
-            using (var cmd = connection.CreateCommand())
-            {
-                // command to execute
-                cmd.CommandText = commandText;
-                cmd.CommandType = CommandType.StoredProcedure;
-
-                // move parameters to command object
-                cmd.Parameters.AddRange(parameters.ToArray());
-
-                // database call
-                var reader = cmd.ExecuteReader();
-                var result = ((IObjectContextAdapter)(this)).ObjectContext.Translate<TEntity>(reader).ToList();
-                if (!ForceNoTracking)
-                {
-                    for (int i = 0; i < result.Count; i++)
-                    {
-                        result[i] = Attach(result[i]);
-                    }
-                }
-                // close up the reader, we're done saving results
-                reader.Close();
-                return result;
-            }
+            // A tracking query attaches the results, and like EF6's Attach returns an instance that is already tracked.
+            var query = Set<TEntity>().FromSqlRaw(sql, parameters ?? Array.Empty<object>());
+            return ForceNoTracking
+                ? query.AsNoTracking().ToList()
+                : query.ToList();
         }
 
         /// <summary>
@@ -164,33 +91,58 @@ namespace SmartStore.Data
         /// <returns>Result</returns>
         public IEnumerable<TElement> SqlQuery<TElement>(string sql, params object[] parameters)
         {
-            return this.Database.SqlQuery<TElement>(sql, parameters);
+            parameters ??= Array.Empty<object>();
+
+            // EF Core's SqlQuery rejects types with navigations, so entity types go through FromSql.
+            if (typeof(BaseEntity).IsAssignableFrom(typeof(TElement)) && Model.FindEntityType(typeof(TElement)) != null)
+            {
+                return (IEnumerable<TElement>)_sqlQueryEntityMethod.MakeGenericMethod(typeof(TElement)).Invoke(this, new object[] { sql, parameters });
+            }
+
+            // AsEnumerable: callers' LINQ operators (e.g. FirstOrDefault) must not be composed into the SQL.
+            return Database.SqlQueryRaw<TElement>(sql, parameters).AsEnumerable();
+        }
+
+        private IEnumerable<TEntity> SqlQueryEntity<TEntity>(string sql, object[] parameters) where TEntity : BaseEntity
+        {
+            return Set<TEntity>().FromSqlRaw(sql, parameters).AsNoTracking().AsEnumerable();
         }
 
         public int ExecuteSqlCommand(string sql, bool doNotEnsureTransaction = false, int? timeout = null, params object[] parameters)
         {
             Guard.NotEmpty(sql, "sql");
 
+            parameters ??= Array.Empty<object>();
+
             int? previousTimeout = null;
             if (timeout.HasValue)
             {
-                //store previous timeout
-                previousTimeout = ((IObjectContextAdapter)this).ObjectContext.CommandTimeout;
-                ((IObjectContextAdapter)this).ObjectContext.CommandTimeout = timeout;
+                previousTimeout = Database.GetCommandTimeout();
+                Database.SetCommandTimeout(timeout);
             }
 
-            var transactionalBehavior = doNotEnsureTransaction
-                ? TransactionalBehavior.DoNotEnsureTransaction
-                : TransactionalBehavior.EnsureTransaction;
-            var result = this.Database.ExecuteSqlCommand(transactionalBehavior, sql, parameters);
-
-            if (timeout.HasValue)
+            try
             {
-                // Set previous timeout back
-                ((IObjectContextAdapter)this).ObjectContext.CommandTimeout = previousTimeout;
-            }
+                // EF6's TransactionalBehavior.EnsureTransaction: run in a transaction unless one is active already.
+                if (doNotEnsureTransaction || Database.CurrentTransaction != null)
+                {
+                    return Database.ExecuteSqlRaw(sql, parameters);
+                }
 
-            return result;
+                using (var tx = Database.BeginTransaction())
+                {
+                    var result = Database.ExecuteSqlRaw(sql, parameters);
+                    tx.Commit();
+                    return result;
+                }
+            }
+            finally
+            {
+                if (timeout.HasValue)
+                {
+                    Database.SetCommandTimeout(previousTimeout);
+                }
+            }
         }
 
         public int? ExecuteSqlCommandSafe(string sql, bool doNotEnsureTransaction = false, int? timeout = null, params object[] parameters)
@@ -208,30 +160,9 @@ namespace SmartStore.Data
         /// <summary>
         /// Checks whether the underlying ORM mapper is currently in the process of detecting changes.
         /// </summary>
-        /// <returns></returns>
         public virtual bool IsDetectingChanges()
         {
-            if (_transactionManager == null && DataSettings.DatabaseIsInstalled())
-            {
-                var stateManager = ((IObjectContextAdapter)this).ObjectContext.ObjectStateManager;
-                if (stateManager != null)
-                {
-                    // Get the internal TransactionManager property instance from ObjectStateManager
-                    _transactionManager = FastProperty.GetProperty(stateManager.GetType(), "TransactionManager")?.GetValue(stateManager);
-                }
-            }
-
-            if (_transactionManager != null)
-            {
-                // Get the "IsDetectChanges" property of the internal TransactionManager
-                var prop = FastProperty.GetProperty(_transactionManager.GetType(), "IsDetectChanges");
-                if (prop != null)
-                {
-                    return (bool)prop.GetValue(_transactionManager);
-                }
-            }
-
-            return false;
+            return _isDetectingChanges;
         }
 
         public void DetectChanges()
@@ -274,37 +205,44 @@ namespace SmartStore.Data
         // performance on bulk inserts
         public bool AutoDetectChangesEnabled
         {
-            get => this.Configuration.AutoDetectChangesEnabled;
-            set => this.Configuration.AutoDetectChangesEnabled = value;
+            get => this.ChangeTracker.AutoDetectChangesEnabled;
+            set => this.ChangeTracker.AutoDetectChangesEnabled = value;
         }
 
-        // performance on bulk inserts
-        public bool ValidateOnSaveEnabled
-        {
-            get => this.Configuration.ValidateOnSaveEnabled;
-            set => this.Configuration.ValidateOnSaveEnabled = value;
-        }
+        /// <summary>
+        /// EF Core does not validate entities on save; the flag is kept for API compatibility only.
+        /// </summary>
+        public bool ValidateOnSaveEnabled { get; set; } = true;
 
-        public bool ProxyCreationEnabled
-        {
-            get => this.Configuration.ProxyCreationEnabled;
-            set => this.Configuration.ProxyCreationEnabled = value;
-        }
+        /// <summary>
+        /// Whether <see cref="EfRepository{T}.Create"/> creates lazy-loading proxies.
+        /// Queries always return proxies when the options use lazy-loading proxies; EF Core cannot switch that per context.
+        /// </summary>
+        public bool ProxyCreationEnabled { get; set; } = true;
 
         public bool LazyLoadingEnabled
         {
-            get => this.Configuration.LazyLoadingEnabled;
-            set => this.Configuration.LazyLoadingEnabled = value;
+            get => this.ChangeTracker.LazyLoadingEnabled;
+            set => this.ChangeTracker.LazyLoadingEnabled = value;
         }
 
         public bool ForceNoTracking { get; set; }
 
-        public bool AutoCommitEnabled { get; set; }
+        public bool AutoCommitEnabled { get; set; } = true;
+
+        /// <summary>
+        /// Whether the options use lazy-loading proxies (UseLazyLoadingProxies).
+        /// </summary>
+        internal bool ProxiesConfigured
+            => this.GetService<IDbContextOptions>().FindExtension<ProxiesOptionsExtension>()?.UseLazyLoadingProxies == true;
 
         public ITransaction BeginTransaction(IsolationLevel isolationLevel = IsolationLevel.Unspecified)
         {
-            var dbContextTransaction = this.Database.BeginTransaction(isolationLevel);
-            return new DbContextTransactionWrapper(dbContextTransaction);
+            var tx = isolationLevel == IsolationLevel.Unspecified
+                ? Database.BeginTransaction()
+                : Database.BeginTransaction(isolationLevel);
+
+            return new DbContextTransactionWrapper(tx);
         }
 
         public void UseTransaction(DbTransaction transaction)
@@ -315,7 +253,7 @@ namespace SmartStore.Data
         private IEnumerable<IMergedData> GetMergeableEntitiesFromChangeTracker()
         {
             return base.ChangeTracker.Entries()
-                .Where(x => x.State > EfState.Detached)
+                .Where(x => x.State != EfState.Detached)
                 .Select(x => x.Entity)
                 .OfType<IMergedData>();
         }
@@ -328,7 +266,6 @@ namespace SmartStore.Data
         /// Resolves the connection string from the <c>Settings.txt</c> file
         /// </summary>
         /// <returns>The connection string</returns>
-        /// <remarks>This helper is called from parameterless DbContext constructors which are required for EF tooling support or during installation.</remarks>
         public static string GetConnectionString()
         {
             if (DataSettings.Current.IsValid())
@@ -336,32 +273,10 @@ namespace SmartStore.Data
                 return DataSettings.Current.DataConnectionString;
             }
 
-            throw Error.Application("A connection string could not be resolved for the parameterless constructor of the derived DbContext. Either the database is not installed, or the file 'Settings.txt' does not exist or contains invalid content.");
+            throw Error.Application("A connection string could not be resolved. Either the database is not installed, or the file 'Settings.txt' does not exist or contains invalid content.");
         }
 
-        protected internal bool IsSqlServer2012OrHigher()
-        {
-            if (!_isSqlServer2012OrHigher.HasValue)
-            {
-                try
-                {
-                    // TODO: actually we should cache this value by connection (string).
-                    // But fact is: it's quite unlikely that multiple DB versions are used within a single application scope.
-                    var info = this.GetSqlServerInfo();
-                    string productVersion = info.ProductVersion;
-                    int version = productVersion.Split(new char[] { '.' })[0].ToInt();
-                    _isSqlServer2012OrHigher = version >= 11;
-                }
-                catch
-                {
-                    _isSqlServer2012OrHigher = false;
-                }
-            }
-
-            return _isSqlServer2012OrHigher.Value;
-        }
-
-        public TEntity Attach<TEntity>(TEntity entity) where TEntity : BaseEntity
+        public new TEntity Attach<TEntity>(TEntity entity) where TEntity : BaseEntity
         {
             var dbSet = Set<TEntity>();
             var alreadyAttached = dbSet.Local.FirstOrDefault(x => x.Id == entity.Id);
@@ -417,9 +332,9 @@ namespace SmartStore.Data
                 return numDetached;
             }
 
-            bool Match(DbEntityEntry<BaseEntity> entry)
+            bool Match(EntityEntry<BaseEntity> entry)
             {
-                if (entry.State > EfState.Detached && predicate(entry.Entity))
+                if (entry.State != EfState.Detached && predicate(entry.Entity))
                 {
                     return unchangedEntitiesOnly
                         ? entry.State == EfState.Unchanged
@@ -439,7 +354,7 @@ namespace SmartStore.Data
             return DetachInternal(this.Entry(obj), objSet, deep);
         }
 
-        internal int DetachInternal(DbEntityEntry<BaseEntity> entry, ISet<BaseEntity> objSet, bool deep)
+        internal int DetachInternal(EntityEntry<BaseEntity> entry, ISet<BaseEntity> objSet, bool deep)
         {
             var obj = entry.Entity;
             int numDetached = 0;
@@ -478,17 +393,17 @@ namespace SmartStore.Data
             return numDetached;
         }
 
-        public void ChangeState<TEntity>(TEntity entity, EfState requestedState) where TEntity : BaseEntity
+        public void ChangeState<TEntity>(TEntity entity, EntityState requestedState) where TEntity : BaseEntity
         {
-            //Console.WriteLine("ChangeState ORIGINAL");
             var entry = this.Entry(entity);
+            var efState = requestedState.ToEfState();
 
-            if (entry.State != requestedState)
+            if (entry.State != efState)
             {
                 // Only change state when requested state differs,
                 // because EF internally sets all properties to modified
                 // if necessary, even when requested state equals current state.
-                entry.State = requestedState;
+                entry.State = efState;
             }
         }
 
@@ -503,9 +418,9 @@ namespace SmartStore.Data
 
         private class DbContextTransactionWrapper : ITransaction
         {
-            private readonly DbContextTransaction _tx;
+            private readonly IDbContextTransaction _tx;
 
-            public DbContextTransactionWrapper(DbContextTransaction tx)
+            public DbContextTransactionWrapper(IDbContextTransaction tx)
             {
                 Guard.NotNull(tx, nameof(tx));
 
@@ -519,7 +434,7 @@ namespace SmartStore.Data
 
             public void Rollback()
             {
-                if (_tx.UnderlyingTransaction.Connection != null)
+                if (_tx.GetDbTransaction().Connection != null)
                     _tx.Rollback();
             }
 

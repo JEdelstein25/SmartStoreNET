@@ -1,4 +1,5 @@
-﻿using System.Data.Entity.Infrastructure;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 
 namespace SmartStore.Data
@@ -6,10 +7,14 @@ namespace SmartStore.Data
     public interface IEfDataProvider : IDataProvider
     {
         /// <summary>
-        /// Get connection factory
+        /// Configures a context for this provider: connection, command timeout and lazy-loading proxies.
+        /// Replaces EF6's SmartDbConfiguration and connection factory.
         /// </summary>
-        /// <returns>Connection factory</returns>
-        IDbConnectionFactory GetConnectionFactory();
+        void ConfigureDbContext(DbContextOptionsBuilder builder, string connectionString);
 
+        /// <summary>
+        /// Creates an unopened connection of this provider.
+        /// </summary>
+        DbConnection CreateConnection(string connectionString);
     }
 }
