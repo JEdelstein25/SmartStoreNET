@@ -102,13 +102,12 @@ namespace SmartStore.Services.Catalog
                 grouping = true;
             }
 
+            // Removes the duplicates the joins above produce. EF Core cannot order or select from the former
+            // "group m by m.Id select mGroup.FirstOrDefault()", so filter by the matching ids instead.
             if (grouping)
             {
-                query =
-                    from m in query
-                    group m by m.Id into mGroup
-                    orderby mGroup.Key
-                    select mGroup.FirstOrDefault();
+                var matchingIds = query.Select(x => x.Id);
+                query = _manufacturerRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             return query;
