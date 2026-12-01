@@ -23,6 +23,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Bundling/ViewBundleTests checks the bundles SmartStore.Web registers. A reference to SmartStore.Web would make the
+      storefront and Admin controllers application parts of every test host here, so only this file is compiled in.
+    -->
+    <Compile Include="..\..\Presentation\SmartStore.Web\Infrastructure\DefaultBundles.cs" Link="Bundling\DefaultBundles.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="Theming/App/**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Plugins/App/**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="UI/App/**" CopyToOutputDirectory="PreserveNewest" />

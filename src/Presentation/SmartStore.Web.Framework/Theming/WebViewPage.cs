@@ -84,6 +84,20 @@ namespace SmartStore.Web.Framework.Theming
             base.Write((object)value);
         }
 
+        // C# drops base-class overloads when one declared here applies, and string converts implicitly to LocalizedString,
+        // so without these @someString (and a dynamic @item) would bind to Write(LocalizedString) and go out unencoded.
+        // They must be declared here (new, not override) to stay in overload resolution.
+
+        public new void Write(string value)
+        {
+            base.Write(value);
+        }
+
+        public new void Write(object value)
+        {
+            base.Write(value);
+        }
+
         public ICommonServices CommonServices => _helper.Services;
 
         public IWorkContext WorkContext => _helper.Services.WorkContext;

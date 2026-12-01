@@ -26,6 +26,8 @@
     <!-- Not part of the shared framework, so they ship in the plugin folder (see CopyPluginPackages). -->
     <PackageReference Include="Microsoft.AspNetCore.OData" Version="9.5.0" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="10.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="10.3.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="10.3.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -37,8 +39,7 @@
 
   <!--
     Not ported yet; each task re-includes its files:
-    #132, #133 the OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #134 the store, localization, directory and content ones),
-    #135 Swagger, #136 the admin configuration page.
+    #132, #133 the OData and API controllers (and the order PDF helper; #131 ported the catalog controllers, #134 the store, localization, directory and content ones).
   -->
   <ItemGroup>
     <Compile Remove="Controllers/OData/AddressesController.cs" />
@@ -59,7 +60,6 @@
     <Compile Remove="Controllers/OData/ShipmentsController.cs" />
     <Compile Remove="Controllers/OData/ShippingMethodsController.cs" />
     <Compile Remove="Controllers/Api/**" />
-    <Compile Remove="Services/Swagger/**" />
     <Compile Remove="Services/WebApiPdfHelper.cs" />
     <Compile Remove="Models/Api/**" />
   </ItemGroup>
@@ -79,7 +79,7 @@
     so copy only the assemblies of the packages above and of their dependencies that the host does not ship.
   -->
   <PropertyGroup>
-    <PluginPackageIds>;Microsoft.AspNetCore.OData;Microsoft.OData.Core;Microsoft.OData.Edm;Microsoft.OData.ModelBuilder;Microsoft.Spatial;Microsoft.AspNetCore.Mvc.NewtonsoftJson;Microsoft.AspNetCore.JsonPatch;Newtonsoft.Json.Bson;</PluginPackageIds>
+    <PluginPackageIds>;Microsoft.AspNetCore.OData;Microsoft.OData.Core;Microsoft.OData.Edm;Microsoft.OData.ModelBuilder;Microsoft.Spatial;Microsoft.AspNetCore.Mvc.NewtonsoftJson;Microsoft.AspNetCore.JsonPatch;Newtonsoft.Json.Bson;Swashbuckle.AspNetCore.Swagger;Swashbuckle.AspNetCore.SwaggerGen;Swashbuckle.AspNetCore.SwaggerUI;Microsoft.OpenApi;</PluginPackageIds>
   </PropertyGroup>
 
   <Target Name="CopyPluginPackages" AfterTargets="Build">
