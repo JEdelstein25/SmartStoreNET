@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Collections;
 using SmartStore.Core.Logging;
 using SmartStore.Services;
@@ -90,7 +90,7 @@ namespace SmartStore.Web.Framework.UI
         {
         }
 
-        public virtual TreeNode<MenuItem> ResolveCurrentNode(ControllerContext context)
+        public virtual TreeNode<MenuItem> ResolveCurrentNode(ActionContext context)
         {
             if (!_currentNodeResolved)
             {
@@ -147,7 +147,7 @@ namespace SmartStore.Web.Framework.UI
             return _providers.Contains(provider);
         }
 
-        protected virtual T GetRequestValue<T>(ControllerContext context, string name)
+        protected virtual T GetRequestValue<T>(ActionContext context, string name)
         {
             Guard.NotNull(context, nameof(context));
             Guard.NotEmpty(name, nameof(name));
@@ -155,10 +155,14 @@ namespace SmartStore.Web.Framework.UI
             var value = context.RouteData?.Values[name]?.ToString();
             if (value.IsEmpty())
             {
-                value = context.HttpContext?.Request?.Form?.GetValues(name)?.FirstOrDefault();
-                if (value.IsEmpty())
+                var request = context.HttpContext?.Request;
+                if (request != null)
                 {
-                    value = context.HttpContext?.Request?.QueryString?.GetValues(name)?.FirstOrDefault();
+                    value = request.HasFormContentType ? request.Form[name].FirstOrDefault() : null;
+                    if (value.IsEmpty())
+                    {
+                        value = request.Query[name].FirstOrDefault();
+                    }
                 }
             }
 

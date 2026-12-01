@@ -29,6 +29,7 @@ namespace SmartStore.Web.Framework.Theming
         internal const string NotificationsKey = "sm.notifications.all";
 
         private bool _initialized;
+        private ActionContext _actionContext;
         private ViewContext _viewContext;
         private ExpandoObject _themeVars;
         private ICollection<NotifyEntry> _internalNotifications;
@@ -58,18 +59,23 @@ namespace SmartStore.Web.Framework.Theming
         public IUrlHelper UrlHelper { get; set; }
 
         /// <summary>
-        /// Initializes the helper with the view context of the first page rendered in the request.
-        /// The helper is shared by every view of the request, which all render for the same action
-        /// (ASP.NET Core has no child actions), so the first context stands for the whole page.
+        /// Initializes the helper with the context of the request's main action: the first action or view context it gets,
+        /// such as the one of <see cref="UI.MenuActionFilter"/> or of the first page rendered. Views of child actions render later
+        /// and do not change it. Notifications come from the first view context.
         /// </summary>
-        public void Initialize(ViewContext viewContext)
+        public void Initialize(ActionContext actionContext)
         {
             if (!_initialized)
             {
-                _viewContext = viewContext;
-                UrlHelper ??= new UrlHelper(viewContext);
+                _actionContext = actionContext;
+                UrlHelper ??= new UrlHelper(actionContext);
                 IdentifyPage();
                 _initialized = true;
+            }
+
+            if (_viewContext == null && actionContext is ViewContext viewContext)
+            {
+                _viewContext = viewContext;
             }
         }
 
@@ -79,7 +85,7 @@ namespace SmartStore.Web.Framework.Theming
 
         private void IdentifyPage()
         {
-            var routeData = _viewContext.RouteData;
+            var routeData = _actionContext.RouteData;
             var controllerName = routeData.GetRequiredString("controller").ToLowerInvariant();
             var actionName = routeData.GetRequiredString("action").ToLowerInvariant();
 
@@ -128,8 +134,8 @@ namespace SmartStore.Web.Framework.Theming
             {
                 if (!_isHomePage.HasValue)
                 {
-                    var routeData = _viewContext.RouteData;
-                    var response = _viewContext.HttpContext.Response;
+                    var routeData = _actionContext.RouteData;
+                    var response = _actionContext.HttpContext.Response;
                     _isHomePage = response.StatusCode != 404 &&
                         routeData.GetRequiredString("controller").IsCaseInsensitiveEqual("Home") &&
                         routeData.GetRequiredString("action").IsCaseInsensitiveEqual("Index");
@@ -211,7 +217,7 @@ namespace SmartStore.Web.Framework.Theming
                 string key = NotificationsKey;
                 ICollection<NotifyEntry> entries;
 
-                var tempData = _viewContext.TempData;
+                var tempData = _viewContext?.TempData;
                 if (tempData != null && tempData.ContainsKey(key))
                 {
                     entries = tempData[key] as ICollection<NotifyEntry>;
@@ -221,8 +227,8 @@ namespace SmartStore.Web.Framework.Theming
                     }
                 }
 
-                var viewData = _viewContext.ViewData;
-                if (viewData.ContainsKey(key))
+                var viewData = _viewContext?.ViewData;
+                if (viewData != null && viewData.ContainsKey(key))
                 {
                     entries = viewData[key] as ICollection<NotifyEntry>;
                     if (entries != null)
@@ -257,7 +263,7 @@ namespace SmartStore.Web.Framework.Theming
                     }
                     else
                     {
-                        var repo = new ThemeVarsRepository(ThemeVariablesService, Services.Cache, _viewContext?.HttpContext);
+                        var repo = new ThemeVarsRepository(ThemeVariablesService, Services.Cache, _actionContext?.HttpContext);
                         _themeVars = repo.GetRawVariables(themeManifest.ThemeName, storeContext.CurrentStore.Id);
                     }
                 }

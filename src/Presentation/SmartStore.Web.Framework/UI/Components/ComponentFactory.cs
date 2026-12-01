@@ -75,7 +75,10 @@ namespace SmartStore.Web.Framework.UI
             return new FileUploaderBuilder<TModel>(new FileUploader(Services.GetService<Localizer>()), this.HtmlHelper);
         }
 
-        // Menu(): the menu builder renders the menu as a view component (#157).
+        public virtual MenuBuilder<TModel> Menu()
+        {
+            return new MenuBuilder<TModel>(new Menu(), this.HtmlHelper).WithRenderer(new MenuRenderer());
+        }
 
         #endregion
     }

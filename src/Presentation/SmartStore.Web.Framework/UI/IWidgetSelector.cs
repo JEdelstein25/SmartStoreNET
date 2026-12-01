@@ -4,6 +4,6 @@ namespace SmartStore.Web.Framework.UI
 {
     public interface IWidgetSelector
     {
-        IEnumerable<WidgetRouteInfo> GetWidgets(string widgetZone, object model);
+        IEnumerable<WidgetInfo> GetWidgets(string widgetZone, object model);
     }
 }

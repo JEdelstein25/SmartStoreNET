@@ -1,10 +1,11 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using SmartStore.Core;
 
 namespace SmartStore.Web.Framework.UI
 {
     public class MenuBuilder<TModel> : ComponentBuilder<Menu, MenuBuilder<TModel>, TModel>
     {
-        public MenuBuilder(Menu component, HtmlHelper<TModel> htmlHelper)
+        public MenuBuilder(Menu component, IHtmlHelper<TModel> htmlHelper)
             : base(component, htmlHelper)
         {
         }

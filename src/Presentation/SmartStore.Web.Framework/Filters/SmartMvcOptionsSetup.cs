@@ -11,6 +11,7 @@ using SmartStore.Core.Data;
 using SmartStore.Core.Events;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Localization;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -43,8 +44,9 @@ namespace SmartStore.Web.Framework.Filters
                 // As MVC 5: exception filter for SmartController, and its OnActionExecuted runs first (innermost).
                 .Add<SmartController, HandleExceptionFilter>(int.MaxValue)
                 .Add<SmartController, SetWorkingCultureAttribute>(2)
-                .Add<PublicControllerBase, CookieConsentFilter>();
-            // #157: .Add<SmartController, MenuActionFilter>().Add<SmartController, MenuResultFilter>() (UI/Menus).
+                .Add<PublicControllerBase, CookieConsentFilter>()
+                .Add<SmartController, MenuActionFilter>()
+                .Add<SmartController, MenuResultFilter>();
 
             // Filters that registrars, mostly plugins', registered with AsActionFilterFor/AsResultFilterFor. Read from the built
             // container, so registrars that run after the framework's are included.

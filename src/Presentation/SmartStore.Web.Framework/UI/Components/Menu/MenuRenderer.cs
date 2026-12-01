@@ -1,57 +1,21 @@
-﻿using System.Web.Mvc.Html;
-using System.Web.UI;
+using System.Text.Encodings.Web;
 
 namespace SmartStore.Web.Framework.UI
 {
+    /// <summary>
+    /// Renders a menu by running its template action (by default <c>MenuController.Menu</c>) as a child action.
+    /// </summary>
     public class MenuRenderer : ComponentRenderer<Menu>
     {
         protected override void WriteHtmlCore(HtmlTextWriter writer)
         {
             var route = Component.Route;
 
-            if (route != null)
-            {
-                HtmlHelper.RenderAction(route.Action, route.Controller, route.RouteValues);
-            }
-            else
-            {
-                HtmlHelper.RenderAction("Menu", "Menu", new
-                {
-                    area = "",
-                    name = Component.Name,
-                    template = Component.Template
-                });
-            }
-        }
+            var content = route != null
+                ? HtmlHelper.Action(route.Action, route.Controller, route.RouteValues)
+                : HtmlHelper.Action("Menu", "Menu", new { area = "", name = Component.Name, template = Component.Template });
 
-        public override void Render()
-        {
-            var c = Component;
-            var route = c.Route;
-
-            if (route != null)
-            {
-                HtmlHelper.RenderAction(route.Action, route.Controller, route.RouteValues);
-            }
-            else
-            {
-                HtmlHelper.RenderAction("Menu", "Menu", new { area = "", name = c.Name, template = c.Template });
-            }
-        }
-
-        public override string ToHtmlString()
-        {
-            var c = Component;
-            var route = c.Route;
-
-            if (route != null)
-            {
-                return HtmlHelper.Action(route.Action, route.Controller, route.RouteValues).ToHtmlString();
-            }
-            else
-            {
-                return HtmlHelper.Action("Menu", "Menu", new { area = "", name = c.Name, template = c.Template }).ToHtmlString();
-            }
+            content.WriteTo(writer, HtmlEncoder.Default);
         }
     }
 }

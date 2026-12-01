@@ -14,13 +14,6 @@
     <Compile Remove="Extensions/TelerikExtensions.cs" />
     <!-- Telerik localization: grid (#120). -->
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
-    <!-- UI: menus, widgets and the menu publisher as view components (#157). -->
-    <Compile Remove="UI/Menus/**" />
-    <Compile Remove="UI/WidgetProvider.cs" />
-    <Compile Remove="UI/Components/Menu/MenuBuilder.cs" />
-    <Compile Remove="UI/Components/Menu/MenuExtensions.cs" />
-    <Compile Remove="UI/Components/Menu/MenuPublisher.cs" />
-    <Compile Remove="UI/Components/Menu/MenuRenderer.cs" />
     <!-- Web API hosting: section #22. -->
     <Compile Remove="WebApi/OData/**" />
     <Compile Remove="WebApi/Configuration/**" />

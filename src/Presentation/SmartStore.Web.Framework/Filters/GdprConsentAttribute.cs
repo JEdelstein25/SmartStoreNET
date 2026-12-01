@@ -7,6 +7,7 @@ using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Logging;
 using SmartStore.Services;
 using SmartStore.Services.Common;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -78,20 +79,19 @@ namespace SmartStore.Web.Framework.Filters
             if (!result.IsHtmlViewResult())
                 return;
 
-            // #157 (IWidgetProvider, UI/): register the consent widgets.
-            // var widgetProvider = services.GetRequiredService<IWidgetProvider>();
-            //
-            // widgetProvider.RegisterAction(
-            //     new[] { "gdpr_consent" },
-            //     "GdprConsent",
-            //     "Common",
-            //     new { area = "", isSmall = false });
-            //
-            // widgetProvider.RegisterAction(
-            //     new[] { "gdpr_consent_small" },
-            //     "GdprConsent",
-            //     "Common",
-            //     new { area = "", isSmall = true });
+            var widgetProvider = services.GetRequiredService<IWidgetProvider>();
+
+            widgetProvider.RegisterAction(
+                new[] { "gdpr_consent" },
+                "GdprConsent",
+                "Common",
+                new { area = "", isSmall = false });
+
+            widgetProvider.RegisterAction(
+                new[] { "gdpr_consent_small" },
+                "GdprConsent",
+                "Common",
+                new { area = "", isSmall = true });
 
             filterContext.HttpContext.Items["GdprConsentRendered"] = true;
         }
