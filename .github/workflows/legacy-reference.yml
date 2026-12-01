@@ -1,0 +1,174 @@
+# Builds and runs the legacy app (.NET Framework 4.7.2, MVC 5, EF6, IIS) from the commit
+# before the migration began, runs its tests, installs a reference shop on SQL Server and
+# publishes it as a database backup (.bak) plus baseline HTTP responses, so the new app can
+# be compared with the legacy one on the same data. Restore the backup in an orb with
+# `.agents/restore-reference-db SmartStore.bak`. Sign-ins are in tools/legacy/reference-shop.env.
+name: Legacy reference
+
+on:
+  workflow_dispatch:
+    inputs:
+      legacy_ref:
+        description: 'Commit of the legacy app to build (default: the last commit before the migration)'
+        default: b6520754a3793da1bd4157589459b6cac7f2ef8c
+  push:
+    # Tag a commit of this branch, such as legacy-reference-1, to publish a reference build.
+    tags: ['legacy-reference-*']
+  pull_request:
+    paths:
+      - .github/workflows/legacy-reference.yml
+      - tools/legacy/**
+
+env:
+  LEGACY_REF: ${{ inputs.legacy_ref || 'b6520754a3793da1bd4157589459b6cac7f2ef8c' }}
+  SQL_INSTANCE: .\SQLEXPRESS
+  DB_NAME: SmartStore
+  SHOP_URL: http://localhost:8080
+
+jobs:
+  reference:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the workflow tools
+        uses: actions/checkout@v4
+        with:
+          path: tools-src
+
+      - name: Check out the legacy app
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LEGACY_REF }}
+          path: legacy
+
+      - name: Install SQL Server Express
+        run: |
+          choco install sql-server-express -y --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -Query 'SELECT @@VERSION AS Version' | Format-List
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Restore NuGet packages
+        working-directory: legacy
+        run: nuget restore src\SmartStoreNET.sln -NonInteractive
+
+      - name: Build the legacy solution
+        working-directory: legacy
+        run: msbuild src\SmartStoreNET.sln /m /v:minimal /p:Configuration=Release /p:Platform="Any CPU"
+
+      - name: Run the legacy tests
+        id: tests
+        continue-on-error: true
+        working-directory: legacy
+        run: |
+          $assemblies = Get-ChildItem src\Tests\*\bin\Release\*.Tests.dll | ForEach-Object FullName
+          $assemblies
+          & lib\nunit\nunit-console.exe $assemblies /xml:$env:GITHUB_WORKSPACE\legacy-test-results.xml /nologo /noshadow
+          $code = $LASTEXITCODE
+          [xml]$r = Get-Content $env:GITHUB_WORKSPACE\legacy-test-results.xml
+          $s = $r.'test-results'
+          "### Legacy tests`n`ntotal $($s.total), failures $($s.failures), errors $($s.errors), not run $($s.'not-run'), ignored $($s.ignored)" >> $env:GITHUB_STEP_SUMMARY
+          exit $code
+
+      - name: Start the legacy app in IIS Express
+        run: |
+          $iis = "${env:ProgramFiles}\IIS Express\iisexpress.exe"
+          if (-not (Test-Path $iis)) {
+            choco install iisexpress -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          tools-src\tools\legacy\start-legacy-app.ps1 -SitePath legacy\src\Presentation\SmartStore.Web -Port 8080
+
+      - name: Install the shop with sample data
+        timeout-minutes: 30
+        run: |
+          Get-Content tools-src\tools\legacy\reference-shop.env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { Set-Item "env:$($Matches[1])" $Matches[2] }
+          $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          Invoke-WebRequest "$env:SHOP_URL/install" -WebSession $session | Out-Null
+          $form = @{
+            AdminEmail = $env:REFERENCE_ADMIN_EMAIL; AdminPassword = $env:REFERENCE_ADMIN_PASSWORD; ConfirmPassword = $env:REFERENCE_ADMIN_PASSWORD
+            DataProvider = 'sqlserver'; SqlConnectionInfo = 'sqlconnectioninfo_raw'
+            DatabaseConnectionString = "Data Source=$env:SQL_INSTANCE;Initial Catalog=$env:DB_NAME;Integrated Security=True;MultipleActiveResultSets=True"
+            SqlServerCreateDatabase = 'true'; SqlAuthenticationType = 'windowsauthentication'
+            InstallSampleData = 'true'; PrimaryLanguage = 'en-US'; MediaStorage = 'db'
+          }
+          $r = Invoke-RestMethod "$env:SHOP_URL/install/install" -Method Post -Body $form -WebSession $session -TimeoutSec 1800
+          $r | ConvertTo-Json -Depth 4
+          if (-not $r.Success) { throw "Installation failed: $($r.Errors -join '; ')" }
+          Invoke-WebRequest "$env:SHOP_URL/install/finalize" -Method Post -Body @{ restart = 'true' } -WebSession $session | Out-Null
+          tools-src\tools\legacy\start-legacy-app.ps1 -Stop
+
+      - name: Install the Web API plugin and create the plugin tables
+        timeout-minutes: 30
+        run: |
+          tools-src\tools\legacy\start-legacy-app.ps1 -SitePath legacy\src\Presentation\SmartStore.Web -Port 8080
+          tools-src\tools\legacy\prepare-plugins.ps1 -BaseUrl $env:SHOP_URL
+          tools-src\tools\legacy\start-legacy-app.ps1 -Stop
+          $missing = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query "SELECT t.Name FROM (VALUES ('TaxRate'), ('ShippingByTotal'), ('ShippingByWeight'), ('GoogleProduct')) t(Name) WHERE OBJECT_ID(t.Name) IS NULL"
+          if ($missing) { throw "Plugin tables missing: $($missing.Name -join ', ')" }
+
+      - name: Add synthetic customers, orders and plugin rates
+        run: |
+          Get-Content tools-src\tools\legacy\reference-shop.env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { Set-Item "env:$($Matches[1])" $Matches[2] }
+          Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -QueryTimeout 600 `
+            -InputFile tools-src\tools\legacy\generate-reference-data.sql `
+            -Variable "CustomerPassword=$env:REFERENCE_CUSTOMER_PASSWORD", "ApiPublicKey=$env:REFERENCE_API_PUBLIC_KEY", "ApiSecretKey=$env:REFERENCE_API_SECRET_KEY", "AdminEmail=$env:REFERENCE_ADMIN_EMAIL" |
+            Tee-Object -Variable counts | Format-List
+          "### Reference data`n`n$($counts | Format-List | Out-String)" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Back up the database
+        run: |
+          $dir = (Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -Query "SELECT CAST(SERVERPROPERTY('InstanceDefaultBackupPath') AS nvarchar(400)) AS Dir").Dir
+          $bak = Join-Path $dir "$env:DB_NAME.bak"
+          Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -QueryTimeout 600 -Query "BACKUP DATABASE [$env:DB_NAME] TO DISK = N'$bak' WITH COPY_ONLY, INIT, FORMAT, CHECKSUM"
+          New-Item -ItemType Directory -Force reference | Out-Null
+          Copy-Item $bak reference\SmartStore.bak
+          $version = (Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -Query "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)) AS V").V
+          @"
+          Reference database of the legacy SmartStoreNET app.
+          Legacy commit: $env:LEGACY_REF
+          Workflow commit: $env:GITHUB_SHA
+          SQL Server: $version (Express)
+          Database: $env:DB_NAME (installer sample data, media in the database, plus tools/legacy/generate-reference-data.sql)
+          Sign-ins: tools/legacy/reference-shop.env
+          Restore in an orb: .agents/restore-reference-db SmartStore.bak
+          "@ | Set-Content reference\README.txt
+          Get-ChildItem reference
+
+      - name: Record baseline responses
+        run: |
+          tools-src\tools\legacy\start-legacy-app.ps1 -SitePath legacy\src\Presentation\SmartStore.Web -Port 8080
+          $q = "SELECT TOP 1 p.Id, u.Slug FROM Product p JOIN UrlRecord u ON u.EntityId = p.Id AND u.EntityName = 'Product' AND u.IsActive = 1 AND u.LanguageId = 0 WHERE p.Published = 1 AND p.Deleted = 0 AND p.ProductTypeId = 5 AND p.Price > 0 ORDER BY p.Id"
+          $product = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query $q
+          $category = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query "SELECT TOP 1 u.Slug FROM Category c JOIN UrlRecord u ON u.EntityId = c.Id AND u.EntityName = 'Category' AND u.IsActive = 1 AND u.LanguageId = 0 WHERE c.Published = 1 AND c.Deleted = 0 ORDER BY c.Id"
+          tools-src\tools\legacy\record-baseline.ps1 -BaseUrl $env:SHOP_URL -OutDir baseline -ProductSlug $product.Slug -ProductId $product.Id -CategorySlug $category.Slug
+
+      - name: Collect app logs
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force logs | Out-Null
+          Copy-Item -Recurse -ErrorAction SilentlyContinue legacy\src\Presentation\SmartStore.Web\App_Data\Logs logs\app
+          Copy-Item -ErrorAction SilentlyContinue $env:RUNNER_TEMP\iisexpress*.log logs\
+          Copy-Item -ErrorAction SilentlyContinue legacy-test-results.xml logs\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy-reference-db
+          path: reference/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy-baseline-responses
+          path: baseline/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-logs
+          path: logs/
