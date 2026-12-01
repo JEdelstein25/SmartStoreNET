@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Forums;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Security;
@@ -233,7 +233,7 @@ namespace SmartStore.Admin.Controllers
 
                 NotifySuccess(_services.Localization.GetResource("Admin.ContentManagement.Forums.Forum.Updated"));
 
-                return continueEditing ? RedirectToAction("EditForum", forum.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("EditForum", new { id = forum.Id }) : RedirectToAction("List");
             }
 
             //If we got this far, something failed, redisplay form
@@ -354,7 +354,7 @@ namespace SmartStore.Admin.Controllers
 
                 NotifySuccess(T("Admin.ContentManagement.Forums.ForumGroup.Updated"));
 
-                return continueEditing ? RedirectToAction("EditForumGroup", forumGroup.Id) : RedirectToAction("List");
+                return continueEditing ? RedirectToAction("EditForumGroup", new { id = forumGroup.Id }) : RedirectToAction("List");
             }
 
             // If we got this far, something failed, redisplay form.

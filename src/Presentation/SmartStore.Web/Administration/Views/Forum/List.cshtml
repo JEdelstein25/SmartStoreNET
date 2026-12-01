@@ -1,5 +1,4 @@
 ﻿@model IEnumerable<ForumGroupModel>
-@using Telerik.Web.Mvc.UI;
 @{
     ViewBag.Title = T("Admin.ContentManagement.Forums.Manage").Text;
 }
@@ -11,66 +10,104 @@
 	<div class="options">
 		@{ Html.RenderWidget("admin_button_toolbar_before"); }
 
+		<a href="@Url.Action("CreateForumGroup")" class="btn btn-primary">
+			<i class="fa fa-plus"></i>
+			<span>@T("Admin.ContentManagement.Forums.ForumGroup.CreateForumGroup")</span>
+		</a>
+		<a href="@Url.Action("CreateForum")" class="btn btn-primary">
+			<i class="fa fa-plus"></i>
+			<span>@T("Admin.ContentManagement.Forums.Forum.CreateForum")</span>
+		</a>
+
 		@{ Html.RenderWidget("admin_button_toolbar_after"); }
 	</div>
 </div>
 
+@* Telerik's detail view is gone (see ShoppingCart/_CartGrid): the toggle button in a group row shows the group's forums,
+   which come with the group's row data, in a table below the row. *@
 <div>
-	@{Html.Telerik().Grid<ForumGroupModel>(Model)
-				  .Name("forumgroup-grid")
-				  .ToolBar(commands =>
-				  {
-					  commands.Custom().Text(T("Admin.ContentManagement.Forums.ForumGroup.CreateForumGroup").Text).Action("CreateForumGroup", "Forum");
-					  commands.Custom().Text(T("Admin.ContentManagement.Forums.Forum.CreateForum").Text).Action("CreateForum", "Forum");
-				  })
-				  .Columns(columns =>
-				  {
-					  columns.Bound(x => x.Name)
-						  .Template(x => Html.ActionLink(x.Name, "EditForumGroup", new { id = x.Id }))
-							  .ClientTemplate("<a href=\"EditForumGroup/<#= Id #>\"><#= Name #></a>");
-
-					  columns.Bound(x => x.DisplayOrder)
-						  .Width(150)
-						  .Centered();
-					  columns.Bound(x => x.CreatedOn)
-						  .Width(200);
-					  columns.Bound(x => x.LimitedToStores)
-						  .Template(item => @Html.SymbolForBool(item.LimitedToStores))
-						  .ClientTemplate(@Html.SymbolForBool("LimitedToStores"))
-						  .Centered()
-						  .Width(100)
-						  .Hidden(ViewBag.StoreCount <= 1);
-					  columns.Bound(x => x.Id)
-							  .Width(50)
-							  .Centered()
-							  .Template(x => Html.ActionLink(T("Admin.Common.Edit").Text, "EditForumGroup", new { id = x.Id }, new { @class = "t-button" }))
-							  .ClientTemplate("<a href=\"EditForumGroup/<#= Id #>\" class=\"t-button\">" + T("Admin.Common.Edit").Text + "</a>")
-							  .Title(String.Empty)
-							  .HtmlAttributes(new { align = "right", @class = "omega" });
-				  })
-				  .DetailView(detailView => detailView.Template(
-					@<text>
-						@(Html.Telerik().Grid<ForumModel>(item.ForumModels)
-							.Name("forums_" + item.Id)
-							.Columns(columns =>
-							{
-								columns.Bound(x => x.Name)
-									.Template(x => Html.ActionLink(x.Name, "EditForum", new { id = x.Id }))
-									.ClientTemplate("<a href=\"EditForum/<#= Id #>\"><#= Name #></a>");
-
-								columns.Bound(x => x.DisplayOrder).Width(150).Centered();
-								columns.Bound(x => x.CreatedOn).Width(200);
-								columns.Bound(x => x.Id)
-										.Width(50)
-										.Centered()
-										.Template(x => Html.ActionLink(T("Admin.Common.Edit").Text, "EditForum", new { id = x.Id }, new { @class = "t-button" }))
-										.ClientTemplate("<a href=\"EditForum/<#= Id #>\" class=\"t-button\">" + T("Admin.Common.Edit").Text + "</a>")
-										.Title(String.Empty)
-										.HtmlAttributes(new { align = "right", @class = "omega" });
-							})
-						)
-					</text>
-	))
-	.Render();
-	}
+	@(Html.SmartStore().Grid<ForumGroupModel>()
+		.Name("forumgroup-grid")
+		.BindTo(Model)
+		.Columns(columns =>
+		{
+			columns.Template()
+				.Width(50)
+				.Centered()
+				.ClientTemplate("<button type='button' class='btn btn-light btn-sm forums-toggle'><i class='fa fa-fw fa-plus'></i></button>");
+			columns.Bound(x => x.Name)
+				.ClientTemplate("<a href=\"EditForumGroup/<#= Id #>\"><#: Name #></a>");
+			columns.Bound(x => x.DisplayOrder)
+				.Width(150)
+				.Centered();
+			columns.Bound(x => x.CreatedOn)
+				.Width(200);
+			columns.Bound(x => x.LimitedToStores)
+				.ClientTemplate(@Html.SymbolForBool("LimitedToStores"))
+				.Centered()
+				.Width(100)
+				.Hidden(ViewBag.StoreCount <= 1);
+			columns.Bound(x => x.Id)
+				.Width(100)
+				.Centered()
+				.ClientTemplate("<a href=\"EditForumGroup/<#= Id #>\" class=\"btn btn-secondary btn-sm\">" + T("Admin.Common.Edit").Text.HtmlEncode() + "</a>")
+				.Title(String.Empty)
+				.HtmlAttributes(new { align = "right", @class = "omega" });
+		}))
 </div>
+
+<script>
+	$(function () {
+		var $grid = $('#forumgroup-grid');
+		var esc = _.escape;
+		var headers = [
+			@T("Admin.ContentManagement.Forums.Forum.Fields.Name").JsText,
+			@T("Common.DisplayOrder").JsText,
+			@T("Common.CreatedOn").JsText
+		];
+
+		function formatDate(value) {
+			var ms = /^\/Date\((-?\d+)/.exec(value || '');
+			return ms ? new Date(parseInt(ms[1], 10)).toLocaleString() : (value || '');
+		}
+
+		function renderForums(forums) {
+			var html = '<table class="table table-sm mb-0"><thead><tr>';
+			html += _.map(headers, function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>';
+			_.each(forums, function (x) {
+				var url = '@Url.Action("EditForum")/' + esc(x.Id);
+				html += '<tr>' +
+					'<td><a href="' + url + '">' + esc(x.Name || '') + '</a></td>' +
+					'<td>' + esc(x.DisplayOrder) + '</td>' +
+					'<td>' + esc(formatDate(x.CreatedOn)) + '</td>' +
+					'<td class="text-right"><a href="' + url + '" class="btn btn-secondary btn-sm">' + esc(@T("Admin.Common.Edit").JsText) + '</a></td>' +
+					'</tr>';
+			});
+			return html + '</tbody></table>';
+		}
+
+		$grid.on('click', '.forums-toggle', function (e) {
+			e.preventDefault();
+			var $btn = $(this);
+			var $row = $btn.closest('.tabulator-row');
+			var table = $grid.data('smartGrid').table;
+			var row = _.find(table.getRows(), function (r) { return r.getElement() === $row[0]; });
+			var $details = $row.children('.forum-details');
+
+			if ($details.length) {
+				$details.toggle();
+			}
+			else {
+				$('<div class="forum-details w-100 px-4 pb-3"></div>')
+					.html(renderForums(row.getData().ForumModels || []))
+					.appendTo($row);
+			}
+
+			$btn.find('i').toggleClass('fa-plus fa-minus');
+			// Tabulator sizes rows itself, so it measures again after the details change a row's height.
+			row.normalizeHeight();
+			table.redraw();
+			return false;
+		});
+	});
+</script>
