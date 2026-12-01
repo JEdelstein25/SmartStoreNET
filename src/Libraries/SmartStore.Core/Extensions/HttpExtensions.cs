@@ -40,6 +40,40 @@ namespace SmartStore
         }
 
         /// <summary>
+        /// Gets a value indicating whether the client is on loopback or on the server's own address (formerly <c>HttpRequest.IsLocal</c>).
+        /// A request that came through a reverse proxy is never local, even one on the same machine: its peer address is the proxy's.
+        /// </summary>
+        public static bool IsLocal(this HttpRequest request)
+        {
+            var connection = request.HttpContext.Connection;
+            var remote = connection.RemoteIpAddress;
+
+            if (remote == null || IsProxied(request))
+            {
+                return false;
+            }
+
+            return IPAddress.IsLoopback(remote) || remote.Equals(connection.LocalIpAddress);
+        }
+
+        /// <summary>
+        /// Whether a proxy forwarded the request: it still has forwarding headers, or UseForwardedHeaders applied them
+        /// (it moves the X-Forwarded-For/Host/Proto it applies to X-Original-*). A proxy that adds none of them can't be detected.
+        /// </summary>
+        private static bool IsProxied(HttpRequest request)
+        {
+            var headers = request.Headers;
+
+            return headers.ContainsKey("Forwarded")
+                || headers.ContainsKey("Via")
+                || headers.ContainsKey("X-Real-IP")
+                || headers.ContainsKey("X-Original-For")
+                || headers.ContainsKey("X-Original-Host")
+                || headers.ContainsKey("X-Original-Proto")
+                || headers.Keys.Any(x => x.StartsWith("X-Forwarded-", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
         /// Returns wether the specified url is local to the host or not
         /// </summary>
         /// <param name="request"></param>

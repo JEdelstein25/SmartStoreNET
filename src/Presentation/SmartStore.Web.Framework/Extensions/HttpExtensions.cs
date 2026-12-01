@@ -60,17 +60,6 @@ namespace SmartStore
             return request.Headers.XRequestedWith == "XMLHttpRequest";
         }
 
-        /// <summary>
-        /// Gets a value indicating whether the client is on loopback or on the server's own address (formerly <c>HttpRequest.IsLocal</c>).
-        /// </summary>
-        public static bool IsLocal(this HttpRequest request)
-        {
-            var connection = request.HttpContext.Connection;
-            var remote = connection.RemoteIpAddress;
-
-            return remote != null && (System.Net.IPAddress.IsLoopback(remote) || remote.Equals(connection.LocalIpAddress));
-        }
-
         public static PostedFileResult ToPostedFileResult(this HttpRequest httpRequest)
         {
             if (httpRequest != null && httpRequest.HasFormContentType && httpRequest.Form.Files.Count > 0)
