@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -44,36 +44,39 @@ namespace SmartStore.Web.Framework
         const string CacheKey = "stores:all";
 
         private readonly Lazy<IRepository<Store>> _rs;
-        private readonly Lazy<HttpContextBase> _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ICacheManager _cache;
 
         private Store _currentStore;
 
-        public WebStoreContext(Lazy<IRepository<Store>> rs, Lazy<HttpContextBase> httpContext, ICacheManager cache)
+        public WebStoreContext(Lazy<IRepository<Store>> rs, IHttpContextAccessor httpContextAccessor, ICacheManager cache)
         {
             _rs = rs;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _cache = cache;
         }
 
+        // The request store override was a route data token in MVC 5. Endpoint routing has no
+        // per-request mutable data tokens, so it lives in HttpContext.Items for the request.
         public int? GetRequestStore()
         {
-            return _httpContext.Value.SafeGetHttpRequest()?.RequestContext?.RouteData?.DataTokens?.Get(OverriddenStoreIdKey)?.Convert<int?>();
+            var items = _httpContextAccessor.HttpContext?.Items;
+            return items != null && items.TryGetValue(OverriddenStoreIdKey, out var value) ? value.Convert<int?>() : null;
         }
 
         public void SetRequestStore(int? storeId)
         {
-            var dataTokens = _httpContext.Value.SafeGetHttpRequest()?.RequestContext?.RouteData?.DataTokens;
+            var items = _httpContextAccessor.HttpContext?.Items;
 
-            if (dataTokens != null)
+            if (items != null)
             {
                 if (storeId.GetValueOrDefault() > 0)
                 {
-                    dataTokens[OverriddenStoreIdKey] = storeId.Value;
+                    items[OverriddenStoreIdKey] = storeId.Value;
                 }
-                else if (dataTokens.ContainsKey(OverriddenStoreIdKey))
+                else
                 {
-                    dataTokens.Remove(OverriddenStoreIdKey);
+                    items.Remove(OverriddenStoreIdKey);
                 }
 
                 _currentStore = null;
@@ -82,14 +85,10 @@ namespace SmartStore.Web.Framework
 
         public int? GetPreviewStore()
         {
-            var cookie = _httpContext.Value.GetPreviewModeCookie(false);
-            if (cookie != null)
+            var value = _httpContextAccessor.HttpContext?.GetPreviewModeValue(OverriddenStoreIdKey);
+            if (value.HasValue())
             {
-                var value = cookie.Values[OverriddenStoreIdKey];
-                if (value.HasValue())
-                {
-                    return value.ToInt();
-                }
+                return value.ToInt();
             }
 
             return null;
@@ -97,7 +96,7 @@ namespace SmartStore.Web.Framework
 
         public void SetPreviewStore(int? storeId)
         {
-            _httpContext.Value.SetPreviewModeValue(OverriddenStoreIdKey, storeId.HasValue ? storeId.Value.ToString() : null);
+            _httpContextAccessor.HttpContext?.SetPreviewModeValue(OverriddenStoreIdKey, storeId.HasValue ? storeId.Value.ToString() : null);
             _currentStore = null;
         }
 
@@ -122,7 +121,7 @@ namespace SmartStore.Web.Framework
                     if (_currentStore == null)
                     {
                         // Try to determine the current store by HTTP_HOST
-                        var hostName = _httpContext.Value.SafeGetHttpRequest()?.ServerVariables["HTTP_HOST"];
+                        var hostName = _httpContextAccessor.HttpContext?.Request.Host.Value;
 
                         _currentStore =
                             // Try to resolve the current store by HTTP_HOST

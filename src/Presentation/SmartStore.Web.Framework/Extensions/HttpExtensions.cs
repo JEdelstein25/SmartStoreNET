@@ -1,97 +1,75 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Domain.Customers;
-using SmartStore.Core.Infrastructure;
-using SmartStore.Services.Orders;
 using SmartStore.Utilities;
 
 namespace SmartStore
 {
     public static class HttpExtensions
     {
+        private const string UserThemeChoiceCookieName = "sm.UserThemeChoice";
+        private const string PreviewModeCookieName = "sm.PreviewModeOverrides";
+        private const string PreviewModeValuesKey = "sm.PreviewModeOverrides.Values";
+
+        private static readonly string[] _adminPaths = new[] { "/administration/", "/admin/" };
+
         public static bool IsAdminArea(this HttpRequest request)
         {
-            if (request != null)
-            {
-                return IsAdminArea(new HttpRequestWrapper(request));
-            }
-
-            return false;
-        }
-
-        public static bool IsAdminArea(this HttpRequestBase request)
-        {
-            try
-            {
-                // TODO: not really reliable. Change this.
-                var area = request?.RequestContext?.RouteData?.GetAreaName();
-                if (area != null)
-                {
-                    return area.IsCaseInsensitiveEqual("admin");
-                }
-                else
-                {
-                    var paths = new[] { "~/administration/", "~/admin/" };
-                    return paths.Any(x => request?.AppRelativeCurrentExecutionFilePath?.StartsWith(x, StringComparison.OrdinalIgnoreCase) == true);
-                }
-            }
-            catch
+            if (request == null)
             {
                 return false;
             }
+
+            // TODO: not really reliable. Change this.
+            var area = request.RouteValues["area"] as string;
+            if (area != null)
+            {
+                return area.IsCaseInsensitiveEqual("admin");
+            }
+
+            // The old check compared AppRelativeCurrentExecutionFilePath ("~/admin/...") with a trailing slash.
+            var path = request.Path.Value.EmptyNull() + "/";
+            return _adminPaths.Any(x => path.StartsWith(x, StringComparison.OrdinalIgnoreCase));
         }
 
         public static bool IsPublicArea(this HttpRequest request)
         {
-            if (request != null)
-            {
-                return IsPublicArea(new HttpRequestWrapper(request));
-            }
-
-            return false;
-        }
-
-        public static bool IsPublicArea(this HttpRequestBase request)
-        {
-            try
-            {
-                // TODO: not really reliable. Change this.
-                var area = request?.RequestContext?.RouteData?.GetAreaName();
-                return area.IsEmpty();
-            }
-            catch
+            if (request == null)
             {
                 return false;
             }
+
+            // TODO: not really reliable. Change this.
+            return (request.RouteValues["area"] as string).IsEmpty();
         }
 
-        public static PostedFileResult ToPostedFileResult(this HttpRequestBase httpRequest)
+        /// <summary>
+        /// Gets a value indicating whether the request was made by XMLHttpRequest (formerly MVC 5 <c>Request.IsAjaxRequest()</c>).
+        /// </summary>
+        public static bool IsAjaxRequest(this HttpRequest request)
         {
-            if (httpRequest != null && httpRequest.Files.Count > 0)
+            Guard.NotNull(request, nameof(request));
+
+            return request.Headers.XRequestedWith == "XMLHttpRequest";
+        }
+
+        public static PostedFileResult ToPostedFileResult(this HttpRequest httpRequest)
+        {
+            if (httpRequest != null && httpRequest.HasFormContentType && httpRequest.Form.Files.Count > 0)
             {
-                return httpRequest.Files[0].ToPostedFileResult();
+                return httpRequest.Form.Files[0].ToPostedFileResult();
             }
 
             return null;
         }
 
-        public static PostedFileResult ToPostedFileResult(this HttpPostedFile httpFile)
+        public static PostedFileResult ToPostedFileResult(this IFormFile httpFile)
         {
-            if (httpFile != null && httpFile.ContentLength > 0)
-            {
-                return new PostedFileResult(new HttpPostedFileWrapper(httpFile));
-            }
-
-            return null;
-        }
-
-        public static PostedFileResult ToPostedFileResult(this HttpPostedFileBase httpFile)
-        {
-            if (httpFile != null && httpFile.ContentLength > 0)
+            if (httpFile != null && httpFile.Length > 0)
             {
                 return new PostedFileResult(httpFile);
             }
@@ -99,26 +77,15 @@ namespace SmartStore
             return null;
         }
 
-        public static IEnumerable<PostedFileResult> ToPostedFileResults(this HttpFileCollection httpFileCollection)
-        {
-            if (httpFileCollection != null && httpFileCollection.Count > 0)
-            {
-                return new HttpFileCollectionWrapper(httpFileCollection).ToPostedFileResults();
-            }
-
-            return Enumerable.Empty<PostedFileResult>();
-        }
-
-        public static IEnumerable<PostedFileResult> ToPostedFileResults(this HttpFileCollectionBase httpFileCollection)
+        public static IEnumerable<PostedFileResult> ToPostedFileResults(this IFormFileCollection httpFileCollection)
         {
             if (httpFileCollection == null)
                 yield break;
 
             var batchId = Guid.NewGuid();
 
-            for (var i = 0; i < httpFileCollection.Count; i++)
+            foreach (var httpFile in httpFileCollection)
             {
-                var httpFile = httpFileCollection[i];
                 var result = httpFile.ToPostedFileResult();
                 if (result != null)
                 {
@@ -128,168 +95,155 @@ namespace SmartStore
             }
         }
 
-        public static RouteData GetRouteData(this HttpContextBase httpContext)
-        {
-            Guard.NotNull(httpContext, nameof(httpContext));
-
-            if (httpContext.Handler is MvcHandler handler && handler.RequestContext != null)
-            {
-                return handler.RequestContext.RouteData;
-            }
-
-            return null;
-        }
-
-        public static bool TryGetRouteData(this HttpContextBase httpContext, out RouteData routeData)
-        {
-            routeData = httpContext.GetRouteData();
-            return routeData != null;
-        }
-
-        public static CheckoutState GetCheckoutState(this HttpContextBase httpContext)
-        {
-            Guard.NotNull(httpContext, nameof(httpContext));
-
-            var state = httpContext.Session.SafeGetValue<CheckoutState>(CheckoutState.CheckoutStateSessionKey);
-
-            if (state != null)
-                return state;
-
-            state = new CheckoutState();
-            httpContext.Session.SafeSet(CheckoutState.CheckoutStateSessionKey, state);
-
-            return state;
-        }
-
-        public static void RemoveCheckoutState(this HttpContextBase httpContext)
-        {
-            Guard.NotNull(httpContext, nameof(httpContext));
-
-            httpContext.Session.SafeRemove(CheckoutState.CheckoutStateSessionKey);
-        }
-
-        internal static string GetUserThemeChoiceFromCookie(this HttpContextBase context)
+        internal static string GetUserThemeChoiceFromCookie(this HttpContext context)
         {
             if (context == null)
                 return null;
 
-            var cookie = context.Request.Cookies.Get("sm.UserThemeChoice");
-            if (cookie != null)
-            {
-                return cookie.Value.NullEmpty();
-            }
-
-            return null;
+            return context.Request.Cookies[UserThemeChoiceCookieName].NullEmpty();
         }
 
-        internal static void SetUserThemeChoiceInCookie(this HttpContextBase context, string value)
+        internal static void SetUserThemeChoiceInCookie(this HttpContext context, string value)
         {
-            if (context?.Request == null)
+            if (context == null || context.Response.HasStarted)
             {
                 return;
             }
 
             if (value.IsEmpty())
             {
-                context.Request.Cookies.Remove("sm.UserThemeChoice");
+                context.Response.Cookies.Delete(UserThemeChoiceCookieName);
                 return;
             }
 
-            var settings = EngineContext.Current.Resolve<PrivacySettings>();
-            var cookie = context.Request.Cookies.Get("sm.UserThemeChoice") ?? new HttpCookie("sm.UserThemeChoice");
-            cookie.Value = value;
-            cookie.Expires = DateTime.UtcNow.AddYears(1);
-            cookie.HttpOnly = true;
-            cookie.Secure = context.Request.IsHttps();
-            cookie.SameSite = cookie.Secure ? (SameSiteMode)settings.SameSiteMode : SameSiteMode.Lax;
+            var options = CreateCookieOptions(context.Request);
+            options.Expires = DateTime.UtcNow.AddYears(1);
 
-            context.Request.Cookies.Set(cookie);
+            context.Response.Cookies.Append(UserThemeChoiceCookieName, value, options);
         }
 
-        internal static HttpCookie GetPreviewModeCookie(this HttpContextBase context, bool createIfMissing)
+        /// <summary>
+        /// Gets a value of the preview mode cookie (theme or store overrides), or <c>null</c>.
+        /// </summary>
+        internal static string GetPreviewModeValue(this HttpContext context, string key)
         {
-            var httpRequest = context.SafeGetHttpRequest();
-            var cookie = httpRequest?.Cookies?.Get("sm.PreviewModeOverrides");
-
-            if (cookie == null && createIfMissing && httpRequest != null)
-            {
-                var settings = EngineContext.Current.Resolve<PrivacySettings>();
-                var secure = context.Request.IsHttps();
-                cookie = new HttpCookie("sm.PreviewModeOverrides")
-                {
-                    HttpOnly = true,
-                    Secure = secure,
-                    SameSite = secure ? (SameSiteMode)settings.SameSiteMode : SameSiteMode.Lax
-                };
-                httpRequest.Cookies.Set(cookie);
-            }
-
-            if (cookie != null)
-            {
-                // when cookie gets created or touched, extend its lifetime
-                cookie.Expires = DateTime.UtcNow.AddMinutes(20);
-            }
-
-            return cookie;
+            var values = GetPreviewModeValues(context);
+            return values != null && values.TryGetValue(key, out var value) ? value : null;
         }
 
-        internal static void SetPreviewModeValue(this HttpContextBase context, string key, string value)
+        /// <summary>
+        /// Sets or removes (<paramref name="value"/> is empty) a value of the preview mode cookie and sends the cookie with the response.
+        /// </summary>
+        internal static void SetPreviewModeValue(this HttpContext context, string key, string value)
         {
-            if (context == null)
+            var values = GetPreviewModeValues(context);
+            if (values == null)
                 return;
 
-            var cookie = context.GetPreviewModeCookie(value.HasValue());
-            if (cookie != null)
+            if (value.HasValue())
             {
-                if (value.HasValue())
-                {
-                    cookie.Values[key] = value;
-                }
-                else
-                {
-                    cookie.Values.Remove(key);
-                }
+                values[key] = value;
             }
+            else
+            {
+                values.Remove(key);
+            }
+
+            WritePreviewModeCookie(context, values);
         }
 
-        public static IDisposable PreviewModeCookie(this HttpContextBase context)
+        /// <summary>
+        /// Extends the lifetime of the preview mode cookie when the returned object is disposed,
+        /// or deletes the cookie when it holds no values anymore.
+        /// </summary>
+        public static IDisposable PreviewModeCookie(this HttpContext context)
         {
-            var disposable = new ActionDisposable(() =>
+            return new ActionDisposable(() =>
             {
-                var cookie = GetPreviewModeCookie(context, false);
-                if (cookie != null)
+                if (context?.Request.Cookies.ContainsKey(PreviewModeCookieName) == true || context?.Items.ContainsKey(PreviewModeValuesKey) == true)
                 {
-                    if (!cookie.HasKeys)
-                    {
-                        cookie.Expires = DateTime.UtcNow.AddYears(-10);
-                    }
-                    else
-                    {
-                        cookie.Expires = DateTime.UtcNow.AddMinutes(20);
-                    }
-
-                    context.Response.SetCookie(cookie);
+                    WritePreviewModeCookie(context, GetPreviewModeValues(context));
                 }
             });
-
-            return disposable;
         }
 
-        public static string GetContentUrl(this HttpContextBase context, string path)
+        public static string GetContentUrl(this HttpContext context, string path)
         {
             if (path.HasValue())
             {
-                if (!path.StartsWith("~"))
+                if (path.StartsWith("~"))
                 {
-                    if (!path.StartsWith("/"))
-                        path = "/" + path;
-                    path = "~" + path;
+                    path = path.Substring(1);
                 }
 
-                return UrlHelper.GenerateContentUrl(path, context);
+                if (!path.StartsWith("/"))
+                {
+                    path = "/" + path;
+                }
+
+                return context.Request.PathBase.Add(path).Value;
             }
 
             return path;
+        }
+
+        /// <summary>
+        /// The preview mode values of the current request: parsed once from the request cookie
+        /// (stored as "key=value&amp;key2=value2" like the former multi-value HttpCookie), then kept in HttpContext.Items.
+        /// </summary>
+        private static IDictionary<string, string> GetPreviewModeValues(HttpContext context)
+        {
+            if (context == null)
+                return null;
+
+            return context.GetItem<IDictionary<string, string>>(PreviewModeValuesKey, () =>
+            {
+                var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var cookie = context.Request.Cookies[PreviewModeCookieName];
+
+                if (cookie.HasValue())
+                {
+                    foreach (var pair in QueryHelpers.ParseQuery(cookie))
+                    {
+                        values[pair.Key] = pair.Value.ToString();
+                    }
+                }
+
+                return values;
+            });
+        }
+
+        private static void WritePreviewModeCookie(HttpContext context, IDictionary<string, string> values)
+        {
+            if (context.Response.HasStarted)
+                return;
+
+            if (values == null || values.Count == 0)
+            {
+                context.Response.Cookies.Delete(PreviewModeCookieName);
+                return;
+            }
+
+            var cookieValue = string.Join("&", values.Select(x => Uri.EscapeDataString(x.Key) + "=" + Uri.EscapeDataString(x.Value)));
+
+            // When the cookie gets created or touched, extend its lifetime.
+            var options = CreateCookieOptions(context.Request);
+            options.Expires = DateTime.UtcNow.AddMinutes(20);
+
+            context.Response.Cookies.Append(PreviewModeCookieName, cookieValue, options);
+        }
+
+        private static CookieOptions CreateCookieOptions(HttpRequest request)
+        {
+            var settings = request.HttpContext.RequestServices?.GetService<PrivacySettings>() ?? new PrivacySettings();
+            var secure = request.IsHttps();
+
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = secure,
+                SameSite = secure ? (SameSiteMode)settings.SameSiteMode : SameSiteMode.Lax
+            };
         }
     }
 }

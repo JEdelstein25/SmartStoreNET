@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework
@@ -11,12 +12,12 @@ namespace SmartStore.Web.Framework
     {
         private const string IdsToReuseKey = "__htmlPrefixScopeExtensions_IdsToReuse_";
 
-        public static IDisposable BeginCollectionItem(this HtmlHelper html, string collectionName)
+        public static IDisposable BeginCollectionItem(this IHtmlHelper html, string collectionName)
         {
             return BeginCollectionItem(html, collectionName, html.ViewContext.Writer);
         }
 
-        public static IDisposable BeginCollectionItem(this HtmlHelper html, string collectionName, TextWriter writer)
+        public static IDisposable BeginCollectionItem(this IHtmlHelper html, string collectionName, TextWriter writer)
         {
             var idsToReuse = GetIdsToReuse(html.ViewContext.HttpContext, collectionName);
             var itemIndex = idsToReuse.Count > 0 ? idsToReuse.Dequeue() : CommonHelper.GenerateRandomDigitCode(10);
@@ -31,21 +32,21 @@ namespace SmartStore.Web.Framework
             return BeginHtmlFieldPrefixScope(html, string.Format("{0}[{1}]", collectionName, itemIndex));
         }
 
-        public static IDisposable BeginHtmlFieldPrefixScope(this HtmlHelper html, string htmlFieldPrefix)
+        public static IDisposable BeginHtmlFieldPrefixScope(this IHtmlHelper html, string htmlFieldPrefix)
         {
             return new HtmlFieldPrefixScope(html.ViewData.TemplateInfo, htmlFieldPrefix);
         }
 
-        private static Queue<string> GetIdsToReuse(HttpContextBase httpContext, string collectionName)
+        private static Queue<string> GetIdsToReuse(HttpContext httpContext, string collectionName)
         {
             // We need to use the same sequence of IDs following a server-side validation failure,
             // otherwise the framework won't render the validation error messages next to each item.
             var key = IdsToReuseKey + collectionName;
-            var queue = (Queue<string>)httpContext.Items[key];
+            var queue = httpContext.Items.TryGetValue(key, out var value) ? (Queue<string>)value : null;
             if (queue == null)
             {
                 httpContext.Items[key] = queue = new Queue<string>();
-                var previouslyUsedIds = httpContext.Request[collectionName + ".index"];
+                var previouslyUsedIds = GetRequestValue(httpContext.Request, collectionName + ".index");
 
                 if (!string.IsNullOrEmpty(previouslyUsedIds))
                 {
@@ -56,6 +57,19 @@ namespace SmartStore.Web.Framework
                 }
             }
             return queue;
+        }
+
+        /// <summary>
+        /// The form value, else the query value (formerly <c>HttpRequestBase[key]</c>), comma-joined when repeated.
+        /// </summary>
+        private static string GetRequestValue(HttpRequest request, string key)
+        {
+            if (request.HasFormContentType && request.Form.TryGetValue(key, out var formValue))
+            {
+                return formValue.ToString();
+            }
+
+            return request.Query[key].ToString();
         }
 
         internal class HtmlFieldPrefixScope : IDisposable

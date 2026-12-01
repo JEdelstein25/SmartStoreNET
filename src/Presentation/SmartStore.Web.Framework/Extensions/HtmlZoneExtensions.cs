@@ -1,8 +1,8 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Collections;
 
 namespace SmartStore.Web.Framework
@@ -23,77 +23,78 @@ namespace SmartStore.Web.Framework
 
             private readonly ViewContext _viewContext;
             private readonly TextWriter _originalViewContextWriter;
-            private readonly WebViewPage _page;
+            private readonly StringWriter _writer;
             private readonly string _targetZone;
             private readonly ZoneInjectMode _injectMode;
             private readonly bool _isVoid;
 
-            public DocumentZone(HtmlHelper html, string targetZone, ZoneInjectMode injectMode, string key)
+            public DocumentZone(IHtmlHelper html, string targetZone, ZoneInjectMode injectMode, string key)
             {
                 Guard.NotEmpty(targetZone, nameof(targetZone));
 
                 _viewContext = html.ViewContext;
                 _originalViewContextWriter = _viewContext.Writer;
-                _page = (WebViewPage)html.ViewDataContainer;
 
-                var writer = new StringWriter();
-                _page.OutputStack.Push(writer);
-                _viewContext.Writer = writer;
+                // Razor pages write to ViewContext.Writer, so swapping it captures the zone content
+                // (MVC 5 needed WebViewPage.OutputStack for this).
+                _writer = new StringWriter();
+                _viewContext.Writer = _writer;
 
                 _targetZone = targetZone;
                 _injectMode = injectMode;
 
                 if (key.HasValue())
                 {
-                    if (HasUniqueKey(key))
+                    var httpContext = _viewContext.HttpContext;
+                    if (HasUniqueKey(httpContext, key))
                     {
                         _isVoid = true;
                     }
                     else
                     {
-                        UniqueKeys.Add(key);
+                        GetUniqueKeys(httpContext).Add(key);
                     }
                 }
 
-                if (_page.Request.IsAjaxRequest())
+                if (_viewContext.HttpContext.Request.IsAjaxRequest())
                 {
                     _isVoid = true;
                 }
             }
 
-            public static IEnumerable<string> GetZoneContent(string zone)
+            public static IEnumerable<string> GetZoneContent(HttpContext httpContext, string zone)
             {
                 Guard.NotEmpty(zone, nameof(zone));
 
-                var storage = HttpContext.Current?.GetItem<Multimap<string, string>>(ItemsKey, forceCreation: false);
+                var storage = httpContext?.GetItem<Multimap<string, string>>(ItemsKey, forceCreation: false);
                 return storage?[zone];
             }
 
-            public static bool HasUniqueKey(string key)
+            public static bool HasUniqueKey(HttpContext httpContext, string key)
             {
                 Guard.NotEmpty(key, nameof(key));
 
-                var uniqueKeys = HttpContext.Current?.GetItem<HashSet<string>>(UniqueKeysKey, forceCreation: false);
+                var uniqueKeys = httpContext?.GetItem<HashSet<string>>(UniqueKeysKey, forceCreation: false);
                 return uniqueKeys != null && uniqueKeys.Contains(key);
             }
 
-            private static HashSet<string> UniqueKeys => HttpContext.Current?.GetItem<HashSet<string>>(UniqueKeysKey, () => new HashSet<string>(StringComparer.OrdinalIgnoreCase), true);
+            private static HashSet<string> GetUniqueKeys(HttpContext httpContext)
+                => httpContext?.GetItem<HashSet<string>>(UniqueKeysKey, () => new HashSet<string>(StringComparer.OrdinalIgnoreCase), true);
 
             private Multimap<string, string> GetStorage()
             {
-                return _page.ViewContext?.HttpContext?.GetItem<Multimap<string, string>>(ItemsKey, () => new Multimap<string, string>(StringComparer.OrdinalIgnoreCase));
+                return _viewContext.HttpContext?.GetItem<Multimap<string, string>>(ItemsKey, () => new Multimap<string, string>(StringComparer.OrdinalIgnoreCase));
             }
 
             public void Dispose()
             {
+                _viewContext.Writer = _originalViewContextWriter;
+
                 var storage = GetStorage();
                 if (storage == null)
                     return;
 
-                var writer = ((StringWriter)_page.OutputStack.Pop());
-                var content = _isVoid ? string.Empty : writer.ToString();
-
-                _viewContext.Writer = _originalViewContextWriter;
+                var content = _isVoid ? string.Empty : _writer.ToString();
 
                 if (_injectMode == ZoneInjectMode.Append)
                 {
@@ -114,7 +115,7 @@ namespace SmartStore.Web.Framework
             }
         }
 
-        public static IDisposable BeginZoneContent(this HtmlHelper helper,
+        public static IDisposable BeginZoneContent(this IHtmlHelper helper,
             string targetZone,
             ZoneInjectMode injectMode = ZoneInjectMode.Append,
             string key = null)
@@ -122,9 +123,9 @@ namespace SmartStore.Web.Framework
             return new DocumentZone(helper, targetZone, injectMode, key);
         }
 
-        public static void RenderZone(this HtmlHelper helper, string zone)
+        public static void RenderZone(this IHtmlHelper helper, string zone)
         {
-            var snippets = DocumentZone.GetZoneContent(zone);
+            var snippets = DocumentZone.GetZoneContent(helper.ViewContext.HttpContext, zone);
             if (snippets == null)
             {
                 return;

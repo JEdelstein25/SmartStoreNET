@@ -1,13 +1,12 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Tax;
-using SmartStore.Core.Fakes;
 using SmartStore.Services.Authentication;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
@@ -21,7 +20,7 @@ namespace SmartStore.Web.Framework
     {
         private const string VisitorCookieName = "SMARTSTORE.VISITOR";
 
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly ICustomerService _customerService;
         private readonly IStoreContext _storeContext;
         private readonly IAuthenticationService _authenticationService;
@@ -47,7 +46,7 @@ namespace SmartStore.Web.Framework
 
         public WebWorkContext(
             ICacheManager cacheManager,
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             ICustomerService customerService,
             IStoreContext storeContext,
             IAuthenticationService authenticationService,
@@ -64,7 +63,7 @@ namespace SmartStore.Web.Framework
             ICountryService countryService)
         {
             _cacheManager = cacheManager;
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _customerService = customerService;
             _storeContext = storeContext;
             _authenticationService = authenticationService;
@@ -140,7 +139,7 @@ namespace SmartStore.Web.Framework
 
             // check whether request is made by a background task
             // in this case return built-in customer record for background task
-            if (_httpContext == null || _httpContext.IsFakeContext())
+            if (_httpContextAccessor.HttpContext == null)
             {
                 customer = _customerService.GetCustomerBySystemName(SystemCustomerNames.BackgroundTask);
             }
@@ -166,18 +165,20 @@ namespace SmartStore.Web.Framework
         {
             Customer customer = null;
 
-            var visitorCookie = _httpContext?.Request?.Cookies[VisitorCookieName];
-            if (visitorCookie == null)
+            var httpContext = _httpContextAccessor.HttpContext;
+            string visitorCookie = null;
+            var hasVisitorCookie = httpContext != null && httpContext.Request.Cookies.TryGetValue(VisitorCookieName, out visitorCookie);
+            if (!hasVisitorCookie)
             {
                 // No anonymous visitor cookie yet. Try to identify anyway (by IP and UserAgent)
                 customer = _customerService.FindGuestCustomerByClientIdent(maxAgeSeconds: 180);
             }
             else
             {
-                if (visitorCookie.Value.HasValue())
+                if (visitorCookie.HasValue())
                 {
                     // Cookie present. Try to load guest customer by it's value.
-                    if (Guid.TryParse(visitorCookie.Value, out var customerGuid))
+                    if (Guid.TryParse(visitorCookie, out var customerGuid))
                     {
                         customer = _customerService.GetCustomerByGuid(customerGuid);
                     }
@@ -193,35 +194,28 @@ namespace SmartStore.Web.Framework
             }
 
             // Set visitor cookie
-            if (_httpContext?.Response != null)
+            // Headers cannot change once the response has started.
+            if (httpContext != null && !httpContext.Response.HasStarted)
             {
-                var secure = _httpContext.Request.IsHttps();
-                visitorCookie = new HttpCookie(VisitorCookieName)
+                var secure = httpContext.Request.IsHttps();
+                var cookieOptions = new CookieOptions
                 {
                     HttpOnly = true,
                     Secure = secure,
                     SameSite = secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax
                 };
 
-                visitorCookie.Value = customer.CustomerGuid.ToString();
                 if (customer.CustomerGuid == Guid.Empty)
                 {
-                    visitorCookie.Expires = DateTime.Now.AddMonths(-1);
+                    cookieOptions.Expires = DateTime.UtcNow.AddMonths(-1);
                 }
                 else
                 {
                     int cookieExpires = 24 * 365; // TODO make configurable
-                    visitorCookie.Expires = DateTime.Now.AddHours(cookieExpires);
+                    cookieOptions.Expires = DateTime.UtcNow.AddHours(cookieExpires);
                 }
 
-                try
-                {
-                    _httpContext.Response.Cookies.Remove(VisitorCookieName);
-                }
-                finally
-                {
-                    _httpContext.Response.Cookies.Add(visitorCookie);
-                }
+                httpContext.Response.Cookies.Append(VisitorCookieName, customer.CustomerGuid.ToString(), cookieOptions);
             }
 
             return customer;
@@ -244,13 +238,14 @@ namespace SmartStore.Web.Framework
 
                 int storeId = _storeContext.CurrentStore.Id;
                 var customer = this.CurrentCustomer;
+                var request = _httpContextAccessor.HttpContext?.Request;
                 int customerLangId = 0;
 
                 if (customer != null)
                 {
                     if (customer.IsSystemAccount)
                     {
-                        customerLangId = _httpContext.Request.QueryString["lid"].ToInt();
+                        customerLangId = request != null ? request.Query["lid"].ToString().ToInt() : 0;
                     }
                     else
                     {
@@ -258,11 +253,11 @@ namespace SmartStore.Web.Framework
                     }
                 }
 
-                if (_localizationSettings.SeoFriendlyUrlsForLanguagesEnabled && _httpContext.Request != null)
+                if (_localizationSettings.SeoFriendlyUrlsForLanguagesEnabled && request != null)
                 {
                     #region Get language from URL (if possible)
 
-                    var helper = new LocalizedUrlHelper(_httpContext.Request, true);
+                    var helper = new LocalizedUrlHelper(request, true);
                     string seoCode;
                     if (helper.IsLocalizedUrl(out seoCode))
                     {
@@ -291,9 +286,10 @@ namespace SmartStore.Web.Framework
                     // Fallback to browser detected language
                     Language browserLanguage = null;
 
-                    if (_httpContext.Request?.UserLanguages != null)
+                    var userLanguages = GetUserLanguages(request);
+                    if (userLanguages != null)
                     {
-                        var userLangs = _httpContext.Request.UserLanguages.Select(x => x.Split(new[] { ';' }, 2, StringSplitOptions.RemoveEmptyEntries)[0]);
+                        var userLangs = userLanguages.Select(x => x.Split(new[] { ';' }, 2, StringSplitOptions.RemoveEmptyEntries)[0]);
                         if (userLangs.Any())
                         {
                             foreach (var culture in userLangs)
@@ -340,6 +336,24 @@ namespace SmartStore.Web.Framework
                 this.SetCustomerLanguage(languageId, _storeContext.CurrentStore.Id);
                 _cachedLanguage = null;
             }
+        }
+
+        /// <summary>
+        /// The Accept-Language entries in header order, each with its parameters (formerly <c>HttpRequest.UserLanguages</c>).
+        /// </summary>
+        private static string[] GetUserLanguages(HttpRequest request)
+        {
+            var header = request?.Headers.AcceptLanguage.ToString();
+            if (header.IsEmpty())
+            {
+                return null;
+            }
+
+            return header
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => x.Length > 0)
+                .ToArray();
         }
 
         private void SetCustomerLanguage(int languageId, int storeId)
@@ -416,9 +430,10 @@ namespace SmartStore.Web.Framework
                     }
 
                     // find currency by domain ending
-                    if (currency == null && _httpContext?.Request?.Url != null)
+                    var host = _httpContextAccessor.HttpContext?.Request.Host;
+                    if (currency == null && host?.HasValue == true)
                     {
-                        currency = storeCurrenciesMap.Values.GetByDomainEnding(_httpContext.Request.Url.Authority);
+                        currency = storeCurrenciesMap.Values.GetByDomainEnding(host.Value.Value);
                     }
 
                     // get PrimaryStoreCurrency
@@ -542,7 +557,7 @@ namespace SmartStore.Web.Framework
             {
                 if (!_isAdmin.HasValue)
                 {
-                    _isAdmin = _httpContext.Request.IsAdminArea();
+                    _isAdmin = _httpContextAccessor.HttpContext?.Request.IsAdminArea() ?? false;
                 }
 
                 return _isAdmin.Value;

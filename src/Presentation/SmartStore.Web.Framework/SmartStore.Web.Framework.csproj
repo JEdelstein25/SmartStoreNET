@@ -12,8 +12,14 @@
   <ItemGroup>
     <Compile Remove="Bundling/**" />
     <Compile Remove="Controllers/**" />
+    <!-- Events/TabStripCreated.cs needs TabFactory (UI components, #156). -->
     <Compile Remove="Events/**" />
-    <Compile Remove="Extensions/**" />
+    <!-- Extensions that wait on other tasks: IText (#152), HtmlHelper (#156), PluginMediator (#158), session (#183), Telerik (#120). -->
+    <Compile Remove="Extensions/DateTimeExtensions.cs" />
+    <Compile Remove="Extensions/HtmlExtensions.cs" />
+    <Compile Remove="Extensions/HtmlSelectListExtensions.cs" />
+    <Compile Remove="Extensions/HttpSessionStateExtensions.cs" />
+    <Compile Remove="Extensions/TelerikExtensions.cs" />
     <Compile Remove="Filters/**" />
     <Compile Remove="Localization/**" />
     <Compile Remove="Modelling/**" />
@@ -28,11 +34,8 @@
     <Compile Remove="UI/**" />
     <Compile Remove="Validators/**" />
     <Compile Remove="DependencyRegistrar.cs" />
-    <Compile Remove="FrameworkCacheConsumer.cs" />
     <Compile Remove="SmartDependencyResolver.cs" />
     <Compile Remove="SmartUrlRoutingModule.cs" />
-    <Compile Remove="WebStoreContext.cs" />
-    <Compile Remove="WebWorkContext.cs" />
     <Compile Remove="WebApi/Caching/**" />
     <Compile Remove="WebApi/Extensions/**" />
     <Compile Remove="WebApi/Security/**" />

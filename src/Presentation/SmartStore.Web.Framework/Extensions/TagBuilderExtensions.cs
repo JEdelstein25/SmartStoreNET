@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using System.Globalization;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace SmartStore.Web.Framework
 {
