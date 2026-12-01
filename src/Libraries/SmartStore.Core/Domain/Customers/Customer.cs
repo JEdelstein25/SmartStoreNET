@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Domain.Orders;
@@ -13,6 +13,17 @@ namespace SmartStore.Core.Domain.Customers
     /// Represents a customer
     /// </summary>
     [DataContract]
+    [Index(nameof(Deleted), Name = "IX_Deleted")]
+    [Index(nameof(Deleted), nameof(IsSystemAccount), Name = "IX_Customer_Deleted_IsSystemAccount")]
+    [Index(nameof(IsSystemAccount), Name = "IX_IsSystemAccount")]
+    [Index(nameof(SystemName), Name = "IX_SystemName")]
+    [Index(nameof(LastIpAddress), Name = "IX_Customer_LastIpAddress")]
+    [Index(nameof(CreatedOnUtc), Name = "IX_Customer_CreatedOn")]
+    [Index(nameof(LastActivityDateUtc), Name = "IX_Customer_LastActivity")]
+    [Index(nameof(FullName), Name = "IX_Customer_FullName")]
+    [Index(nameof(Company), Name = "IX_Customer_Company")]
+    [Index(nameof(CustomerNumber), Name = "IX_Customer_CustomerNumber")]
+    [Index(nameof(BirthDate), Name = "IX_Customer_BirthDate")]
     public partial class Customer : BaseEntity, ISoftDeletable
     {
         private ICollection<ExternalAuthenticationRecord> _externalAuthenticationRecords;
@@ -105,35 +116,30 @@ namespace SmartStore.Core.Domain.Customers
         /// <summary>
         /// Gets or sets a value indicating whether the customer has been deleted
         /// </summary>
-		[Index]
-        [Index("IX_Customer_Deleted_IsSystemAccount", 1)]
         public bool Deleted { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the customer account is system
         /// </summary>
 		[DataMember]
-        [Index]
-        [Index("IX_Customer_Deleted_IsSystemAccount", 2)]
         public bool IsSystemAccount { get; set; }
 
         /// <summary>
         /// Gets or sets the customer system name
         /// </summary>
 		[DataMember]
-        [Index]
         public string SystemName { get; set; }
 
         /// <summary>
         /// Gets or sets the last IP address
         /// </summary>
-		[DataMember, Index("IX_Customer_LastIpAddress")]
+		[DataMember]
         public string LastIpAddress { get; set; }
 
         /// <summary>
         /// Gets or sets the date and time of entity creation
         /// </summary>
-		[DataMember, Index("IX_Customer_CreatedOn")]
+		[DataMember]
         public DateTime CreatedOnUtc { get; set; }
 
         /// <summary>
@@ -145,7 +151,7 @@ namespace SmartStore.Core.Domain.Customers
         /// <summary>
         /// Gets or sets the date and time of last activity
         /// </summary>
-		[DataMember, Index("IX_Customer_LastActivity")]
+		[DataMember]
         public DateTime LastActivityDateUtc { get; set; }
 
         /// <summary>
@@ -162,16 +168,16 @@ namespace SmartStore.Core.Domain.Customers
         [DataMember]
         public string LastName { get; set; }
 
-        [DataMember, Index("IX_Customer_FullName")]
+        [DataMember]
         public string FullName { get; set; }
 
-        [DataMember, Index("IX_Customer_Company")]
+        [DataMember]
         public string Company { get; set; }
 
-        [DataMember, Index("IX_Customer_CustomerNumber")]
+        [DataMember]
         public string CustomerNumber { get; set; }
 
-        [DataMember, Index("IX_Customer_BirthDate")]
+        [DataMember]
         public DateTime? BirthDate { get; set; }
 
         [DataMember]

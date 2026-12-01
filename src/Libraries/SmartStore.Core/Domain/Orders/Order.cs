@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Discounts;
@@ -17,6 +17,7 @@ namespace SmartStore.Core.Domain.Orders
     /// Represents an order
     /// </summary>
     [DataContract]
+    [Index(nameof(Deleted), Name = "IX_Deleted")]
     public partial class Order : BaseEntity, IAuditable, ISoftDeletable
     {
         private ICollection<WalletHistory> _walletHistory;
@@ -440,7 +441,6 @@ namespace SmartStore.Core.Domain.Orders
         /// <summary>
         /// Gets or sets a value indicating whether the entity has been deleted
         /// </summary>
-		[Index]
         public bool Deleted { get; set; }
 
         /// <summary>

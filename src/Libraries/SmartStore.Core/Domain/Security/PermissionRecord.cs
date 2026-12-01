@@ -1,11 +1,12 @@
 ﻿using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Security
 {
     /// <summary>
     /// Represents a permission record.
     /// </summary>
+    [Index(nameof(SystemName), Name = "IX_SystemName")]
     public class PermissionRecord : BaseEntity
     {
         private ICollection<PermissionRoleMapping> _permissionRoleMappings;
@@ -13,7 +14,6 @@ namespace SmartStore.Core.Domain.Security
         /// <summary>
         /// Gets or sets the permission system name.
         /// </summary>
-        [Index]
         public string SystemName { get; set; }
 
         /// <summary>

@@ -1,11 +1,12 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 namespace SmartStore.Core.Domain.Common
 {
     /// <summary>
     /// Represents a generic attribute
     /// </summary>
 	[DataContract]
+    [Index(nameof(Key), Name = "IX_GenericAttribute_Key")]
     public partial class GenericAttribute : BaseEntity
     {
         /// <summary>
@@ -23,7 +24,7 @@ namespace SmartStore.Core.Domain.Common
         /// <summary>
         /// Gets or sets the key
         /// </summary>
-		[DataMember, Index("IX_GenericAttribute_Key")]
+		[DataMember]
         public string Key { get; set; }
 
         /// <summary>

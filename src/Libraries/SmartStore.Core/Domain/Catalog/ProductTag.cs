@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 
 namespace SmartStore.Core.Domain.Catalog
@@ -9,6 +9,7 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a product tag.
     /// </summary>
 	[DataContract]
+    [Index(nameof(Published), Name = "IX_ProductTag_Published")]
     public partial class ProductTag : BaseEntity, ILocalizedEntity
     {
         private ICollection<Product> _products;
@@ -23,7 +24,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets a value indicating whether the entity is published.
         /// </summary>
         [DataMember]
-        [Index("IX_ProductTag_Published")]
         public bool Published { get; set; } = true;
 
         /// <summary>

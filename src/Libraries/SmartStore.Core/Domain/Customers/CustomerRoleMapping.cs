@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Customers
 {
@@ -8,6 +9,7 @@ namespace SmartStore.Core.Domain.Customers
     /// </summary>
     [DataContract]
     [Table("CustomerRoleMapping")]
+    [Index(nameof(IsSystemMapping), Name = "IX_IsSystemMapping")]
     public partial class CustomerRoleMapping : BaseEntity
     {
         /// <summary>
@@ -26,7 +28,6 @@ namespace SmartStore.Core.Domain.Customers
         /// Indicates whether the mapping is created by the user or by the system.
         /// </summary>
         [DataMember]
-        [Index]
         public bool IsSystemMapping { get; set; }
 
         /// <summary>

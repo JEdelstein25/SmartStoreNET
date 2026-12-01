@@ -1,5 +1,5 @@
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 
 namespace SmartStore.Core.Domain.Catalog
 {
@@ -7,6 +7,7 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a product manufacturer mapping
     /// </summary>
     [DataContract]
+    [Index(nameof(IsFeaturedProduct), Name = "IX_IsFeaturedProduct")]
     public partial class ProductManufacturer : BaseEntity
     {
         /// <summary>
@@ -25,7 +26,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets a value indicating whether the product is featured
         /// </summary>
 		[DataMember]
-        [Index]
         public bool IsFeaturedProduct { get; set; }
 
         /// <summary>

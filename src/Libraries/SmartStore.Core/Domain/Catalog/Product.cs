@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Discounts;
 using SmartStore.Core.Domain.Localization;
@@ -17,6 +17,13 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a product
     /// </summary>
     [DataContract]
+    [Index(nameof(Visibility), Name = "IX_Visibility")]
+    [Index(nameof(ManufacturerPartNumber), Name = "IX_ManufacturerPartNumber")]
+    [Index(nameof(Gtin), Name = "IX_Gtin")]
+    [Index(nameof(Published), nameof(Deleted), nameof(IsSystemProduct), Name = "IX_Product_Published_Deleted_IsSystemProduct")]
+    [Index(nameof(Deleted), Name = "IX_Deleted")]
+    [Index(nameof(IsSystemProduct), Name = "IX_IsSystemProduct")]
+    [Index(nameof(SystemName), nameof(IsSystemProduct), Name = "IX_Product_SystemName_IsSystemProduct")]
     public partial class Product : BaseEntity, IAuditable, ISoftDeletable, ILocalizedEntity, ISlugSupported, IAclSupported, IStoreMappingSupported, IMergedData
     {
         #region static
@@ -90,7 +97,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets the visibility level of the product.
         /// </summary>
         [DataMember]
-        [Index]
         public ProductVisibility Visibility { get; set; }
 
         /// <summary>
@@ -216,7 +222,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets the manufacturer part number
         /// </summary>
         [DataMember]
-        [Index]
         public string ManufacturerPartNumber
         {
             [DebuggerStepThrough]
@@ -228,7 +233,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets the Global Trade Item Number (GTIN). These identifiers include UPC (in North America), EAN (in Europe), JAN (in Japan), and ISBN (for books).
         /// </summary>
         [DataMember]
-        [Index]
         public string Gtin
         {
             [DebuggerStepThrough]
@@ -669,30 +673,23 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets a value indicating whether the entity is published
         /// </summary>
 		[DataMember]
-        [Index("IX_Product_Published_Deleted_IsSystemProduct", 1)]
         public bool Published { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the entity has been deleted
         /// </summary>
-		[Index]
-        [Index("IX_Product_Published_Deleted_IsSystemProduct", 2)]
         public bool Deleted { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the entity is a system product.
         /// </summary>
         [DataMember]
-        [Index]
-        [Index("IX_Product_SystemName_IsSystemProduct", 2)]
-        [Index("IX_Product_Published_Deleted_IsSystemProduct", 3)]
         public bool IsSystemProduct { get; set; }
 
         /// <summary>
         /// Gets or sets the product system name.
         /// </summary>
         [DataMember]
-        [Index("IX_Product_SystemName_IsSystemProduct", 1)]
         public string SystemName { get; set; }
 
         /// <summary>

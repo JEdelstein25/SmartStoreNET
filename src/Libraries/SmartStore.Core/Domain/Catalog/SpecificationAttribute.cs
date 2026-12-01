@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Search;
 using SmartStore.Core.Search.Facets;
@@ -11,6 +11,7 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a specification attribute
     /// </summary>
     [DataContract]
+    [Index(nameof(AllowFiltering), Name = "IX_AllowFiltering")]
     public partial class SpecificationAttribute : BaseEntity, ILocalizedEntity, ISearchAlias
     {
         private ICollection<SpecificationAttributeOption> _specificationAttributeOptions;
@@ -43,7 +44,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets whether the specification attribute can be filtered. Only effective in accordance with MegaSearchPlus plugin.
         /// </summary>
         [DataMember]
-        [Index]
         public bool AllowFiltering { get; set; }
 
         /// <summary>

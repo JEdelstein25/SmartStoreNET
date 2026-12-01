@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Discounts;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Media;
@@ -16,6 +16,8 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a manufacturer
     /// </summary>
     [DataContract]
+    [Index(nameof(SubjectToAcl), Name = "IX_SubjectToAcl")]
+    [Index(nameof(Deleted), Name = "IX_Deleted")]
     public partial class Manufacturer : BaseEntity, IAuditable, ISoftDeletable, ILocalizedEntity, ISlugSupported, IAclSupported, IStoreMappingSupported, IPagingOptions
     {
         private ICollection<Discount> _appliedDiscounts;
@@ -109,7 +111,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets a value indicating whether the entity is subject to ACL.
         /// </summary>
         [DataMember]
-        [Index]
         public bool SubjectToAcl { get; set; }
 
         /// <summary>
@@ -121,7 +122,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// <summary>
         /// Gets or sets a value indicating whether the entity has been deleted
         /// </summary>
-		[Index]
         public bool Deleted { get; set; }
 
         /// <summary>

@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Security;
 using SmartStore.Core.Domain.Stores;
@@ -10,6 +11,11 @@ namespace SmartStore.Core.Domain.Cms
     /// Represents a menu item.
     /// </summary>
     [Table("MenuItemRecord")]
+    [Index(nameof(ParentItemId), Name = "IX_MenuItem_ParentItemId")]
+    [Index(nameof(Published), Name = "IX_MenuItem_Published")]
+    [Index(nameof(DisplayOrder), Name = "IX_MenuItem_DisplayOrder")]
+    [Index(nameof(LimitedToStores), Name = "IX_MenuItem_LimitedToStores")]
+    [Index(nameof(SubjectToAcl), Name = "IX_MenuItem_SubjectToAcl")]
     public class MenuItemRecord : BaseEntity, ILocalizedEntity, IStoreMappingSupported, IAclSupported
     {
         /// <summary>
@@ -27,7 +33,6 @@ namespace SmartStore.Core.Domain.Cms
         /// <summary>
         /// Gets or sets the parent menu item identifier. 0 if the item has no parent.
         /// </summary>
-        [Index("IX_MenuItem_ParentItemId")]
         public int ParentItemId { get; set; }
 
         /// <summary>
@@ -63,13 +68,11 @@ namespace SmartStore.Core.Domain.Cms
         /// <summary>
         /// Gets or sets a value indicating whether the menu item is published.
         /// </summary>
-        [Index("IX_MenuItem_Published")]
         public bool Published { get; set; } = true;
 
         /// <summary>
         /// Gets or sets the display order.
         /// </summary>
-        [Index("IX_MenuItem_DisplayOrder")]
         public int DisplayOrder { get; set; }
 
         /// <summary>
@@ -125,13 +128,11 @@ namespace SmartStore.Core.Domain.Cms
         /// <summary>
         /// Gets or sets a value indicating whether the entity is limited/restricted to certain stores.
         /// </summary>
-        [Index("IX_MenuItem_LimitedToStores")]
         public bool LimitedToStores { get; set; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the entity is subject to ACL.
         /// </summary>
-        [Index("IX_MenuItem_SubjectToAcl")]
         public bool SubjectToAcl { get; set; }
     }
 }

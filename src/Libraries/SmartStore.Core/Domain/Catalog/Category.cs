@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Diagnostics;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Discounts;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Rules.Domain;
@@ -15,6 +15,7 @@ namespace SmartStore.Core.Domain.Catalog
     /// </summary>
     [DataContract]
     [DebuggerDisplay("{Id}: {Name} (Parent: {ParentCategoryId})")]
+    [Index(nameof(Deleted), Name = "IX_Deleted")]
     public partial class Category : BaseEntity, ICategoryNode, IAuditable, ISoftDeletable, IPagingOptions, IRulesContainer
     {
         private ICollection<RuleSetEntity> _ruleSets;
@@ -173,7 +174,6 @@ namespace SmartStore.Core.Domain.Catalog
         /// <summary>
         /// Gets or sets a value indicating whether the entity has been deleted
         /// </summary>
-		[Index]
         public bool Deleted { get; set; }
 
         /// <summary>

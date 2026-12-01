@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Search;
 using SmartStore.Core.Search.Facets;
@@ -11,6 +11,8 @@ namespace SmartStore.Core.Domain.Catalog
     /// Represents a product attribute
     /// </summary>
     [DataContract]
+    [Index(nameof(AllowFiltering), Name = "IX_AllowFiltering")]
+    [Index(nameof(DisplayOrder), Name = "IX_DisplayOrder")]
     public partial class ProductAttribute : BaseEntity, ILocalizedEntity, ISearchAlias
     {
         private ICollection<ProductAttributeOptionsSet> _productAttributeOptionsSets;
@@ -37,14 +39,12 @@ namespace SmartStore.Core.Domain.Catalog
         /// Gets or sets whether the attribute can be filtered
         /// </summary>
         [DataMember]
-        [Index]
         public bool AllowFiltering { get; set; }
 
         /// <summary>
         /// Gets or sets the display order
         /// </summary>
         [DataMember]
-        [Index]
         public int DisplayOrder { get; set; }
 
         /// <summary>

@@ -1,13 +1,20 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
 using System.Runtime.Serialization;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Localization;
 
 namespace SmartStore.Core.Domain.Media
 {
     [DataContract]
+    [Index(nameof(FolderId), nameof(MediaType), nameof(Extension), nameof(PixelSize), nameof(Deleted), Name = "IX_Media_MediaType")]
+    [Index(nameof(FolderId), nameof(Extension), nameof(PixelSize), nameof(Deleted), Name = "IX_Media_Extension")]
+    [Index(nameof(FolderId), nameof(PixelSize), nameof(Deleted), Name = "IX_Media_PixelSize")]
+    [Index(nameof(FolderId), nameof(Name), nameof(Deleted), Name = "IX_Media_Name")]
+    [Index(nameof(FolderId), nameof(Size), nameof(Deleted), Name = "IX_Media_Size")]
+    [Index(nameof(FolderId), nameof(Deleted), Name = "IX_Media_UpdatedOnUtc")]
+    [Index(nameof(FolderId), nameof(Deleted), Name = "IX_Media_FolderId")]
     public partial class MediaFile : BaseEntity, ITransient, IHasMedia, IAuditable, ISoftDeletable, ILocalizedEntity
     {
         #region static
@@ -37,13 +44,6 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the associated folder identifier.
         /// </summary>
         [DataMember]
-        [Index("IX_Media_MediaType", 0)]
-        [Index("IX_Media_Extension", 0)]
-        [Index("IX_Media_PixelSize", 0)]
-        [Index("IX_Media_Name", 0)]
-        [Index("IX_Media_Size", 0)]
-        [Index("IX_Media_UpdatedOnUtc", 0)]
-        [Index("IX_Media_FolderId", 0)]
         public int? FolderId { get; set; }
 
         /// <summary>
@@ -56,7 +56,6 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the SEO friendly name of the media file including file extension
         /// </summary>
         [DataMember]
-        [Index("IX_Media_Name", 1)]
         public string Name { get; set; }
 
         /// <summary>
@@ -75,8 +74,6 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the (dotless) file extension
         /// </summary>
         [DataMember]
-        [Index("IX_Media_MediaType", 2)]
-        [Index("IX_Media_Extension", 1)]
         public string Extension { get; set; }
 
         /// <summary>
@@ -89,23 +86,18 @@ namespace SmartStore.Core.Domain.Media
         /// Gets or sets the file media type (image, video, audio, document etc.)
         /// </summary>
         [DataMember]
-        [Index("IX_Media_MediaType", 1)]
         public string MediaType { get; set; }
 
         /// <summary>
         /// Gets or sets the file size in bytes
         /// </summary>
         [DataMember]
-        [Index("IX_Media_Size", 1)]
         public int Size { get; set; }
 
         /// <summary>
         /// Gets or sets the total pixel size of an image (width * height)
         /// </summary>
         [DataMember]
-        [Index("IX_Media_MediaType", 3)]
-        [Index("IX_Media_Extension", 2)]
-        [Index("IX_Media_PixelSize", 1)]
         public int? PixelSize { get; set; }
 
         /// <summary>
@@ -147,13 +139,6 @@ namespace SmartStore.Core.Domain.Media
         /// <summary>
         /// Gets or sets a value indicating whether the file has been soft deleted
         /// </summary>
-        [Index("IX_Media_MediaType", 4)]
-        [Index("IX_Media_Extension", 3)]
-        [Index("IX_Media_PixelSize", 2)]
-        [Index("IX_Media_Name", 2)]
-        [Index("IX_Media_Size", 2)]
-        [Index("IX_Media_UpdatedOnUtc", 2)]
-        [Index("IX_Media_FolderId", 1)]
         public bool Deleted { get; set; }
 
         /// <summary>
