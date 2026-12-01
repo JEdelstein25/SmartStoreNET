@@ -148,11 +148,10 @@ namespace SmartStore.Services.Blogs
                         where !bp.LimitedToStores || storeId == sm.StoreId
                         select bp;
 
-                // Only distinct blog posts (group by ID).
-                query = from bp in query
-                        group bp by bp.Id into bpGroup
-                        orderby bpGroup.Key
-                        select bpGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _blogPostRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             query = query.OrderByDescending(b => b.CreatedOnUtc);

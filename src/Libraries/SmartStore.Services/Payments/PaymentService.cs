@@ -219,11 +219,10 @@ namespace SmartStore.Services.Payments
                         where !x.LimitedToStores || storeId == sm.StoreId
                         select x;
 
-                    query =
-                        from x in query
-                        group x by x.Id into mGroup
-                        orderby mGroup.Key
-                        select mGroup.FirstOrDefault();
+                    // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                    // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                    var matchingIds = query.Select(x => x.Id);
+                    query = _paymentMethodRepository.TableUntracked.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
                 }
 
                 var methods = query

@@ -119,11 +119,10 @@ namespace SmartStore.Services.Messages
                             where !t.LimitedToStores || storeId == sm.StoreId
                             select t;
 
-                    // Only distinct items (group by ID)
-                    query = from t in query
-                            group t by t.Id into tGroup
-                            orderby tGroup.Key
-                            select tGroup.FirstOrDefault();
+                    // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                    // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                    var matchingIds = query.Select(x => x.Id);
+                    query = _messageTemplateRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
                     query = query.OrderBy(t => t.Name);
                 }
 

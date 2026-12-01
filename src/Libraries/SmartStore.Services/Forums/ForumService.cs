@@ -196,11 +196,10 @@ namespace SmartStore.Services.Forums
 
             if (joinApplied)
             {
-                query =
-                    from fg in query
-                    group fg by fg.Id into fgGroup
-                    orderby fgGroup.Key
-                    select fgGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _forumGroupRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             query = query.OrderBy(x => x.DisplayOrder);
@@ -405,11 +404,10 @@ namespace SmartStore.Services.Forums
 
             if (joinApplied)
             {
-                query =
-                    from ft in query
-                    group ft by ft.Id into ftGroup
-                    orderby ftGroup.Key
-                    select ftGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _forumTopicRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             query = query.OrderByDescending(x => x.LastPostTime);

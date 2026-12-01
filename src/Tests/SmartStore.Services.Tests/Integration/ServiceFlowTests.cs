@@ -8,18 +8,26 @@ using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
 using SmartStore.Core.Data.Hooks;
+using SmartStore.Core.Domain.Blogs;
 using SmartStore.Core.Domain.Catalog;
+using SmartStore.Core.Domain.Cms;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Customers;
+using SmartStore.Core.Domain.DataExchange;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Discounts;
+using SmartStore.Core.Domain.Forums;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Domain.Messages;
+using SmartStore.Core.Domain.News;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.Core.Domain.Security;
+using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Domain.Tax;
+using SmartStore.Core.Domain.Topics;
 using SmartStore.Core.Events;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Logging;
@@ -32,25 +40,32 @@ using SmartStore.Rules;
 using SmartStore.Rules.Domain;
 using SmartStore.Rules.Filters;
 using SmartStore.Services.Affiliates;
+using SmartStore.Services.Blogs;
 using SmartStore.Services.Cart.Rules;
 using SmartStore.Services.Catalog;
+using SmartStore.Services.Cms;
 using SmartStore.Services.Common;
 using SmartStore.Services.Configuration;
 using SmartStore.Services.Customers;
+using SmartStore.Services.DataExchange.Export;
 using SmartStore.Services.Directory;
 using SmartStore.Services.Discounts;
+using SmartStore.Services.Forums;
 using SmartStore.Services.Helpers;
 using SmartStore.Services.Hooks;
 using SmartStore.Services.Localization;
 using SmartStore.Services.Media;
 using SmartStore.Services.Messages;
+using SmartStore.Services.News;
 using SmartStore.Services.Orders;
 using SmartStore.Services.Payments;
 using SmartStore.Services.Search;
 using SmartStore.Services.Security;
+using SmartStore.Services.Seo;
 using SmartStore.Services.Shipping;
 using SmartStore.Services.Stores;
 using SmartStore.Services.Tax;
+using SmartStore.Services.Topics;
 
 namespace SmartStore.Services.Tests.Integration
 {
@@ -97,14 +112,7 @@ namespace SmartStore.Services.Tests.Integration
         [SetUp]
         public void CreateContext()
         {
-            _ctx = _db.CreateContext();
-
-            // The shop sets the audit dates of new orders, cart items and so on with this hook. Without it they stay
-            // at 0001-01-01, which PostgreSQL stores but SQL Server's datetime columns reject.
-            _ctx.DbHookHandler = new DefaultDbHookHandler(new[]
-            {
-                new Lazy<IDbSaveHook, HookMetadata>(() => new AuditableHook(), HookMetadata.Create<AuditableHook, ObjectContextBase>(typeof(IAuditable), true))
-            });
+            _ctx = CreateContextWithHooks();
 
             _previousEngine = Singleton<IEngine>.Instance;
             _engineServices.Clear();
@@ -116,6 +124,20 @@ namespace SmartStore.Services.Tests.Integration
         {
             EngineContext.Replace(_previousEngine);
             _ctx?.Dispose();
+        }
+
+        private SmartObjectContext CreateContextWithHooks()
+        {
+            var ctx = _db.CreateContext();
+
+            // The shop sets the audit dates of new orders, cart items and so on with this hook. Without it they stay
+            // at 0001-01-01, which PostgreSQL stores but SQL Server's datetime columns reject.
+            ctx.DbHookHandler = new DefaultDbHookHandler(new[]
+            {
+                new Lazy<IDbSaveHook, HookMetadata>(() => new AuditableHook(), HookMetadata.Create<AuditableHook, ObjectContextBase>(typeof(IAuditable), true))
+            });
+
+            return ctx;
         }
 
         private void Flow(string name)
@@ -692,6 +714,347 @@ namespace SmartStore.Services.Tests.Integration
             Assert.That(customerAfter.ShippingAddress.FirstName, Is.EqualTo("Work"));
             Assert.That(check.Set<Product>().Find(productId).ProductTags.Select(x => x.Name), Is.EqualTo(new[] { "keep" }));
         }
+
+        #region Store-mapped and ACL-filtered queries
+
+        private int OtherStoreId => _shop.StoreId + 1000;
+
+        /// <summary>
+        /// Saves three entities of a store-mapped kind. "shared" is not limited to stores but still has mappings for this
+        /// and another store, so the services' store-mapping joins return it twice and must remove the duplicate. "here" is
+        /// limited to this store; "elsewhere" is limited to another store and never matches.
+        /// </summary>
+        private void SeedStoreMapped<T>(T shared, T here, T elsewhere) where T : BaseEntity, IStoreMappingSupported
+        {
+            shared.LimitedToStores = false;
+            here.LimitedToStores = true;
+            elsewhere.LimitedToStores = true;
+
+            using var ctx = CreateContextWithHooks();
+            ctx.AddRange(shared, here, elsewhere);
+            ctx.SaveChanges();
+
+            var entityName = typeof(T).Name;
+            ctx.AddRange(
+                new StoreMapping { EntityName = entityName, EntityId = shared.Id, StoreId = _shop.StoreId },
+                new StoreMapping { EntityName = entityName, EntityId = shared.Id, StoreId = OtherStoreId },
+                new StoreMapping { EntityName = entityName, EntityId = here.Id, StoreId = _shop.StoreId },
+                new StoreMapping { EntityName = entityName, EntityId = elsewhere.Id, StoreId = OtherStoreId });
+            ctx.SaveChanges();
+        }
+
+        /// <summary>
+        /// The names this fixture's flows seed for store-mapped entities, in the order given.
+        /// </summary>
+        private static string[] Seeded(IEnumerable<string> names) => names.Where(x => x != null && x.StartsWith("Flow ")).ToArray();
+
+        // In each flow "shared" is saved first, so the old group-by-Id dedup sorted it first. The services' own sorts put
+        // "here" first, so the expected order shows that the service sorts on top of the dedup.
+        private static readonly string[] HereThenShared = { "Flow here", "Flow shared" };
+
+        [Test]
+        public void Store_mapped_lists_remove_join_duplicates()
+        {
+            Flow("Store-mapped lists: countries, topics, checkout attributes, news, payment and shipping methods, message templates, blog posts, menus");
+            var s = CreateServices();
+            var storeId = _shop.StoreId;
+            var now = DateTime.UtcNow;
+
+            Country NewCountry(string name, int displayOrder, string iso) => new Country
+            {
+                Name = name, DisplayOrder = displayOrder, Published = true, AllowsBilling = true, AllowsShipping = true,
+                TwoLetterIsoCode = iso, ThreeLetterIsoCode = iso + "X"
+            };
+            SeedStoreMapped(NewCountry("Flow shared", 2, "XS"), NewCountry("Flow here", 1, "XH"), NewCountry("Flow elsewhere", 0, "XE"));
+            var countries = new CountryService(s.Common, Repo<Country>(), Repo<StoreMapping>()) { QuerySettings = DbQuerySettings.Default };
+            Assert.That(Seeded(countries.GetAllCountries().Select(x => x.Name)), Is.EqualTo(HereThenShared));
+
+            Topic NewTopic(string title, int priority) => new Topic { SystemName = title.Replace(" ", ""), Title = title, Body = title, Priority = priority, IsPublished = true };
+            SeedStoreMapped(NewTopic("Flow shared", 2), NewTopic("Flow here", 1), NewTopic("Flow elsewhere", 0));
+            var topics = new TopicService(s.Common, Repo<Topic>(), Repo<StoreMapping>(), Mock.Of<IStoreMappingService>(), Repo<AclRecord>(), new SeoSettings()) { QuerySettings = DbQuerySettings.Default };
+            Assert.That(Seeded(topics.GetAllTopics(storeId).Select(x => x.Title)), Is.EqualTo(HereThenShared));
+            var topicPage = topics.GetAllTopics(storeId, 1, 1);
+            Assert.That(topicPage.TotalCount, Is.EqualTo(2));
+            Assert.That(topicPage.Select(x => x.Title), Is.EqualTo(new[] { "Flow shared" }));
+
+            CheckoutAttribute NewCheckoutAttribute(string name, int displayOrder) => new CheckoutAttribute
+            {
+                Name = name, TextPrompt = name, IsActive = true, DisplayOrder = displayOrder, AttributeControlType = AttributeControlType.DropdownList
+            };
+            SeedStoreMapped(NewCheckoutAttribute("Flow shared", 2), NewCheckoutAttribute("Flow here", 1), NewCheckoutAttribute("Flow elsewhere", 0));
+            var checkoutAttributes = new CheckoutAttributeService(Repo<CheckoutAttribute>(), Repo<CheckoutAttributeValue>(), Repo<StoreMapping>(), Mock.Of<IEventPublisher>()) { QuerySettings = DbQuerySettings.Default };
+            Assert.That(Seeded(checkoutAttributes.GetAllCheckoutAttributes(storeId).Select(x => x.Name)), Is.EqualTo(HereThenShared));
+
+            // Newest first.
+            NewsItem NewNews(string title, int daysAgo) => new NewsItem { Title = title, Short = title, Full = title, Published = true, CreatedOnUtc = now.AddDays(-daysAgo) };
+            SeedStoreMapped(NewNews("Flow shared", 2), NewNews("Flow here", 1), NewNews("Flow elsewhere", 0));
+            var news = new NewsService(Repo<NewsItem>(), Repo<StoreMapping>());
+            Assert.That(Seeded(news.GetAllNews(storeId, 0, int.MaxValue).Select(x => x.Title)), Is.EqualTo(HereThenShared));
+            var newsPage = news.GetAllNews(storeId, 1, 1);
+            Assert.That(newsPage.TotalCount, Is.EqualTo(2));
+            Assert.That(newsPage.Select(x => x.Title), Is.EqualTo(new[] { "Flow shared" }));
+
+            PaymentMethod NewPaymentMethod(string systemName) => new PaymentMethod { PaymentMethodSystemName = systemName };
+            SeedStoreMapped(NewPaymentMethod("Flow shared"), NewPaymentMethod("Flow here"), NewPaymentMethod("Flow elsewhere"));
+            var payments = new PaymentService(Repo<PaymentMethod>(), Repo<StoreMapping>(), Mock.Of<IStoreMappingService>(), new PaymentSettings(), Mock.Of<ICartRuleProvider>(),
+                Mock.Of<IProviderManager>(), s.Common, Mock.Of<ITypeFinder>());
+            Assert.That(Seeded(payments.GetAllPaymentMethods(storeId).Keys), Is.EquivalentTo(HereThenShared));
+
+            ShippingMethod NewShippingMethod(string name, int displayOrder) => new ShippingMethod { Name = name, DisplayOrder = displayOrder };
+            SeedStoreMapped(NewShippingMethod("Flow shared", 2), NewShippingMethod("Flow here", 1), NewShippingMethod("Flow elsewhere", 0));
+            s.Shipping.QuerySettings = DbQuerySettings.Default;
+            Assert.That(Seeded(s.Shipping.GetAllShippingMethods(null, storeId).Select(x => x.Name)), Is.EqualTo(HereThenShared));
+
+            // Sorted by name.
+            MessageTemplate NewTemplate(string name) => new MessageTemplate { Name = name, To = "to@test.com", Subject = name, Body = name, IsActive = true };
+            SeedStoreMapped(NewTemplate("Flow shared"), NewTemplate("Flow here"), NewTemplate("Flow elsewhere"));
+            var templates = new MessageTemplateService(NullRequestCache.Instance, Repo<StoreMapping>(), Mock.Of<ILanguageService>(), Mock.Of<ILocalizedEntityService>(),
+                Mock.Of<IStoreMappingService>(), Repo<MessageTemplate>()) { QuerySettings = DbQuerySettings.Default };
+            Assert.That(Seeded(templates.GetAllMessageTemplates(storeId).Select(x => x.Name)), Is.EqualTo(HereThenShared));
+
+            // Newest first.
+            BlogPost NewBlogPost(string title, int daysAgo) => new BlogPost { Title = title, Intro = title, Body = title, IsPublished = true, CreatedOnUtc = now.AddDays(-daysAgo) };
+            SeedStoreMapped(NewBlogPost("Flow shared", 2), NewBlogPost("Flow here", 1), NewBlogPost("Flow elsewhere", 0));
+            var blogs = new BlogService(Repo<BlogPost>(), Repo<StoreMapping>(), new SeoSettings());
+            Assert.That(Seeded(blogs.GetAllBlogPosts(storeId, null, null, 0, int.MaxValue).Select(x => x.Title)), Is.EqualTo(HereThenShared));
+            var blogPage = blogs.GetAllBlogPosts(storeId, null, null, 1, 1);
+            Assert.That(blogPage.TotalCount, Is.EqualTo(2));
+            Assert.That(blogPage.Select(x => x.Title), Is.EqualTo(new[] { "Flow shared" }));
+
+            MenuRecord NewMenu(string title, int displayOrder) => new MenuRecord { SystemName = title.Replace(" ", ""), Title = title, DisplayOrder = displayOrder };
+            var sharedMenu = NewMenu("Flow shared", 2);
+            SeedStoreMapped(sharedMenu, NewMenu("Flow here", 1), NewMenu("Flow elsewhere", 0));
+            MenuItemRecord NewMenuItem(string title) => new MenuItemRecord { MenuId = sharedMenu.Id, ProviderName = "entity", Title = title };
+            SeedStoreMapped(NewMenuItem("Flow shared"), NewMenuItem("Flow here"), NewMenuItem("Flow elsewhere"));
+            var menus = new MenuStorage(Repo<MenuRecord>(), Repo<MenuItemRecord>(), Repo<StoreMapping>(), Repo<AclRecord>(), s.Common);
+            Assert.That(Seeded(menus.GetAllMenus(null, storeId).Select(x => x.Title)), Is.EqualTo(HereThenShared));
+            Assert.That(Seeded(menus.GetMenuItems(sharedMenu.Id, storeId).Select(x => x.Title)), Is.EquivalentTo(HereThenShared));
+            Assert.That(Seeded(menus.GetMenuItems(sharedMenu.SystemName, storeId).Select(x => x.Title)), Is.EquivalentTo(HereThenShared));
+        }
+
+        [Test]
+        public void Category_and_manufacturer_lists_remove_join_duplicates()
+        {
+            Flow("CategoryService and ManufacturerService store- and ACL-filtered lists");
+            var s = CreateServices();
+            var now = DateTime.UtcNow;
+
+            int parentId;
+            using (var setup = CreateContextWithHooks())
+            {
+                var parent = new Category { Name = "Flow parent", Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+                setup.Add(parent);
+                setup.SaveChanges();
+                parentId = parent.Id;
+            }
+
+            Category NewCategory(string name, int displayOrder) => new Category { Name = name, ParentCategoryId = parentId, DisplayOrder = displayOrder, Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+            var sharedCategory = NewCategory("Flow shared", 2);
+            SeedStoreMapped(sharedCategory, NewCategory("Flow here", 1), NewCategory("Flow elsewhere", 0));
+
+            Manufacturer NewManufacturer(string name) => new Manufacturer { Name = name, Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+            var sharedManufacturer = NewManufacturer("Flow shared");
+            SeedStoreMapped(sharedManufacturer, NewManufacturer("Flow here"), NewManufacturer("Flow elsewhere"));
+
+            // Two products in the shared category and of the shared manufacturer; the one saved second comes first.
+            int firstId, secondId;
+            using (var setup = CreateContextWithHooks())
+            {
+                Product NewProduct(string name, int displayOrder)
+                {
+                    var product = new Product { Name = name, ProductType = ProductType.SimpleProduct, Visibility = ProductVisibility.Full, Published = true, CreatedOnUtc = now, UpdatedOnUtc = now };
+                    product.ProductCategories.Add(new ProductCategory { CategoryId = sharedCategory.Id, DisplayOrder = displayOrder });
+                    product.ProductManufacturers.Add(new ProductManufacturer { ManufacturerId = sharedManufacturer.Id, DisplayOrder = displayOrder });
+                    setup.Add(product);
+                    return product;
+                }
+
+                var second = NewProduct("Flow second", 2);
+                var first = NewProduct("Flow first", 1);
+                setup.SaveChanges();
+                firstId = first.Id;
+                secondId = second.Id;
+            }
+
+            var categories = new CategoryService(NullRequestCache.Instance, NullCache.Instance, Repo<Category>(), Repo<ProductCategory>(), Repo<Product>(), Repo<AclRecord>(),
+                Repo<StoreMapping>(), s.WorkContext, s.StoreContext, Mock.Of<IEventPublisher>(), Mock.Of<IStoreMappingService>(), Mock.Of<IAclService>(), Mock.Of<ICustomerService>(),
+                Mock.Of<IStoreService>(), Mock.Of<ICatalogSearchService>()) { QuerySettings = DbQuerySettings.Default };
+
+            Assert.That(categories.GetAllCategoriesByParentCategoryId(parentId).Select(x => x.Name), Is.EqualTo(HereThenShared));
+            var categoryPage = categories.GetAllCategories("Flow", 0, 2, storeId: _shop.StoreId);
+            Assert.That(categoryPage.TotalCount, Is.EqualTo(3));
+            Assert.That(categoryPage.Select(x => x.Name), Is.EqualTo(new[] { "Flow parent", "Flow here" }));
+            Assert.That(categories.GetProductCategoriesByCategoryId(sharedCategory.Id, 0, int.MaxValue).Select(x => x.ProductId), Is.EqualTo(new[] { firstId, secondId }));
+
+            var manufacturers = new ManufacturerService(NullRequestCache.Instance, Repo<Manufacturer>(), Repo<ProductManufacturer>(), Repo<Product>(), Repo<StoreMapping>(),
+                Repo<AclRecord>(), s.WorkContext, s.StoreContext) { QuerySettings = DbQuerySettings.Default };
+
+            Assert.That(manufacturers.GetProductManufacturersByManufacturerId(sharedManufacturer.Id, 0, int.MaxValue).Select(x => x.ProductId), Is.EqualTo(new[] { firstId, secondId }));
+            var manufacturerPage = manufacturers.GetProductManufacturersByManufacturerId(sharedManufacturer.Id, 1, 1);
+            Assert.That(manufacturerPage.TotalCount, Is.EqualTo(2));
+            Assert.That(manufacturerPage.Select(x => x.ProductId), Is.EqualTo(new[] { secondId }));
+            Assert.That(manufacturers.GetProductManufacturersByProductId(firstId).Select(x => x.Manufacturer.Name), Is.EqualTo(new[] { "Flow shared" }));
+            Assert.That(manufacturers.GetProductManufacturersByProductIds(new[] { firstId, secondId }).Select(x => (x.Key, x.Value.Count)), Is.EqualTo(new[] { (firstId, 1), (secondId, 1) }.OrderBy(x => x.Item1)));
+        }
+
+        [Test]
+        public void ProductService_load_flags_low_stock_and_applied_discounts()
+        {
+            Flow("ProductService load flags, low stock products and applied discounts");
+            var s = CreateServices();
+            var productService = new ProductService(Repo<Product>(), Repo<RelatedProduct>(), Repo<CrossSellProduct>(), Repo<TierPrice>(), Repo<ProductMediaFile>(),
+                Repo<ProductVariantAttributeCombination>(), Repo<ProductBundleItem>(), Repo<ShoppingCartItem>(), s.ProductAttributes, s.ProductAttributeParser, _ctx,
+                new LocalizationSettings(), s.Common);
+
+            // Without lazy loading, the navigations below hold only what the load flags included.
+            _ctx.ChangeTracker.LazyLoadingEnabled = false;
+            var flags = ProductLoadFlags.WithCategories | ProductLoadFlags.WithManufacturers | ProductLoadFlags.WithAttributes | ProductLoadFlags.WithAttributeValues
+                | ProductLoadFlags.WithBundleItems | ProductLoadFlags.WithSpecificationAttributes | ProductLoadFlags.WithTierPrices | ProductLoadFlags.WithTags
+                | ProductLoadFlags.WithDiscounts;
+            var products = productService.GetProductsByIds(new[] { _shop.DiscountedProductId, _shop.TieredProductId }, flags);
+
+            Assert.That(products.Select(x => x.Id), Is.EqualTo(new[] { _shop.DiscountedProductId, _shop.TieredProductId }));
+            var tiered = products[1];
+            Assert.That(tiered.ProductCategories.Select(x => x.Category.Name), Is.EqualTo(new[] { "Shirts" }));
+            Assert.That(tiered.ProductManufacturers.Select(x => x.Manufacturer.Name), Is.EqualTo(new[] { "Acme" }));
+            Assert.That(tiered.ProductVariantAttributes.Select(x => x.ProductAttribute.Name), Is.EqualTo(new[] { "Size" }));
+            Assert.That(tiered.ProductVariantAttributes.SelectMany(x => x.ProductVariantAttributeValues).Select(x => x.Name), Is.EqualTo(new[] { "L" }));
+            Assert.That(tiered.TierPrices.Select(x => x.Quantity), Is.EqualTo(new[] { 3 }));
+            Assert.That(tiered.ProductTags.Select(x => x.Name).OrderBy(x => x), Is.EqualTo(new[] { "blue", "hidden", "red" }));
+            Assert.That(products[0].AppliedDiscounts.Select(x => x.Name), Is.EqualTo(new[] { "25% off" }));
+            _ctx.ChangeTracker.LazyLoadingEnabled = true;
+
+            var discounts = productService.GetAppliedDiscountsByProductIds(new[] { _shop.DiscountedProductId });
+            Assert.That(discounts[_shop.DiscountedProductId].Select(x => x.Name), Is.EqualTo(new[] { "25% off" }));
+            Assert.That(discounts[_shop.DiscountedProductId].Single().RuleSets, Is.Empty);
+
+            // Two sold-out attribute combinations join the product twice.
+            using (var setup = CreateContextWithHooks())
+            {
+                var lowStock = new Product
+                {
+                    Name = "Flow low stock", ProductType = ProductType.SimpleProduct, ManageInventoryMethod = ManageInventoryMethod.ManageStockByAttributes,
+                    CreatedOnUtc = DateTime.UtcNow, UpdatedOnUtc = DateTime.UtcNow
+                };
+                lowStock.ProductVariantAttributeCombinations.Add(new ProductVariantAttributeCombination { AttributesXml = "<Attributes>1</Attributes>", StockQuantity = 0 });
+                lowStock.ProductVariantAttributeCombinations.Add(new ProductVariantAttributeCombination { AttributesXml = "<Attributes>2</Attributes>", StockQuantity = 0 });
+                setup.Add(lowStock);
+                setup.SaveChanges();
+            }
+
+            Assert.That(productService.GetLowStockProducts().Count(x => x.Name == "Flow low stock"), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Forum_groups_topics_and_search_remove_join_duplicates()
+        {
+            Flow("ForumService groups and active topics, LinqForumSearchService");
+            var s = CreateServices();
+            var now = DateTime.UtcNow;
+
+            ForumGroup NewGroup(string name, int displayOrder) => new ForumGroup { Name = name, DisplayOrder = displayOrder, CreatedOnUtc = now, UpdatedOnUtc = now };
+            var groups = new[] { NewGroup("Flow shared", 2), NewGroup("Flow here", 1), NewGroup("Flow elsewhere", 0) };
+            SeedStoreMapped(groups[0], groups[1], groups[2]);
+
+            // One forum, topic and post per group. The newest post and the subject that sorts first are the ones of "here".
+            using (var setup = CreateContextWithHooks())
+            {
+                foreach (var (group, hoursAgo, subject) in new[] { (groups[0], 2, "Flow topic 2"), (groups[1], 1, "Flow topic 1"), (groups[2], 0, "Flow topic 0") })
+                {
+                    var forum = new Forum { ForumGroupId = group.Id, Name = group.Name, CreatedOnUtc = now, UpdatedOnUtc = now };
+                    var topic = new ForumTopic
+                    {
+                        Forum = forum, CustomerId = _shop.ShopperId, Subject = subject, TopicTypeId = (int)ForumTopicType.Normal, Published = true,
+                        LastPostTime = now.AddHours(-hoursAgo), CreatedOnUtc = now, UpdatedOnUtc = now
+                    };
+                    setup.Add(new ForumPost { ForumTopic = topic, CustomerId = _shop.ShopperId, Text = subject, IPAddress = "", Published = true, CreatedOnUtc = now, UpdatedOnUtc = now });
+                }
+
+                setup.SaveChanges();
+            }
+
+            var forums = new ForumService(Repo<ForumGroup>(), Repo<Forum>(), Repo<ForumTopic>(), Repo<ForumPost>(), Repo<PrivateMessage>(), Repo<ForumSubscription>(),
+                Repo<StoreMapping>(), Repo<AclRecord>(), new ForumSettings(), Repo<Customer>(), s.GenericAttributes, Mock.Of<ICustomerService>(),
+                new Lazy<IUrlRecordService>(Mock.Of<IUrlRecordService>), s.Common) { QuerySettings = DbQuerySettings.Default };
+
+            Assert.That(Seeded(forums.GetAllForumGroups(_shop.StoreId).Select(x => x.Name)), Is.EqualTo(HereThenShared));
+            Assert.That(forums.GetActiveTopics(0, 10).Select(x => x.Subject), Is.EqualTo(new[] { "Flow topic 1", "Flow topic 2" }));
+            Assert.That(forums.GetActiveTopics(0, 1).Select(x => x.Subject), Is.EqualTo(new[] { "Flow topic 1" }));
+
+            var search = new LinqForumSearchService(Repo<ForumPost>(), Repo<ForumTopic>(), Repo<Forum>(), Repo<ForumGroup>(), Repo<StoreMapping>(), Repo<AclRecord>(),
+                forums, s.Common, new CustomerSettings()) { QuerySettings = DbQuerySettings.Default };
+            var result = search.Search(new ForumSearchQuery().HasStoreId(_shop.StoreId).SortBy(ForumTopicSorting.SubjectAsc).Slice(0, 10));
+
+            Assert.That(result.TotalHitsCount, Is.EqualTo(2));
+            Assert.That(result.HitsEntityIds.Select(id => _ctx.Set<ForumPost>().Find(id).ForumTopic.Subject), Is.EqualTo(new[] { "Flow topic 1", "Flow topic 2" }));
+        }
+
+        [Test]
+        public void Customer_export_preview_eager_loads_addresses_and_roles()
+        {
+            Flow("DataExporter customer export preview");
+            var s = CreateServices();
+
+            var languages = new Mock<ILanguageService>();
+            languages.Setup(x => x.GetAllLanguages(It.IsAny<bool>(), It.IsAny<int>())).Returns(new List<Language> { Language });
+
+            var exporter = Construct<DataExporter>(s.Common, _ctx, languages.Object, Repo<Customer>(), Repo<Order>(), Repo<ShoppingCartItem>(), Repo<NewsLetterSubscription>());
+
+            var profile = new Core.Domain.ExportProfile { Name = "Flow customers", ProviderSystemName = "Flow.Customers", FolderName = "~/App_Data/_temp/ServiceFlowTests" };
+            var provider = new Provider<IExportProvider>(new Lazy<IExportProvider, ProviderMetadata>(
+                () => Mock.Of<IExportProvider>(x => x.EntityType == ExportEntityType.Customer),
+                new ProviderMetadata { SystemName = profile.ProviderSystemName }));
+            var request = new DataExportRequest(profile, provider) { HasPermission = true };
+            request.EntitiesToExport.Add(_shop.ShopperId);
+
+            // The export reads untracked entities, which cannot load lazily: everything below comes from its includes.
+            _ctx.ChangeTracker.LazyLoadingEnabled = false;
+            var result = exporter.Preview(request, 0);
+
+            Assert.That(result.TotalRecords, Is.EqualTo(1));
+            var record = (IDictionary<string, object>)result.Data.Single();
+            var customer = (Customer)record["Entity"];
+            Assert.That(customer.Id, Is.EqualTo(_shop.ShopperId));
+            Assert.That(customer.BillingAddress.FirstName, Is.EqualTo("Billing"));
+            Assert.That(customer.Addresses.Select(x => (x.FirstName, x.Country.TwoLetterIsoCode)).OrderBy(x => x.FirstName), Is.EqualTo(new[] { ("Billing", "US"), ("Shipping", "US") }));
+            var roles = ((IEnumerable<object>)record["CustomerRoles"]).Select(x => (CustomerRole)((IDictionary<string, object>)x)["Entity"]);
+            Assert.That(roles.Select(x => x.SystemName), Is.EqualTo(new[] { SystemCustomerRoleNames.Registered }));
+        }
+
+        /// <summary>
+        /// Creates a service whose constructor takes many services the flow does not use. Each parameter, or the value of
+        /// a Lazy parameter, gets the matching object from <paramref name="services"/>, otherwise a mock for interfaces,
+        /// a new instance for settings and null for anything else.
+        /// </summary>
+        private static T Construct<T>(params object[] services)
+        {
+            object Resolve(Type type)
+            {
+                var given = services.FirstOrDefault(type.IsInstanceOfType);
+                if (given != null)
+                    return given;
+                if (type.IsInterface)
+                    return ((Mock)Activator.CreateInstance(typeof(Mock<>).MakeGenericType(type))).Object;
+                return type.GetConstructor(Type.EmptyTypes) != null ? Activator.CreateInstance(type) : null;
+            }
+
+            var args = typeof(T).GetConstructors().Single().GetParameters().Select(p =>
+            {
+                var type = p.ParameterType;
+                if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Lazy<>))
+                    return Resolve(type);
+
+                var valueType = type.GetGenericArguments()[0];
+                var factory = System.Linq.Expressions.Expression.Lambda(
+                    typeof(Func<>).MakeGenericType(valueType),
+                    System.Linq.Expressions.Expression.Constant(Resolve(valueType), valueType)).Compile();
+                return Activator.CreateInstance(type, factory);
+            });
+
+            return (T)Activator.CreateInstance(typeof(T), args.ToArray());
+        }
+
+        #endregion
 
         /// <summary>
         /// Resolves the services that extension methods such as GetCartItems and GetAttribute take from the engine.

@@ -1200,9 +1200,9 @@ namespace SmartStore.Services.DataExchange.Export
             var query = _customerRepository.Value.TableUntracked
                 .Expand(x => x.BillingAddress)
                 .Expand(x => x.ShippingAddress)
-                .Expand(x => x.Addresses.Select(y => y.Country))
-                .Expand(x => x.Addresses.Select(y => y.StateProvince))
-                .Expand(x => x.CustomerRoleMappings.Select(rm => rm.CustomerRole))
+                .Include(x => x.Addresses).ThenInclude(y => y.Country)
+                .Include(x => x.Addresses).ThenInclude(y => y.StateProvince)
+                .Include(x => x.CustomerRoleMappings).ThenInclude(rm => rm.CustomerRole)
                 .Where(x => !x.Deleted);
 
             if (ctx.Filter.IsActiveCustomer.HasValue)
@@ -1440,7 +1440,7 @@ namespace SmartStore.Services.DataExchange.Export
 
             var query = _shoppingCartItemRepository.Value.TableUntracked
                 .Expand(x => x.Customer)
-                .Expand(x => x.Customer.CustomerRoleMappings.Select(rm => rm.CustomerRole))
+                .Include(x => x.Customer.CustomerRoleMappings).ThenInclude(rm => rm.CustomerRole)
                 .Expand(x => x.Product)
                 .Where(x => !x.Customer.Deleted);
 

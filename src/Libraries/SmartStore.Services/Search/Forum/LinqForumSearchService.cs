@@ -66,7 +66,8 @@ namespace SmartStore.Services.Search
             var fields = searchQuery.Fields;
             var filters = new List<ISearchFilter>();
             var customer = _services.WorkContext.CurrentCustomer;
-            var query = baseQuery ?? _forumPostRepository.TableUntracked.Expand(x => x.ForumTopic);
+            var source = baseQuery ?? _forumPostRepository.TableUntracked.Expand(x => x.ForumTopic);
+            var query = source;
 
             // Apply search term.
             if (t.HasValue() && fields != null && fields.Length != 0 && fields.Any(x => x.HasValue()))
@@ -223,11 +224,10 @@ namespace SmartStore.Services.Search
                 }
             }
 
-            query =
-                from p in query
-                group p by p.Id into grp
-                orderby grp.Key
-                select grp.FirstOrDefault();
+            // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+            // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+            var matchingIds = query.Select(x => x.Id);
+            query = source.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
 
             // Sorting.
             foreach (var sort in searchQuery.Sorting)

@@ -152,11 +152,10 @@ namespace SmartStore.Services.News
                         where !n.LimitedToStores || storeId == sm.StoreId
                         select n;
 
-                // Only distinct items (group by ID).
-                query = from n in query
-                        group n by n.Id into nGroup
-                        orderby nGroup.Key
-                        select nGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = _newsItemRepository.Table.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
 
                 query = query.OrderByDescending(n => n.CreatedOnUtc);
             }

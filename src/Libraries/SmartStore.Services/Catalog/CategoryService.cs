@@ -403,6 +403,7 @@ namespace SmartStore.Services.Catalog
 
         protected virtual IQueryable<Category> ApplyHiddenCategoriesFilter(IQueryable<Category> query, int storeId = 0, bool showHidden = false)
         {
+            var source = query;
             var entityName = nameof(Category);
             var grouping = false;
 
@@ -436,12 +437,10 @@ namespace SmartStore.Services.Catalog
 
             if (grouping)
             {
-                // Only distinct categories (group by ID).
-                // SQL Server CE: where-clause beyond this statement produces "SELECT @p__linq__0 AS[p__linq__0]..." which fails in CE.
-                query = from c in query
-                        group c by c.Id into cGroup
-                        orderby cGroup.Key
-                        select cGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = source.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             return query;
@@ -657,6 +656,7 @@ namespace SmartStore.Services.Catalog
 
         protected virtual IQueryable<ProductCategory> ApplyHiddenProductCategoriesFilter(IQueryable<ProductCategory> query, int storeId = 0)
         {
+            var source = query;
             bool group = false;
 
             //ACL (access control list)
@@ -689,11 +689,10 @@ namespace SmartStore.Services.Catalog
 
             if (group)
             {
-                //only distinct categories (group by ID)
-                query = from pc in query
-                        group pc by pc.Id into pcGroup
-                        orderby pcGroup.Key
-                        select pcGroup.FirstOrDefault();
+                // Removes the duplicates the joins above produce. EF Core cannot select or sort on top of the former
+                // group-by-Id/FirstOrDefault, so filter by the matching ids instead.
+                var matchingIds = query.Select(x => x.Id);
+                query = source.Where(x => matchingIds.Contains(x.Id)).OrderBy(x => x.Id);
             }
 
             return query;
