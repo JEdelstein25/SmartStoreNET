@@ -4,15 +4,16 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
+using SmartStore.GoogleMerchantCenter.Data;
 using SmartStore.GoogleMerchantCenter.Domain;
 using SmartStore.GoogleMerchantCenter.Models;
 using SmartStore.Services;
-using Telerik.Web.Mvc;
 
 namespace SmartStore.GoogleMerchantCenter.Services
 {
@@ -21,17 +22,20 @@ namespace SmartStore.GoogleMerchantCenter.Services
         private const string _googleNamespace = "http://base.google.com/ns/1.0";
 
         private readonly IRepository<GoogleProductRecord> _gpRepository;
+        private readonly GoogleProductObjectContext _context;
         private readonly ICommonServices _services;
         private readonly IPluginFinder _pluginFinder;
         private readonly ILogger _logger;
 
         public GoogleFeedService(
             IRepository<GoogleProductRecord> gpRepository,
+            GoogleProductObjectContext context,
             ICommonServices services,
             IPluginFinder pluginFinder,
             ILogger logger)
         {
             _gpRepository = gpRepository;
+            _context = context;
             _services = services;
             _pluginFinder = pluginFinder;
             _logger = logger;
@@ -180,79 +184,63 @@ namespace SmartStore.GoogleMerchantCenter.Services
             }
         }
 
-        public GridModel<GoogleProductModel> GetGridModel(GridCommand command, string searchProductName = null, string touched = null)
+        public IPagedList<GoogleProductModel> GetGridProducts(int pageIndex, int pageSize, string searchProductName = null, string touched = null)
         {
-            var model = new GridModel<GoogleProductModel>();
             var textInfo = CultureInfo.InvariantCulture.TextInfo;
             string yes = T("Admin.Common.Yes");
             string no = T("Admin.Common.No");
 
-            // there's no way to share a context instance across repositories in EF.
-            // so we have to fallback to pure SQL here to get the data paged and filtered.
-
-            var hidden = (int)ProductVisibility.Hidden;
-            var whereClause = new StringBuilder($"(NOT ([t2].[Deleted] = 1)) AND ([t2].[Visibility] <> {hidden})");
+            var query =
+                from p in _context.Set<GoogleProductGridProduct>()
+                join gp in _context.Set<GoogleProductRecord>() on p.Id equals gp.ProductId into gpj
+                from gp in gpj.DefaultIfEmpty()
+                where !p.Deleted && p.Visibility != ProductVisibility.Hidden
+                select new { p, gp };
 
             if (searchProductName.HasValue())
             {
-                whereClause.AppendFormat(" AND ([t2].[Name] LIKE '%{0}%')", searchProductName.Replace("'", "''"));
+                query = query.Where(x => x.p.Name.Contains(searchProductName));
             }
 
             if (touched.HasValue())
             {
-                if (touched.IsCaseInsensitiveEqual("touched"))
-                    whereClause.Append(" AND ([t2].[IsTouched] = 1)");
-                else
-                    whereClause.Append(" AND ([t2].[IsTouched] = 0 OR [t2].[IsTouched] IS NULL)");
+                query = touched.IsCaseInsensitiveEqual("touched")
+                    ? query.Where(x => x.gp != null && x.gp.IsTouched)
+                    : query.Where(x => x.gp == null || !x.gp.IsTouched);
             }
 
-            string sql = null;
-            string sqlCount = null;
-            var isSqlServer = DataSettings.Current.IsSqlServer;
+            var total = query.Count();
 
-            if (isSqlServer)
-            {
-                // fastest possible paged data query
-                sql =
-                    "SELECT [TotalCount], [t3].[Id], [t3].[Name], [t3].[SKU], [t3].[ProductTypeId], [t3].[value] AS [Taxonomy], [t3].[value2] AS [Gender], [t3].[value3] AS [AgeGroup], [t3].[value4] AS [Color], [t3].[value5] AS [Size], [t3].[value6] AS [Material], [t3].[value7] AS [Pattern], [t3].[value8] AS [Export], [t3].[value9] AS [Multipack], [t3].[value10] AS [IsBundle], [t3].[value11] AS [IsAdult], [t3].[value12] AS [EnergyEfficiencyClass], [t3].[value13] AS [CustomLabel0], [t3].[value14] AS [CustomLabel1], [t3].[value15] AS [CustomLabel2], [t3].[value16] AS [CustomLabel3], [t3].[value17] AS [CustomLabel4]" +
-                    " FROM (" +
-                    "    SELECT COUNT(id) OVER() [TotalCount], ROW_NUMBER() OVER (ORDER BY [t2].[Name]) AS [ROW_NUMBER], [t2].[Id], [t2].[Name], [t2].[SKU], [t2].[ProductTypeId], [t2].[value], [t2].[value2], [t2].[value3], [t2].[value4], [t2].[value5], [t2].[value6], [t2].[value7], [t2].[value8], [t2].[value9], [t2].[value10], [t2].[value11], [t2].[value12], [t2].[value13], [t2].[value14], [t2].[value15], [t2].[value16], [t2].[value17]" +
-                    "    FROM (" +
-                    "        SELECT [t0].[Id], [t0].[Name], [t0].[SKU], [t0].[ProductTypeId], [t1].[Taxonomy] AS [value], [t1].[Gender] AS [value2], [t1].[AgeGroup] AS [value3], [t1].[Color] AS [value4], [t1].[Size] AS [value5], [t1].[Material] AS [value6], [t1].[Pattern] AS [value7], COALESCE([t1].[Export],1) AS [value8], COALESCE([t1].[Multipack],0) AS [value9], [t1].[IsBundle] AS [value10], [t1].[IsAdult] AS [value11], [t1].[EnergyEfficiencyClass] AS [value12], [t1].[CustomLabel0] AS [value13], [t1].[CustomLabel1] AS [value14], [t1].[CustomLabel2] AS [value15], [t1].[CustomLabel3] AS [value16], [t1].[CustomLabel4] AS [value17], [t0].[Deleted], [t0].[Visibility], [t1].[IsTouched]" +
-                    "        FROM [Product] AS [t0]" +
-                    "        LEFT OUTER JOIN [GoogleProduct] AS [t1] ON [t0].[Id] = [t1].[ProductId]" +
-                    "        ) AS [t2]" +
-                    "    WHERE " + whereClause.ToString() +
-                    "    ) AS [t3]" +
-                    " WHERE [t3].[ROW_NUMBER] BETWEEN {0} + 1 AND {0} + {1}" +
-                    " ORDER BY [t3].[ROW_NUMBER]";
-            }
-            else
-            {
-                // OFFSET... FETCH NEXT requires SQL Server 2012 or SQL CE 4
-                sql =
-                    "SELECT [t2].[Id], [t2].[Name], [t2].[SKU], [t2].[ProductTypeId], [t2].[value] AS [Taxonomy], [t2].[value2] AS [Gender], [t2].[value3] AS [AgeGroup], [t2].[value4] AS [Color], [t2].[value5] AS [Size], [t2].[value6] AS [Material], [t2].[value7] AS [Pattern], [t2].[value8] AS [Export], [t2].[value9] AS [Multipack], [t2].[value10] AS [IsBundle], [t2].[value11] AS [IsAdult], [t2].[value12] AS [EnergyEfficiencyClass], [t2].[value13] AS [CustomLabel0], [t2].[value14] AS [CustomLabel1], [t2].[value15] AS [CustomLabel2], [t2].[value16] AS [CustomLabel3], [t2].[value17] AS [CustomLabel4]" +
-                    " FROM (" +
-                    "     SELECT [t0].[Id], [t0].[Name], [t0].[SKU], [t0].[ProductTypeId], [t1].[Taxonomy] AS [value], [t1].[Gender] AS [value2], [t1].[AgeGroup] AS [value3], [t1].[Color] AS [value4], [t1].[Size] AS [value5], [t1].[Material] AS [value6], [t1].[Pattern] AS [value7], COALESCE([t1].[Export],1) AS [value8], COALESCE([t1].[Multipack],0) AS [value9], [t1].[IsBundle] AS [value10], [t1].[IsAdult] AS [value11], [t1].[EnergyEfficiencyClass] AS [value12], [t1].[CustomLabel0] AS [value13], [t1].[CustomLabel1] AS [value14], [t1].[CustomLabel2] AS [value15], [t1].[CustomLabel3] AS [value16], [t1].[CustomLabel4] AS [value17], [t0].[Deleted], [t0].[Visibility], [t1].[IsTouched] AS [IsTouched]" +
-                    "     FROM [Product] AS [t0]" +
-                    "     LEFT OUTER JOIN [GoogleProduct] AS [t1] ON [t0].[Id] = [t1].[ProductId]" +
-                    " ) AS [t2]" +
-                    " WHERE " + whereClause.ToString() +
-                    " ORDER BY [t2].[Name]" +
-                    " OFFSET {0} ROWS FETCH NEXT {1} ROWS ONLY";
-
-                sqlCount =
-                    "SELECT COUNT(*)" +
-                    " FROM (" +
-                    "     SELECT [t0].[Id], [t0].[Name], [t0].[Deleted], [t0].[Visibility], [t1].[IsTouched] AS [IsTouched]" +
-                    "     FROM [Product] AS [t0]" +
-                    "     LEFT OUTER JOIN [GoogleProduct] AS [t1] ON [t0].[Id] = [t1].[ProductId]" +
-                    " ) AS [t2]" +
-                    " WHERE " + whereClause.ToString();
-            }
-
-
-            var data = _gpRepository.Context.SqlQuery<GoogleProductModel>(sql, (command.Page - 1) * command.PageSize, command.PageSize).ToList();
+            var data = query
+                .OrderBy(x => x.p.Name)
+                .ThenBy(x => x.p.Id)
+                .Skip(pageIndex * pageSize)
+                .Take(pageSize)
+                .Select(x => new GoogleProductModel
+                {
+                    Id = x.p.Id,
+                    Name = x.p.Name,
+                    SKU = x.p.Sku,
+                    ProductTypeId = x.p.ProductTypeId,
+                    Taxonomy = x.gp.Taxonomy,
+                    Gender = x.gp.Gender,
+                    AgeGroup = x.gp.AgeGroup,
+                    Color = x.gp.Color,
+                    Size = x.gp.Size,
+                    Material = x.gp.Material,
+                    Pattern = x.gp.Pattern,
+                    Export = x.gp == null || x.gp.Export ? 1 : 0,
+                    Multipack = x.gp != null ? x.gp.Multipack : 0,
+                    IsBundle = x.gp.IsBundle,
+                    IsAdult = x.gp.IsAdult,
+                    EnergyEfficiencyClass = x.gp.EnergyEfficiencyClass,
+                    CustomLabel0 = x.gp.CustomLabel0,
+                    CustomLabel1 = x.gp.CustomLabel1,
+                    CustomLabel2 = x.gp.CustomLabel2,
+                    CustomLabel3 = x.gp.CustomLabel3,
+                    CustomLabel4 = x.gp.CustomLabel4
+                })
+                .ToList();
 
             data.ForEach(x =>
             {
@@ -278,22 +266,7 @@ namespace SmartStore.GoogleMerchantCenter.Services
                     x.IsAdultLocalize = null;
             });
 
-            model.Data = data;
-            model.Total = (data.Count > 0 ? data.First().TotalCount : 0);
-
-            if (data.Count > 0)
-            {
-                if (isSqlServer)
-                    model.Total = data.First().TotalCount;
-                else
-                    model.Total = _gpRepository.Context.SqlQuery<int>(sqlCount).FirstOrDefault();
-            }
-            else
-            {
-                model.Total = 0;
-            }
-
-            return model;
+            return new PagedList<GoogleProductModel>(data, pageIndex, pageSize, total);
         }
 
         public List<string> GetTaxonomyList(string searchTerm)

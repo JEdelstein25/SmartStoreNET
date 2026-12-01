@@ -30,6 +30,7 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/SmartStore.Core.Tests/SmartStore.Core.Tests.csproj" />
     <Project Path="Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj" />
+    <Project Path="Tests/SmartStore.GoogleMerchantCenter.Tests/SmartStore.GoogleMerchantCenter.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj" />
     <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Testing/SmartStore.Services.Testing.csproj" />
