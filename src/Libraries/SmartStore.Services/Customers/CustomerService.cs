@@ -304,8 +304,10 @@ namespace SmartStore.Services.Customers
 
         private IQueryable<Customer> IncludeRoles(IQueryable<Customer> query)
         {
+            // EF Core rejects the EF6 form Include(x => x.CustomerRoleMappings.Select(y => y.CustomerRole)).
             return query
-              .Expand(x => x.CustomerRoleMappings.Select(y => y.CustomerRole));
+              .Include(x => x.CustomerRoleMappings)
+              .ThenInclude(x => x.CustomerRole);
 
             /// The generated SQL is way too heavy (!). Discard later (??)
             //return query

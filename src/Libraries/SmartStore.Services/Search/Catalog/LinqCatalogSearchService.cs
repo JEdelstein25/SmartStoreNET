@@ -592,14 +592,12 @@ namespace SmartStore.Services.Search
 
             #endregion
 
-            // Grouping is very slow if there are many products.
+            // Removes the duplicates the joins above produce. EF Core cannot select from the former
+            // "group p by p.Id select grp.FirstOrDefault()", such as the hit ids, so filter by the matching ids instead.
             if (isGroupingRequired)
             {
-                query =
-                    from p in query
-                    group p by p.Id into grp
-                    orderby grp.Key
-                    select grp.FirstOrDefault();
+                var matchingIds = query.Select(x => x.Id);
+                query = (baseQuery ?? _productRepository.Table).Where(x => matchingIds.Contains(x.Id));
             }
 
             #region Sorting
