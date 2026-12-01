@@ -27,12 +27,14 @@ using SmartStore.Core.Domain.Seo;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Stores;
 using SmartStore.Core.Domain.Tax;
+using SmartStore.Core.Domain.Themes;
 using SmartStore.Core.Domain.Topics;
 using SmartStore.Core.Events;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Security;
 using SmartStore.Core.Plugins;
+using SmartStore.Core.Themes;
 using SmartStore.Core.Search.Facets;
 using SmartStore.Data;
 using SmartStore.Data.Tests;
@@ -66,6 +68,7 @@ using SmartStore.Services.Seo;
 using SmartStore.Services.Shipping;
 using SmartStore.Services.Stores;
 using SmartStore.Services.Tax;
+using SmartStore.Services.Themes;
 using SmartStore.Services.Topics;
 
 namespace SmartStore.Services.Tests.Integration
@@ -1187,6 +1190,42 @@ namespace SmartStore.Services.Tests.Integration
             var page = Search(ShoppingCartType.ShoppingCart, 1, 1);
             Assert.That(page.TotalCount, Is.EqualTo(2));
             Assert.That(page.Select(x => x.Email), Is.EqualTo(new[] { "flow-cart-one@test.com" }));
+        }
+
+        [Test]
+        public void Lookups_by_name_ignore_case_in_the_database()
+        {
+            Flow("ThemeVariablesService and LanguageService lookups by a differently cased name");
+
+            using (var setup = CreateContextWithHooks())
+            {
+                setup.AddRange(
+                    new ThemeVariable { Theme = "FlowTheme", Name = "brand", Value = "#111111", StoreId = _shop.StoreId },
+                    new ThemeVariable { Theme = "FlowThemeBlack", Name = "brand", Value = "#222222", StoreId = _shop.StoreId },
+                    new ThemeVariable { Theme = "FlowTheme", Name = "brand", Value = "#333333", StoreId = _shop.StoreId + 1 });
+                setup.SaveChanges();
+            }
+
+            var manifest = new ThemeManifest
+            {
+                Variables = new Dictionary<string, ThemeVariableInfo>
+                {
+                    ["brand"] = new ThemeVariableInfo { Name = "brand", DefaultValue = "#000000" },
+                    ["accent"] = new ThemeVariableInfo { Name = "accent", DefaultValue = "#ffffff" }
+                }
+            };
+            var registry = new Mock<IThemeRegistry>();
+            registry.Setup(x => x.ThemeManifestExists(It.IsAny<string>())).Returns(true);
+            registry.Setup(x => x.GetThemeManifest(It.IsAny<string>())).Returns(manifest);
+
+            var themeVariables = Construct<ThemeVariablesService>(Repo<ThemeVariable>(), registry.Object, NullRequestCache.Instance);
+            var vars = (IDictionary<string, object>)themeVariables.GetThemeVariables("flowTHEME", _shop.StoreId);
+            Assert.That(vars["brand"], Is.EqualTo("#111111"));
+            Assert.That(vars["accent"], Is.EqualTo("#ffffff"));
+
+            var languages = Construct<LanguageService>(Repo<Language>());
+            Assert.That(languages.GetLanguageByCulture("EN-us")?.Id, Is.EqualTo(_shop.LanguageId));
+            Assert.That(languages.GetLanguageBySeoCode("EN")?.Id, Is.EqualTo(_shop.LanguageId));
         }
 
         #endregion
