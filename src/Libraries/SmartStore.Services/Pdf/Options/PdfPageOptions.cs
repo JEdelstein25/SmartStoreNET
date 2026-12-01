@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Globalization;
-using System.Text;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
@@ -33,38 +32,26 @@ namespace SmartStore.Services.Pdf
         /// </summary>
         public string UserStylesheetUrl { get; set; }
 
-        /// <summary>
-        /// Custom page pdf tool options
-        /// </summary>
-        public string CustomFlags { get; set; }
-
-
-
-        public virtual void Process(string flag, StringBuilder builder)
+        public virtual void Apply(string flag, ObjectSettings settings)
         {
             if (UserStylesheetUrl.HasValue())
             {
-                builder.AppendFormat(CultureInfo.InvariantCulture, " --user-style-sheet \"{0}\"", UserStylesheetUrl);
+                settings.WebSettings.UserStyleSheet = UserStylesheetUrl;
             }
 
             if (UsePrintMediaType)
             {
-                builder.Append(" --print-media-type");
+                settings.WebSettings.PrintMediaType = true;
             }
 
             if (BackgroundDisabled)
             {
-                builder.Append(" --no-background");
+                settings.WebSettings.Background = false;
             }
 
-            if (Zoom != 1 /*&& flag.IsCaseInsensitiveEqual("page")*/)
+            if (Zoom != 1)
             {
-                builder.AppendFormat(" --zoom {0}", Zoom);
-            }
-
-            if (CustomFlags.HasValue())
-            {
-                builder.AppendFormat(" {0}", CustomFlags);
+                settings.LoadSettings.ZoomFactor = Zoom;
             }
         }
 

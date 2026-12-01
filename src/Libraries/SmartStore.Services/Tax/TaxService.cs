@@ -722,14 +722,9 @@ namespace SmartStore.Services.Tax
                 twoLetterIsoCode = twoLetterIsoCode.ToUpper();
             }
 
-            EuropeCheckVatService.checkVatService s = null;
-
             try
             {
-                bool valid;
-
-                s = new EuropeCheckVatService.checkVatService();
-                s.checkVat(ref twoLetterIsoCode, ref vatNumber, out valid, out name, out address);
+                var valid = EuropeCheckVatClient.CheckVat(twoLetterIsoCode, vatNumber, out name, out address);
                 exception = null;
                 return valid ? VatNumberStatus.Valid : VatNumberStatus.Invalid;
             }
@@ -746,9 +741,6 @@ namespace SmartStore.Services.Tax
 
                 if (address == null)
                     address = string.Empty;
-
-                if (s != null)
-                    s.Dispose();
             }
         }
 

@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
@@ -51,41 +49,34 @@ namespace SmartStore.Services.Pdf
 
         public bool HasText => TextLeft.HasValue() || TextCenter.HasValue() || TextRight.HasValue();
 
-        public void Process(string flag, StringBuilder builder)
+        public void Apply(string flag, ObjectSettings settings)
         {
-            if (Spacing.HasValue)
-            {
-                builder.AppendFormat(CultureInfo.InvariantCulture, " --{0}-spacing {1}", flag, Spacing.Value);
-            }
+            var spacing = (double?)Spacing;
+            var line = ShowLine ? true : (bool?)null;
+            var fontName = HasText ? FontName.NullEmpty() : null;
+            var fontSize = HasText && FontSize.HasValue ? (int)Math.Round(FontSize.Value) : (int?)null;
 
-            if (ShowLine)
+            if (flag.IsCaseInsensitiveEqual("header"))
             {
-                builder.AppendFormat(" --{0}-line", flag);
+                var header = settings.HeaderSettings;
+                header.Spacing = spacing;
+                header.Line = line;
+                header.FontName = fontName;
+                header.FontSize = fontSize;
+                header.Left = TextLeft.NullEmpty();
+                header.Center = TextCenter.NullEmpty();
+                header.Right = TextRight.NullEmpty();
             }
-
-            if (HasText)
+            else
             {
-                if (FontName.HasValue())
-                {
-                    builder.AppendFormat(CultureInfo.InvariantCulture, " --{0}-font-name \"{1}\"", flag, FontName);
-                }
-                if (FontSize.HasValue)
-                {
-                    builder.AppendFormat(CultureInfo.InvariantCulture, " --{0}-font-size {1}", flag, FontSize.Value);
-                }
-            }
-
-            if (TextLeft.HasValue())
-            {
-                builder.AppendFormat(CultureInfo.CurrentCulture, " --{0}-left \"{1}\"", flag, TextLeft);
-            }
-            if (TextCenter.HasValue())
-            {
-                builder.AppendFormat(CultureInfo.CurrentCulture, " --{0}-center \"{1}\"", flag, TextCenter);
-            }
-            if (TextRight.HasValue())
-            {
-                builder.AppendFormat(CultureInfo.CurrentCulture, " --{0}-right \"{1}\"", flag, TextRight);
+                var footer = settings.FooterSettings;
+                footer.Spacing = spacing;
+                footer.Line = line;
+                footer.FontName = fontName;
+                footer.FontSize = fontSize;
+                footer.Left = TextLeft.NullEmpty();
+                footer.Center = TextCenter.NullEmpty();
+                footer.Right = TextRight.NullEmpty();
             }
         }
 

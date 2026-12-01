@@ -56,12 +56,6 @@ namespace SmartStore.Services.Pdf
         /// </summary>
         public PdfPageSize Size { get; set; }
 
-        /// <summary>
-        /// Custom global pdf tool options
-        /// </summary>
-        public string CustomFlags { get; set; }
-
-
 
         /// <summary>
         /// Cover content

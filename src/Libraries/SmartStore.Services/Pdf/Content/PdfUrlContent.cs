@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +8,7 @@ using Microsoft.Extensions.Options;
 using SmartStore.Core;
 using SmartStore.Services.Authentication;
 using SmartStore.Utilities;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
@@ -100,26 +99,36 @@ namespace SmartStore.Services.Pdf
             return GetAbsoluteUrl();
         }
 
-        public void WriteArguments(string flag, StringBuilder builder)
+        public void Apply(string flag, ObjectSettings settings)
         {
+            var load = settings.LoadSettings;
+
             if (UserName.HasValue())
             {
-                builder.AppendFormat(CultureInfo.InvariantCulture, " --username {0}", UserName);
+                load.Username = UserName;
             }
 
             if (Password.HasValue())
             {
-                builder.AppendFormat(CultureInfo.InvariantCulture, " --password {0}", Password);
+                load.Password = Password;
             }
 
             if (Post != null && Post.Count > 0)
             {
-                CreateRepeatableFlags("--post", Post, builder);
+                load.Post ??= new Dictionary<string, string>();
+                foreach (var kvp in Post)
+                {
+                    load.Post[kvp.Key] = kvp.Value.EmptyNull();
+                }
             }
 
             if (Cookies != null && Cookies.Count > 0)
             {
-                CreateRepeatableFlags("--cookie", Cookies, builder);
+                load.Cookies ??= new Dictionary<string, string>();
+                foreach (var kvp in Cookies)
+                {
+                    load.Cookies[kvp.Key] = kvp.Value.EmptyNull();
+                }
             }
 
             // Send the authentication cookie, including the chunks the cookie handler splits large cookies into ("{name}C1", "{name}C2"...).
@@ -136,17 +145,10 @@ namespace SmartStore.Services.Pdf
                     var authCookies = request.Cookies.Where(x => x.Key == authCookieName || x.Key.StartsWith(authCookieName + "C", StringComparison.Ordinal));
                     foreach (var authCookie in authCookies)
                     {
-                        builder.AppendFormat(CultureInfo.InvariantCulture, " {0} {1} {2}", "--cookie", authCookie.Key, authCookie.Value);
+                        load.Cookies ??= new Dictionary<string, string>();
+                        load.Cookies[authCookie.Key] = authCookie.Value;
                     }
                 }
-            }
-        }
-
-        private void CreateRepeatableFlags(string flagName, IDictionary<string, string> dict, StringBuilder sb)
-        {
-            foreach (var kvp in dict)
-            {
-                sb.AppendFormat(CultureInfo.InvariantCulture, " {0} {1} {2}", flagName, kvp.Key, kvp.Value.EmptyNull());
             }
         }
 

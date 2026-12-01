@@ -2,6 +2,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.DataExchange;
 using SmartStore.Core.Logging;
@@ -57,14 +58,28 @@ namespace SmartStore.Services.DataExchange.Export.Deployment
             }
             else
             {
-                using (var webClient = new WebClient())
-                {
-                    if (deployment.Username.HasValue())
-                        webClient.Credentials = new NetworkCredential(deployment.Username, deployment.Password);
+                ICredentials credentials = null;
 
+                if (deployment.Username.HasValue())
+                    credentials = new NetworkCredential(deployment.Username, deployment.Password);
+
+                using (var handler = new HttpClientHandler { Credentials = credentials })
+                using (var client = new HttpClient(handler))
+                {
+                    // One POST per file with a single "file" form field, as the former UploadFile call sent it.
                     foreach (var path in context.GetDeploymentFiles())
                     {
-                        webClient.UploadFile(url, path);
+                        using (var formData = new MultipartFormDataContent())
+                        {
+                            var fileContent = new ByteArrayContent(File.ReadAllBytes(path));
+                            fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                            formData.Add(fileContent, "file", Path.GetFileName(path));
+
+                            using (var response = client.PostAsync(url, formData).Result)
+                            {
+                                response.EnsureSuccessStatusCode();
+                            }
+                        }
 
                         ++succeededFiles;
                     }

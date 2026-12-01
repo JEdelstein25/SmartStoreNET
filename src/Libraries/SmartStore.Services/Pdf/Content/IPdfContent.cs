@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
+using WkHtmlToPdfDotNet;
 
 namespace SmartStore.Services.Pdf
 {
@@ -10,7 +9,11 @@ namespace SmartStore.Services.Pdf
 
         string Process(string flag);
 
-        void WriteArguments(string flag, StringBuilder builder);
+        /// <summary>
+        /// Applies content specific settings, such as credentials and cookies, to the wkhtmltopdf object that loads the content.
+        /// Header and footer contents apply to the page object.
+        /// </summary>
+        void Apply(string flag, ObjectSettings settings);
 
         void Teardown();
     }

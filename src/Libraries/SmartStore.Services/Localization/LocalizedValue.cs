@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.RegularExpressions;
-using System.Web;
+using Microsoft.AspNetCore.Html;
 using Newtonsoft.Json;
 using SmartStore.Core.Domain.Localization;
 
@@ -35,7 +37,7 @@ namespace SmartStore.Services.Localization
     }
 
     [Serializable]
-    public class LocalizedValue<T> : IHtmlString, IEquatable<LocalizedValue<T>>, IComparable, IComparable<LocalizedValue<T>>
+    public class LocalizedValue<T> : IHtmlContent, IEquatable<LocalizedValue<T>>, IComparable, IComparable<LocalizedValue<T>>
     {
         private T _value;
         private readonly Language _requestLanguage;
@@ -78,6 +80,12 @@ namespace SmartStore.Services.Localization
         public string ToHtmlString()
         {
             return this.ToString();
+        }
+
+        public void WriteTo(TextWriter writer, HtmlEncoder encoder)
+        {
+            // Like the former IHtmlString: localized values may contain markup and are written as is.
+            writer.Write(this.ToString());
         }
 
         public override string ToString()
