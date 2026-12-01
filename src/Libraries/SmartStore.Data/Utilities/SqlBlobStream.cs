@@ -1,14 +1,17 @@
 ﻿using System;
 using System.Data;
 using System.Data.Common;
-using System.Data.Entity.Infrastructure;
 using System.IO;
 
 namespace SmartStore.Data.Utilities
 {
+    /// <summary>
+    /// Reads a blob column of one row in chunks, without loading the whole value into memory.
+    /// Works on SQL Server and PostgreSQL: identifiers are quoted with double quotes and the key is a parameter.
+    /// </summary>
     public class SqlBlobStream : Stream
     {
-        private readonly IDbConnectionFactory _connectionFactory;
+        private readonly IEfDataProvider _dataProvider;
         private DbConnection _connection;
         private DbDataReader _reader;
 
@@ -16,14 +19,14 @@ namespace SmartStore.Data.Utilities
         private long _dataIndex = 0;
 
         public SqlBlobStream(
-            IDbConnectionFactory connectionFactory,
+            IEfDataProvider dataProvider,
             string connectionString,
             string tableName,
             string blobColumnName,
             string pkColumnName,
             object pkColumnValue)
         {
-            Guard.NotNull(connectionFactory, nameof(connectionFactory));
+            Guard.NotNull(dataProvider, nameof(dataProvider));
             Guard.NotEmpty(connectionString, nameof(connectionString));
             Guard.NotEmpty(tableName, nameof(tableName));
             Guard.NotEmpty(blobColumnName, nameof(blobColumnName));
@@ -36,7 +39,7 @@ namespace SmartStore.Data.Utilities
             PkColumnName = pkColumnName;
             PkColumnValue = pkColumnValue;
 
-            _connectionFactory = connectionFactory;
+            _dataProvider = dataProvider;
         }
 
         private void EnsureOpen()
@@ -44,18 +47,19 @@ namespace SmartStore.Data.Utilities
             if (_reader != null)
                 return;
 
-            _connection = _connectionFactory.CreateConnection(ConnectionString);
+            _connection = _dataProvider.CreateConnection(ConnectionString);
             _connection.Open();
 
             using (var command = _connection.CreateCommand())
             {
                 PrimaryKey = command.CreateParameter();
-                PrimaryKey.ParameterName = "@" + PkColumnName;
+                PrimaryKey.ParameterName = "pk";
                 PrimaryKey.Value = PkColumnValue;
 
                 command.Connection = _connection;
                 command.CommandType = CommandType.Text;
-                command.CommandText = $"SELECT [{BlobColumnName}] FROM [{TableName}] WHERE [{PrimaryKey.ParameterName.Substring(1)}] = {PrimaryKey.Value}";
+                // Double quotes delimit identifiers on PostgreSQL, and on SQL Server with QUOTED_IDENTIFIER ON, which SqlClient sets.
+                command.CommandText = $"SELECT \"{BlobColumnName}\" FROM \"{TableName}\" WHERE \"{PkColumnName}\" = @pk";
                 command.Parameters.Add(PrimaryKey);
 
                 _reader = command.ExecuteReader(CommandBehavior.SequentialAccess | CommandBehavior.CloseConnection);
@@ -139,7 +143,7 @@ namespace SmartStore.Data.Utilities
         {
             EnsureOpen();
 
-            var read = _reader.GetBytes(0, _dataIndex + offset, buffer, 0, count);
+            var read = _reader.GetBytes(0, _dataIndex, buffer, offset, count);
             _dataIndex += read;
 
             return (int)read;

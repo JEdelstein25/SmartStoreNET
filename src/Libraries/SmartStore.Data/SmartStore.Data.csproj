@@ -10,9 +10,8 @@
     <Compile Remove="Caching\**" />
     <Compile Remove="Migrations\**" />
     <Compile Remove="Setup\**" />
-    <Compile Remove="Utilities\**" />
     <EmbeddedResource Remove="Migrations\**" />
-    <None Remove="Caching\**;Migrations\**;Setup\**;Utilities\**" />
+    <None Remove="Caching\**;Migrations\**;Setup\**" />
   </ItemGroup>
 
   <ItemGroup>

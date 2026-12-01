@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core;
 
 namespace SmartStore.Data.Utilities
@@ -70,7 +70,7 @@ namespace SmartStore.Data.Utilities
             page = _query
                 .Where(x => x.Id < _maxId.Value)
                 .OrderByDescending(x => x.Id)
-                .Take(() => _pageSize)
+                .Take(_pageSize)
                 .Select(shaper)
                 .ToList();
 
@@ -110,7 +110,7 @@ namespace SmartStore.Data.Utilities
             var page = await _query
                 .Where(x => x.Id < _maxId.Value)
                 .OrderByDescending(x => x.Id)
-                .Take(() => _pageSize)
+                .Take(_pageSize)
                 .Select(shaper)
                 .ToListAsync();
 
