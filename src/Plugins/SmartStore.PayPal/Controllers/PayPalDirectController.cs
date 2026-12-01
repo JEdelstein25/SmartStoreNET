@@ -1,40 +1,41 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using System.Net.Http;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.PayPal.Models;
 using SmartStore.PayPal.Settings;
 using SmartStore.Services.Orders;
 using SmartStore.Services.Payments;
+using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Settings;
 
 namespace SmartStore.PayPal.Controllers
 {
+    [Area("SmartStore.PayPal")]
     public class PayPalDirectController : PayPalControllerBase<PayPalDirectPaymentSettings>
     {
-        private readonly HttpContextBase _httpContext;
-
         public PayPalDirectController(
             IPaymentService paymentService,
             IOrderService orderService,
             IOrderProcessingService orderProcessingService,
-            PaymentSettings paymentSettings,
-            HttpContextBase httpContext) : base(
+            IHttpClientFactory httpClientFactory) : base(
                 paymentService,
                 orderService,
-                orderProcessingService)
+                orderProcessingService,
+                httpClientFactory)
         {
-            _httpContext = httpContext;
         }
 
         protected override string ProviderSystemName => PayPalDirectProvider.SystemName;
 
-        [LoadSetting, AdminAuthorize, ChildActionOnly]
-        public ActionResult Configure(PayPalDirectPaymentSettings settings, int storeScope)
+        [LoadSetting, AdminAuthorize]
+        public IActionResult Configure(PayPalDirectPaymentSettings settings, int storeScope)
         {
             var model = new PayPalDirectConfigurationModel();
             model.Copy(settings, true);
@@ -44,9 +45,9 @@ namespace SmartStore.PayPal.Controllers
             return View(model);
         }
 
-        [HttpPost, AdminAuthorize, ChildActionOnly]
+        [HttpPost, AdminAuthorize]
         [ValidateAntiForgeryToken]
-        public ActionResult Configure(PayPalDirectConfigurationModel model, FormCollection form)
+        public IActionResult Configure(PayPalDirectConfigurationModel model, IFormCollection form)
         {
             var storeDependingSettingHelper = new StoreDependingSettingHelper(ViewData);
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
@@ -76,7 +77,7 @@ namespace SmartStore.PayPal.Controllers
             return RedirectToConfiguration(PayPalDirectProvider.SystemName, false);
         }
 
-        public ActionResult PaymentInfo()
+        public IActionResult PaymentInfo()
         {
             var model = new PayPalDirectPaymentInfoModel();
 
@@ -125,7 +126,7 @@ namespace SmartStore.PayPal.Controllers
             }
 
             // Set postback values.
-            var paymentData = _httpContext.GetCheckoutState().PaymentData;
+            var paymentData = HttpContext.GetCheckoutState().PaymentData;
             model.CardholderName = (string)paymentData.Get("CardholderName");
             model.CardNumber = (string)paymentData.Get("CardNumber");
             model.CardCode = (string)paymentData.Get("CardCode");
@@ -149,7 +150,7 @@ namespace SmartStore.PayPal.Controllers
         }
 
         [NonAction]
-        public override IList<string> ValidatePaymentForm(FormCollection form)
+        public override IList<string> ValidatePaymentForm(IFormCollection form)
         {
             var warnings = new List<string>();
             var validator = new PaymentInfoValidator(T);
@@ -172,28 +173,28 @@ namespace SmartStore.PayPal.Controllers
         }
 
         [NonAction]
-        public override ProcessPaymentRequest GetPaymentInfo(FormCollection form)
+        public override ProcessPaymentRequest GetPaymentInfo(IFormCollection form)
         {
             var paymentInfo = new ProcessPaymentRequest();
 
             paymentInfo.CreditCardType = form["CreditCardType"];
             paymentInfo.CreditCardName = form["CardholderName"];
             paymentInfo.CreditCardNumber = form["CardNumber"];
-            paymentInfo.CreditCardExpireMonth = int.Parse(form["ExpireMonth"]);
-            paymentInfo.CreditCardExpireYear = int.Parse(form["ExpireYear"]);
+            paymentInfo.CreditCardExpireMonth = int.Parse(form["ExpireMonth"].ToString());
+            paymentInfo.CreditCardExpireYear = int.Parse(form["ExpireYear"].ToString());
             paymentInfo.CreditCardCvv2 = form["CardCode"];
 
             return paymentInfo;
         }
 
         [NonAction]
-        public override string GetPaymentSummary(FormCollection form)
+        public override string GetPaymentSummary(IFormCollection form)
         {
-            var number = form["CardNumber"];
+            string number = form["CardNumber"];
 
             return "{0}, {1}, {2}".FormatInvariant(
-                form["CreditCardType"],
-                form["CardholderName"],
+                form["CreditCardType"].ToString(),
+                form["CardholderName"].ToString(),
                 number.Mask(4)
             );
         }

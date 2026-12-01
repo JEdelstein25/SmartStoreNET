@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Directory;
@@ -130,7 +129,7 @@ namespace SmartStore.PayPal
 
             details.PaymentDetails = new PaymentDetailsType();
             details.PaymentDetails.OrderTotal = new BasicAmountType();
-            details.PaymentDetails.OrderTotal.Value = Math.Round(processPaymentRequest.OrderTotal, 2).ToString("N2", new CultureInfo("en-us"));
+            details.PaymentDetails.OrderTotal.Value = processPaymentRequest.OrderTotal.FormatInvariant();
             details.PaymentDetails.OrderTotal.currencyID = payPalCurrency;
             details.PaymentDetails.Custom = processPaymentRequest.OrderGuid.ToString();
             details.PaymentDetails.ButtonSource = SmartStoreVersion.CurrentFullVersion;
@@ -243,7 +242,7 @@ namespace SmartStore.PayPal
             details.ScheduleDetails.Description = T("Plugins.Payments.PayPalDirect.RecurringPayment");
             details.ScheduleDetails.PaymentPeriod = new BillingPeriodDetailsType();
             details.ScheduleDetails.PaymentPeriod.Amount = new BasicAmountType();
-            details.ScheduleDetails.PaymentPeriod.Amount.Value = Math.Round(processPaymentRequest.OrderTotal, 2).ToString("N2", new CultureInfo("en-us"));
+            details.ScheduleDetails.PaymentPeriod.Amount.Value = processPaymentRequest.OrderTotal.FormatInvariant();
             details.ScheduleDetails.PaymentPeriod.Amount.currencyID = GetApiCurrency(store.PrimaryStoreCurrency);
             details.ScheduleDetails.PaymentPeriod.BillingFrequency = processPaymentRequest.RecurringCycleLength;
             switch (processPaymentRequest.RecurringCyclePeriod)

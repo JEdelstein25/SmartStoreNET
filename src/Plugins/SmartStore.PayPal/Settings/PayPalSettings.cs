@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using SmartStore.Core.Configuration;
 
 namespace SmartStore.PayPal.Settings
@@ -34,26 +33,6 @@ namespace SmartStore.PayPal.Settings
         public string ApiAccountName { get; set; }
         public string ApiAccountPassword { get; set; }
         public string Signature { get; set; }
-
-        /// <summary>
-        /// PayPal client id
-        /// </summary>
-        public string ClientId { get; set; }
-
-        /// <summary>
-        /// PayPal secret
-        /// </summary>
-        public string Secret { get; set; }
-
-        /// <summary>
-        /// PayPal experience profile id
-        /// </summary>
-        public string ExperienceProfileId { get; set; }
-
-        /// <summary>
-        /// PayPal webhook id
-        /// </summary>
-        public string WebhookId { get; set; }
     }
 
 
@@ -63,67 +42,6 @@ namespace SmartStore.PayPal.Settings
         {
             TransactMode = TransactMode.Authorize;
         }
-    }
-
-    public class PayPalExpressPaymentSettings : PayPalApiSettingsBase, ISettings
-    {
-        public PayPalExpressPaymentSettings()
-        {
-            TransactMode = TransactMode.Authorize;
-        }
-
-        /// <summary>
-        /// Determines whether the checkout button is displayed beneath the cart
-        /// </summary>
-        //public bool DisplayCheckoutButton { get; set; }
-
-        /// <summary>
-        /// Specifies whether to display the checkout button in mini shopping cart
-        /// </summary>
-        public bool ShowButtonInMiniShoppingCart { get; set; }
-
-        /// <summary>
-        /// Determines whether the shipment address has  to be confirmed by PayPal 
-        /// </summary>
-        public bool ConfirmedShipment { get; set; }
-
-        /// <summary>
-        /// Determines whether the shipment address is transmitted to PayPal
-        /// </summary>
-        public bool NoShipmentAddress { get; set; }
-
-        /// <summary>
-        /// Callback timeout
-        /// </summary>
-        public int CallbackTimeout { get; set; }
-
-        /// <summary>
-        /// Default shipping price
-        /// </summary>
-        public decimal DefaultShippingPrice { get; set; }
-    }
-
-    public class PayPalPlusPaymentSettings : PayPalApiSettingsBase, ISettings
-    {
-        public PayPalPlusPaymentSettings()
-        {
-            TransactMode = TransactMode.AuthorizeAndCapture;
-        }
-
-        /// <summary>
-        /// Specifies other payment methods to be offered in payment wall
-        /// </summary>
-        public List<string> ThirdPartyPaymentMethods { get; set; }
-
-        /// <summary>
-        /// Specifies whether to display the logo of a third party payment method
-        /// </summary>
-        public bool DisplayPaymentMethodLogo { get; set; }
-
-        /// <summary>
-        /// Specifies whether to display the description of a third party payment method
-        /// </summary>
-        public bool DisplayPaymentMethodDescription { get; set; }
     }
 
     public class PayPalStandardPaymentSettings : PayPalSettingsBase, ISettings

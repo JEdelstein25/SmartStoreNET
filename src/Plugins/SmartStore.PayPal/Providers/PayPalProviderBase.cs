@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.Net.Http;
 using System.Text;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Configuration;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Core.Domain.Orders;
@@ -30,6 +30,7 @@ namespace SmartStore.PayPal
         public ICommonServices Services { get; set; }
         public IOrderService OrderService { get; set; }
         public IOrderTotalCalculationService OrderTotalCalculationService { get; set; }
+        public IHttpClientFactory HttpClientFactory { get; set; }
 
         public override bool SupportCapture => true;
 
@@ -43,7 +44,7 @@ namespace SmartStore.PayPal
 
         protected PayPalAPIAASoapBinding GetApiAaService(TSetting settings)
         {
-            var service = new PayPalAPIAASoapBinding();
+            var service = new PayPalAPIAASoapBinding(HttpClientFactory.CreateClient());
 
             service.Url = settings.UseSandbox ? "https://api-3t.sandbox.paypal.com/2.0/" : "https://api-3t.paypal.com/2.0/";
 
@@ -54,7 +55,7 @@ namespace SmartStore.PayPal
 
         protected PayPalAPISoapBinding GetApiService(TSetting settings)
         {
-            var service = new PayPalAPISoapBinding();
+            var service = new PayPalAPISoapBinding(HttpClientFactory.CreateClient());
 
             service.Url = settings.UseSandbox ? "https://api-3t.sandbox.paypal.com/2.0/" : "https://api-3t.paypal.com/2.0/";
 
@@ -169,7 +170,7 @@ namespace SmartStore.PayPal
             req.DoCaptureRequest.Version = ApiVersion;
             req.DoCaptureRequest.AuthorizationID = authorizationId;
             req.DoCaptureRequest.Amount = new BasicAmountType();
-            req.DoCaptureRequest.Amount.Value = Math.Round(capturePaymentRequest.Order.OrderTotal, 2).ToString("N2", new CultureInfo("en-us"));
+            req.DoCaptureRequest.Amount.Value = capturePaymentRequest.Order.OrderTotal.FormatInvariant();
             req.DoCaptureRequest.Amount.currencyID = (CurrencyCodeType)Enum.Parse(typeof(CurrencyCodeType), currencyCode, true);
             req.DoCaptureRequest.CompleteType = CompleteCodeType.Complete;
 
@@ -218,7 +219,7 @@ namespace SmartStore.PayPal
                 req.RefundTransactionRequest.RefundType = RefundType.Partial;
 
                 req.RefundTransactionRequest.Amount = new BasicAmountType();
-                req.RefundTransactionRequest.Amount.Value = Math.Round(request.AmountToRefund, 2).ToString("N2", new CultureInfo("en-us"));
+                req.RefundTransactionRequest.Amount.Value = request.AmountToRefund.FormatInvariant();
                 req.RefundTransactionRequest.Amount.currencyID = (CurrencyCodeType)Enum.Parse(typeof(CurrencyCodeType), currencyCode, true);
 
                 // see https://developer.paypal.com/docs/classic/express-checkout/digital-goods/ECDGIssuingRefunds/

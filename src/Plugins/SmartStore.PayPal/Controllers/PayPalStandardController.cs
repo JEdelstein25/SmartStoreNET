@@ -1,36 +1,42 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using System.Net.Http;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.Core.Logging;
 using SmartStore.PayPal.Models;
 using SmartStore.PayPal.Settings;
 using SmartStore.Services.Orders;
 using SmartStore.Services.Payments;
+using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Settings;
 
 namespace SmartStore.PayPal.Controllers
 {
+    [Area("SmartStore.PayPal")]
     public class PayPalStandardController : PayPalControllerBase<PayPalStandardPaymentSettings>
     {
         public PayPalStandardController(
             IPaymentService paymentService,
             IOrderService orderService,
-            IOrderProcessingService orderProcessingService) : base(
+            IOrderProcessingService orderProcessingService,
+            IHttpClientFactory httpClientFactory) : base(
                 paymentService,
                 orderService,
-                orderProcessingService)
+                orderProcessingService,
+                httpClientFactory)
         {
         }
 
         protected override string ProviderSystemName => PayPalStandardProvider.SystemName;
 
-        [AdminAuthorize, ChildActionOnly, LoadSetting]
-        public ActionResult Configure(PayPalStandardPaymentSettings settings, int storeScope)
+        [AdminAuthorize, LoadSetting]
+        public IActionResult Configure(PayPalStandardPaymentSettings settings, int storeScope)
         {
             var model = new PayPalStandardConfigurationModel();
             model.Copy(settings, true);
@@ -40,9 +46,9 @@ namespace SmartStore.PayPal.Controllers
             return View(model);
         }
 
-        [HttpPost, AdminAuthorize, ChildActionOnly]
+        [HttpPost, AdminAuthorize]
         [ValidateAntiForgeryToken]
-        public ActionResult Configure(PayPalStandardConfigurationModel model, FormCollection form)
+        public IActionResult Configure(PayPalStandardConfigurationModel model, IFormCollection form)
         {
             var storeDependingSettingHelper = new StoreDependingSettingHelper(ViewData);
             var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
@@ -72,27 +78,26 @@ namespace SmartStore.PayPal.Controllers
             return RedirectToConfiguration(PayPalStandardProvider.SystemName, false);
         }
 
-        public ActionResult PaymentInfo()
+        public IActionResult PaymentInfo()
         {
             return PartialView();
         }
 
         [NonAction]
-        public override IList<string> ValidatePaymentForm(FormCollection form)
+        public override IList<string> ValidatePaymentForm(IFormCollection form)
         {
             var warnings = new List<string>();
             return warnings;
         }
 
         [NonAction]
-        public override ProcessPaymentRequest GetPaymentInfo(FormCollection form)
+        public override ProcessPaymentRequest GetPaymentInfo(IFormCollection form)
         {
             var paymentInfo = new ProcessPaymentRequest();
             return paymentInfo;
         }
 
-        [ValidateInput(false)]
-        public ActionResult PDTHandler(FormCollection form)
+        public IActionResult PDTHandler()
         {
             Dictionary<string, string> values;
             var tx = Services.WebHelper.QueryString<string>("tx");
@@ -128,7 +133,7 @@ namespace SmartStore.PayPal.Controllers
                 {
                     try
                     {
-                        total = decimal.Parse(values["mc_gross"], new CultureInfo("en-US"));
+                        total = decimal.Parse(values["mc_gross"], CultureInfo.InvariantCulture);
                     }
                     catch (Exception ex)
                     {
@@ -215,7 +220,7 @@ namespace SmartStore.PayPal.Controllers
             }
         }
 
-        public ActionResult CancelOrder(FormCollection form)
+        public IActionResult CancelOrder()
         {
             var order = OrderService.SearchOrders(Services.StoreContext.CurrentStore.Id, Services.WorkContext.CurrentCustomer.Id, null, null, null, null, null, null, null, null, 0, 1)
                 .FirstOrDefault();
