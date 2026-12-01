@@ -10,7 +10,9 @@ using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Localization;
+using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Localization;
+using SmartStore.Services;
 using SmartStore.Services.Authentication;
 using SmartStore.Services.Catalog.Extensions;
 using SmartStore.Services.Catalog.Modelling;
@@ -110,6 +112,51 @@ namespace SmartStore.Web.Framework.Tests
 
             Assert.That(scope.Resolve<ProductUrlHelper>(), Is.SameAs(productUrlHelper));
             Assert.That(scope.Resolve<FacetUrlHelper>(), Is.SameAs(facetUrlHelper));
+        }
+    }
+
+    [TestFixture]
+    public class CoreModuleTests
+    {
+        // Declares its own property, so each closed type has a different PropertyInfo.
+        public class Probe<T>
+        {
+            public ICommonServices Services { get; set; }
+        }
+
+        [SetUp]
+        public void SetUp()
+        {
+            // CoreModule injects ICommonServices only into an installed shop; Reload clears the cached answer.
+            DataSettings.Reload();
+            DataSettings.Current.DataProvider = "sqlserver";
+            DataSettings.Current.DataConnectionString = "Data Source=unreachable.invalid;Initial Catalog=smartstore;Connect Timeout=1";
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            DataSettings.Reload();
+        }
+
+        [Test]
+        public void Injects_common_services_into_each_closed_generic()
+        {
+            var services = new Mock<ICommonServices>().Object;
+            var builder = new ContainerBuilder();
+            builder.RegisterModule(new CoreModule(new Mock<ITypeFinder>().Object));
+            builder.RegisterInstance(services).As<ICommonServices>();
+            builder.RegisterGeneric(typeof(Probe<>));
+            using var container = builder.Build();
+
+            // Autofac shares one metadata dictionary across the closed registrations of an open generic.
+            container.Resolve<Probe<int>>();
+            var second = container.Resolve<Probe<string>>();
+            // Resolve the first closing again after the second one was registered.
+            var first = container.Resolve<Probe<int>>();
+
+            Assert.That(first.Services, Is.SameAs(services));
+            Assert.That(second.Services, Is.SameAs(services));
         }
     }
 }
