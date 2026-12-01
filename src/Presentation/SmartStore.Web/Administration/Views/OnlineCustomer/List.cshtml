@@ -1,5 +1,4 @@
-﻿@model Telerik.Web.Mvc.GridModel<OnlineCustomerModel>
-@using Telerik.Web.Mvc.UI
+﻿@model GridModel<OnlineCustomerModel>
 @{
     var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
     
@@ -15,14 +14,14 @@
 </div>
 
 <div>
-	@(Html.Telerik().Grid<OnlineCustomerModel>()
+	@(Html.SmartStore().Grid<OnlineCustomerModel>()
 		.Name("onlinecustomers-grid")
-		.BindTo(Model.Data)
+		.BindTo(Model.Data.Cast<OnlineCustomerModel>())
+		.Total(Model.Total)
 		.Columns(columns =>
 		{
 			columns.Bound(x => x.CustomerInfo)
-				.Template(x => Html.ActionLink(x.CustomerInfo, "Edit", "Customer", new { id = x.Id }, new { }))
-				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#= CustomerInfo #></a>");
+				.ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\"><#: CustomerInfo #></a>");
 			columns.Bound(x => x.LastIpAddress);
 			columns.Bound(x => x.Location)
 				.Width(150);
@@ -30,8 +29,8 @@
 				.Width(150);
 			columns.Bound(x => x.LastVisitedPage);
 		})
-		.Pageable(settings => settings.Total(Model.Total).PageSize(gridPageSize).Position(GridPagerPosition.Both))
-		.DataBinding(dataBinding => dataBinding.Ajax().Select("List", "OnlineCustomer"))
+		.Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
+		.DataBinding(dataBinding => dataBinding.Ajax().Select("List", "OnlineCustomer", new { area = "Admin" }))
 		.PreserveGridState()
 		.EnableCustomBinding(true))
 </div>

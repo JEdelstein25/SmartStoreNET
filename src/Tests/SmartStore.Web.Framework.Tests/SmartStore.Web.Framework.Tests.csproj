@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests for SmartStore.Web.Framework. The Framework/ tests move here from SmartStore.Web.MVC.Tests as section #16 ports each part. -->
+  <!-- Tests for SmartStore.Web.Framework. -->
 
   <PropertyGroup>
     <RootNamespace>SmartStore.Web.Framework.Tests</RootNamespace>

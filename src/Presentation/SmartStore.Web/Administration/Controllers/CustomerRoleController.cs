@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Customers;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Common;
@@ -19,7 +21,7 @@ using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -91,7 +93,7 @@ namespace SmartStore.Admin.Controllers
                 });
             }
 
-            return new JsonResult { Data = list, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(list);
         }
 
         #region List / Create / Edit / Delete
@@ -109,7 +111,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Customer.Role.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -119,10 +121,7 @@ namespace SmartStore.Admin.Controllers
             model.Data = customerRoles.Select(x => x.ToModel());
             model.Total = customerRoles.TotalCount;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [Permission(Permissions.Customer.Role.Create)]
@@ -185,7 +184,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.Customer.Role.Update)]
-        public ActionResult Edit(CustomerRoleModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(CustomerRoleModel model, bool continueEditing, IFormCollection form)
         {
             var customerRole = _customerService.GetCustomerRoleById(model.Id);
             if (customerRole == null)
@@ -218,12 +217,12 @@ namespace SmartStore.Admin.Controllers
                     var permissionKey = "permission-";
                     var existingMappings = customerRole.PermissionRoleMappings.ToDictionarySafe(x => x.PermissionRecordId, x => x);
 
-                    var mappings = form.AllKeys.Where(x => x.StartsWith(permissionKey))
+                    var mappings = form.Keys.Where(x => x.StartsWith(permissionKey))
                         .Select(x =>
                         {
                             var id = x.Substring(permissionKey.Length).ToInt();
                             bool? allow = null;
-                            var value = form[x].EmptyNull();
+                            var value = form[x].ToString().EmptyNull();
                             if (value.StartsWith("2"))
                             {
                                 allow = true;
@@ -311,7 +310,7 @@ namespace SmartStore.Admin.Controllers
 
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Customer.Role.Read)]
         public ActionResult CustomerRoleMappings(GridCommand command, int id)
         {
@@ -320,6 +319,11 @@ namespace SmartStore.Admin.Controllers
             var role = _customerService.GetCustomerRoleById(id);
             var isGuestRole = role.SystemName.IsCaseInsensitiveEqual(SystemCustomerRoleNames.Guests);
             var emailFallbackStr = isGuestRole ? T("Admin.Customers.Guest").Text : string.Empty;
+
+            // The mappings' customers are untracked, and EF Core cannot lazy-load their addresses for GetFullName,
+            // so the names come from tracked customers.
+            var fullNames = _customerService.GetCustomersByIds(mappings.Select(x => x.CustomerId).Distinct().ToArray())
+                .ToDictionarySafe(x => x.Id, x => x.GetFullName());
 
             model.Data = mappings.Select(x =>
             {
@@ -330,7 +334,7 @@ namespace SmartStore.Admin.Controllers
                     CustomerId = x.CustomerId,
                     Email = x.Customer.Email.NullEmpty() ?? emailFallbackStr,
                     Username = x.Customer.Username,
-                    FullName = x.Customer.GetFullName(),
+                    FullName = fullNames.Get(x.CustomerId),
                     CreatedOn = Services.DateTimeHelper.ConvertToUserTime(x.Customer.CreatedOnUtc, DateTimeKind.Utc),
                     LastActivityDate = Services.DateTimeHelper.ConvertToUserTime(x.Customer.LastActivityDateUtc, DateTimeKind.Utc),
                     IsSystemMapping = x.IsSystemMapping
@@ -342,7 +346,7 @@ namespace SmartStore.Admin.Controllers
 
             model.Total = mappings.TotalCount;
 
-            return new JsonResult { Data = model };
+            return Json(model);
         }
 
         [HttpPost]

@@ -2,7 +2,6 @@
 @{
     ViewBag.Title = T("Admin.Customers.Customers.EditCustomerDetails").Text;
 }
-@using Telerik.Web.Mvc.UI
 @using (Html.BeginForm())
 {
     <div class="section-header">
@@ -49,7 +48,7 @@
 		</div>
     </div>
 
-    Html.RenderPartial("_CreateOrUpdate", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdate", Model);
 }
 
 @Html.DeleteConfirmation("customer-delete")

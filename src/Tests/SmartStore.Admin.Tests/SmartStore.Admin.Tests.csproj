@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <!--
-    Tests for SmartStore.Admin. Moved from SmartStore.Web.MVC.Tests/Admin.
+    Tests for SmartStore.Admin.
     Razor SDK: Views/ holds test pages rendered on the admin layouts, and stubs of the storefront partials those layouts render.
   -->
 

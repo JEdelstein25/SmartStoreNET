@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Plugins;
 using SmartStore.Core.Security;
 using SmartStore.Services.Payments;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.OData;
 using SmartStore.Web.Framework.WebApi.Security;
+using SmartStore.WebApi.Infrastructure;
 
 namespace SmartStore.WebApi.Controllers.Api
 {
-    public class PaymentsController : ApiController
+    public class PaymentsController : ControllerBase
     {
         private readonly Lazy<IProviderManager> _providerManager;
 

@@ -21,6 +21,9 @@ namespace SmartStore.Admin.Tests.Infrastructure
             Assert.That(paths, Does.Contain("/Administration/Views/_ViewStart.cshtml"));
             Assert.That(paths, Does.Contain("/Administration/Views/Shared/Layouts/_AdminLayout.cshtml"));
             Assert.That(paths.Where(x => !x.StartsWith("/Administration/Views/")), Is.Empty);
+
+            // ManageController.AccessDeniedPartialView loads this view by path.
+            Assert.That(paths, Does.Contain("/Administration/Views/Security/AccessDenied.cshtml"));
         }
     }
 }

@@ -1,11 +1,11 @@
-﻿using System.Net;
+using System.Net;
 using System.Threading.Tasks;
-using System.Web.Http;
-using System.Web.OData;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OData.Deltas;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.Core.Security;
 using SmartStore.Services.Payments;
-using SmartStore.Web.Framework.WebApi.OData;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.Web.Framework.WebApi.Security;
 
 namespace SmartStore.WebApi.Controllers.OData
@@ -15,20 +15,20 @@ namespace SmartStore.WebApi.Controllers.OData
     {
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
@@ -36,7 +36,7 @@ namespace SmartStore.WebApi.Controllers.OData
         // Update permission sufficient here.
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Update)]
-        public IHttpActionResult Post(PaymentMethod entity)
+        public IActionResult Post([FromBody] PaymentMethod entity)
         {
             var result = Insert(entity, () => Service.InsertPaymentMethod(entity));
             return result;
@@ -44,7 +44,7 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Update)]
-        public async Task<IHttpActionResult> Put(int key, PaymentMethod entity)
+        public async Task<IActionResult> Put(int key, [FromBody] PaymentMethod entity)
         {
             var result = await UpdateAsync(entity, key, () => Service.UpdatePaymentMethod(entity));
             return result;
@@ -52,15 +52,15 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Configuration.PaymentMethod.Update)]
-        public async Task<IHttpActionResult> Patch(int key, Delta<PaymentMethod> model)
+        public async Task<IActionResult> Patch(int key, [FromBody] Delta<PaymentMethod> model)
         {
             var result = await PartiallyUpdateAsync(key, model, entity => Service.UpdatePaymentMethod(entity));
             return result;
         }
 
-        public IHttpActionResult Delete()
+        public IActionResult Delete(int key)
         {
-            return StatusCode(HttpStatusCode.Forbidden);
+            return StatusCode((int)HttpStatusCode.Forbidden);
         }
     }
 }

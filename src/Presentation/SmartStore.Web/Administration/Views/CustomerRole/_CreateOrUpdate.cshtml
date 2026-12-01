@@ -1,6 +1,5 @@
 ﻿@using SmartStore.Collections
 @using SmartStore.Core.Domain.Security
-@using Telerik.Web.Mvc.UI
 @model CustomerRoleModel
 
 @Html.AntiForgeryToken()
@@ -8,15 +7,17 @@
 @Html.HiddenFor(model => model.Id)
 @Html.SmartStore().TabStrip().Name("customer-role-edit").Style(TabsStyle.Material).Items(x =>
 {
-    x.Add().Text(T("Common.General").Text).Content(TabGeneral()).Selected(true);
-    x.Add().Text(T("Admin.Configuration.ACL").Text).Content(TabPermissions());
-    x.Add().Text(T("Admin.Customers").Text).Content(TabCustomers());
+    x.Add().Text(T("Common.General").Text).Content(Helper(TabGeneral)).Selected(true);
+    x.Add().Text(T("Admin.Configuration.ACL").Text).Content(Helper(TabPermissions));
+    x.Add().Text(T("Admin.Customers").Text).Content(Helper(TabCustomers));
 
     EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "customer-role-edit", this.Html, this.Model));
 })
 
-@helper TabGeneral()
+@functions {
+void TabGeneral()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -104,9 +105,12 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabPermissions()
+@functions {
+void TabPermissions()
 {
     if (Model.Id > 0)
     {
@@ -118,7 +122,7 @@
                 </button>
             </p>
             <div id="permission-tree" class="tree">
-                @PermissionNode(Model.PermissionTree)
+                @{ PermissionNode(Model.PermissionTree); }
             </div>
         }
         else
@@ -135,8 +139,10 @@
         </div>
     }
 }
+}
 
-@helper TabCustomers()
+@functions {
+void TabCustomers()
 {
     if (Model.Id > 0)
     {
@@ -157,13 +163,13 @@
                 @T("Admin.CustomerRoleMapping.RoleMappingListDescription")
             </div>
         }
-        @(Html.Telerik().Grid<CustomerRoleMappingModel>()
+        @(Html.SmartStore().Grid<CustomerRoleMappingModel>()
             .Name("role-mapping-grid")
             .ClientEvents(events => events.OnRowDataBound("onRoleMappingRowDataBound"))
             .Columns(columns =>
             {
                 columns.Bound(x => x.Email)
-                    .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#= Email #></a>");
+                    .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: Email #></a>");
                 columns.Bound(x => x.Username)
                     .Visible(Model.UsernamesEnabled);
                 columns.Bound(x => x.FullName);
@@ -176,11 +182,11 @@
                     .ClientTemplate(Html.SymbolForBool("IsSystemMapping"))
                     .Centered();
             })
-            .ToolBar(commands => commands.Template(RoleMappingsGridCommands))
+            .ToolBar(commands => commands.Template(Helper(RoleMappingsGridCommands)))
             .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-            .DataBinding(dataBinding => dataBinding.Ajax().Select("CustomerRoleMappings", "CustomerRole"))
+            .DataBinding(dataBinding => dataBinding.Ajax().Select("CustomerRoleMappings", "CustomerRole", new { id = Model.Id, area = "Admin" }))
             .PreserveGridState()
-            .EnableCustomBinding(true));
+            .EnableCustomBinding(true))
     }
     else
     {
@@ -188,6 +194,7 @@
             @T("Admin.SaveBeforeEdit")
         </div>
     }
+}
 }
 
 <script>
@@ -219,18 +226,21 @@
 	});
 </script>
 
-@helper RoleMappingsGridCommands(Grid<CustomerRoleMappingModel> grid)
+@functions {
+void RoleMappingsGridCommands()
 {
     if (Model.ShowRuleApplyButton)
     {
-        <button type="button" id="btnReapplyRules" class="t-button t-grid-save-changes" data-url="@Url.Action("ApplyRules", new { id = Model.Id })" data-ask="@T("Admin.Common.AskToProceed")">
+        <button type="button" id="btnReapplyRules" class="btn btn-secondary" data-url="@Url.Action("ApplyRules", "CustomerRole", new { id = Model.Id, area = "Admin" })" data-ask="@T("Admin.Common.AskToProceed")">
             <i class="fa fa-play"></i>
             <span>@T("Admin.Rules.ReapplyRules")</span>
         </button>
     }
 }
+}
 
-@helper PermissionNode(TreeNode<IPermissionNode> node)
+@functions {
+void PermissionNode(TreeNode<IPermissionNode> node)
 {
     <ul>
         @foreach (var child in node.Children)
@@ -241,9 +251,10 @@
                 title="@child.Value.SystemName">
                 @if (child.HasChildren)
                 {
-                    @PermissionNode(child)
+                    PermissionNode(child);
                 }
             </li>
         }
     </ul>
+}
 }

@@ -52,23 +52,6 @@
     <Content Remove="Views/ProductReview/**" />
     <Content Remove="Views/CheckoutAttribute/**" />
 
-    <!-- #62 Customers -->
-    <Compile Remove="Controllers/CustomerController.cs" />
-    <Compile Remove="Controllers/CustomerRoleController.cs" />
-    <Compile Remove="Controllers/OnlineCustomerController.cs" />
-    <Compile Remove="Controllers/AffiliateController.cs" />
-    <Compile Remove="Controllers/SecurityController.cs" />
-    <Compile Remove="Controllers/ActivityLogController.cs" />
-    <Compile Remove="Models/Customers/**" />
-    <Compile Remove="Models/Affiliates/**" />
-    <Compile Remove="Models/Logging/**" />
-    <Content Remove="Views/Customer/**" />
-    <Content Remove="Views/CustomerRole/**" />
-    <Content Remove="Views/OnlineCustomer/**" />
-    <Content Remove="Views/Affiliate/**" />
-    <Content Remove="Views/Security/**" />
-    <Content Remove="Views/ActivityLog/**" />
-
     <!-- #63 Content and marketing -->
     <Compile Remove="Controllers/BlogController.cs" />
     <Compile Remove="Controllers/NewsController.cs" />
