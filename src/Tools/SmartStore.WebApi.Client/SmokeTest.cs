@@ -30,7 +30,7 @@ namespace SmartStore.WebApi.Client
                 var product = products[0];
                 var price = (decimal)product["Price"];
                 var storeId = (int)First(odata + "Stores?$top=1&$select=Id", publicKey, secretKey)["Id"];
-                var customerId = (int)First(odata + "Customers?$top=1&$orderby=Id&$filter=Deleted eq false and Email ne null&$select=Id", publicKey, secretKey)["Id"];
+                var customerId = (int)First(odata + "Customers?$top=1&$orderby=Id&$filter=Email ne null&$select=Id", publicKey, secretKey)["Id"];
                 var addressId = (int)First(odata + "Addresses?$top=1&$orderby=Id&$select=Id", publicKey, secretKey)["Id"];
                 var currencyCode = (string)First(odata + "Currencies?$top=1&$orderby=Id&$select=CurrencyCode", publicKey, secretKey)["CurrencyCode"];
                 var languageId = (int)First(odata + "Languages?$top=1&$orderby=Id&$select=Id", publicKey, secretKey)["Id"];
