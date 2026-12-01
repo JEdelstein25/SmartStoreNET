@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <None Include="Fixtures\legacy-columns.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
