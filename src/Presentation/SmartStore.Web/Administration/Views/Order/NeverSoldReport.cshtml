@@ -1,5 +1,4 @@
 ﻿@model NeverSoldReportModel
-@using Telerik.Web.Mvc.UI
 @{   
     ViewBag.Title = T("Admin.SalesReport.NeverSold").Text;
 }
@@ -33,7 +32,7 @@
 	</div>
 
 	<div>
-		@(Html.Telerik().Grid<BestsellersReportLineModel>()
+		@(Html.SmartStore().Grid<BestsellersReportLineModel>()
 			.Name("neversoldreport-grid")
 			.ClientEvents(events => events.OnDataBinding("onDataBinding"))
 			.Columns(columns =>
@@ -42,7 +41,7 @@
 					.ClientTemplate(Html.LabeledProductName("ProductId", "ProductName"));
 			})
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-			.DataBinding(dataBinding => dataBinding.Ajax().Select("NeverSoldReportList", "Order"))
+			.DataBinding(dataBinding => dataBinding.Ajax().Select("NeverSoldReportList", "Order", new { area = "Admin" }))
 			.PreserveGridState()
 			.EnableCustomBinding(true))
 	 </div>
@@ -50,7 +49,7 @@
     <script>
         $(function () {
             $('#btnSearch').click(function () {
-				var grid = $('#neversoldreport-grid').data('tGrid');
+				var grid = $('#neversoldreport-grid').data('smartGrid');
 				// New search. Set page size to 1.
                 grid.currentPage = 1;
                 grid.ajaxRequest();

@@ -14,10 +14,10 @@
 }
 
 @functions {
-	private IHtmlString JoinValues(string[] values, string separator = " ")
+	private IHtmlContent JoinValues(string[] values, string separator = " ")
 	{
 		var normalized = values.Where(x => x.HasValue());
-		return MvcHtmlString.Create(String.Join(separator, normalized));
+		return new HtmlString(String.Join(separator, normalized));
 	}
 }
 
@@ -121,10 +121,10 @@
 					@foreach (var shipmentItem in shipment.Items)
 					{
 						<tbody>
-							@ShipmentLine(shipmentItem, showGtin, shipment.ShowSku)
+							@{ ShipmentLine(shipmentItem, showGtin, shipment.ShowSku); }
 							@if (shipmentItem.ProductType == ProductType.BundledProduct)
 							{
-								@BundleItems(shipmentItem, showGtin, shipment.ShowSku)
+								BundleItems(shipmentItem, showGtin, shipment.ShowSku);
 							}
 						</tbody>
 					}
@@ -134,82 +134,85 @@
 	}
 </div>
 
-@helper ShipmentLine(ShipmentModel.ShipmentItemModel item, bool showGtin, bool showSku)
-{
-	<tr>
-		<td class="text-left">
-			@item.ProductName
-
-			@if (item.AttributeInfo.HasValue())
-			{
-				<div class="attributes text-small">
-					@Html.Raw(item.AttributeInfo)
-				</div>
-			}
-		</td>
-		@if (showSku)
-		{
-			<td class="text-left">
-				@item.Sku
-			</td>
-		}
-		@if (showGtin)
-		{
-			<td class="text-left">
-				@item.Gtin
-			</td>
-		}
-		<td class="text-center">
-			@item.QuantityInThisShipment
-		</td>
-		<td class="text-right">
-			@item.ItemWeight
-		</td>
-	</tr>
-}
-
-@helper BundleItems(ShipmentModel.ShipmentItemModel parentItem, bool showGtin, bool showSku)
-{
-	if (parentItem.BundleItems == null)
+@{
+	// MVC 5's @helper as local functions that write markup.
+	void ShipmentLine(ShipmentModel.ShipmentItemModel item, bool showGtin, bool showSku)
 	{
-		return;
-	}
+		<tr>
+			<td class="text-left">
+				@item.ProductName
 
-	foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
-	{
-		<tr class="child-row">
-			<td>
-				<div class="associated-product">
-					<div dir="auto">
-						@item.ProductName
+				@if (item.AttributeInfo.HasValue())
+				{
+					<div class="attributes text-small">
+						@Html.Raw(item.AttributeInfo)
 					</div>
-					@if (item.AttributeInfo.HasValue())
-					{
-						<div class="attributes text-small">
-							@Html.Raw(item.AttributeInfo)
-						</div>
-					}
-				</div>
+				}
 			</td>
 			@if (showSku)
 			{
-				<td>&nbsp;</td>
+				<td class="text-left">
+					@item.Sku
+				</td>
 			}
 			@if (showGtin)
 			{
-				<td>&nbsp;</td>
+				<td class="text-left">
+					@item.Gtin
+				</td>
 			}
-			<td class="text-center text-small">
-				@if (parentItem.BundlePerItemShoppingCart)
-				{
-					<text>@item.Quantity</text>
-				}
-				else
-				{
-					<text>&nbsp;</text>
-				}
+			<td class="text-center">
+				@item.QuantityInThisShipment
 			</td>
-			<td>&nbsp;</td>
+			<td class="text-right">
+				@item.ItemWeight
+			</td>
 		</tr>
+	}
+
+	void BundleItems(ShipmentModel.ShipmentItemModel parentItem, bool showGtin, bool showSku)
+	{
+		if (parentItem.BundleItems == null)
+		{
+			return;
+		}
+
+		foreach (var item in parentItem.BundleItems.OrderBy(x => x.DisplayOrder))
+		{
+			<tr class="child-row">
+				<td>
+					<div class="associated-product">
+						<div dir="auto">
+							@item.ProductName
+						</div>
+						@if (item.AttributeInfo.HasValue())
+						{
+							<div class="attributes text-small">
+								@Html.Raw(item.AttributeInfo)
+							</div>
+						}
+					</div>
+				</td>
+				@if (showSku)
+				{
+					<td>&nbsp;</td>
+				}
+				@if (showGtin)
+				{
+					<td>&nbsp;</td>
+				}
+				<td class="text-center text-small">
+					@if (parentItem.BundlePerItemShoppingCart)
+					{
+						<text>@item.Quantity</text>
+					}
+					else
+					{
+						<text>&nbsp;</text>
+					}
+				</td>
+				<td>&nbsp;</td>
+			</tr>
+		}
 	}
 }
