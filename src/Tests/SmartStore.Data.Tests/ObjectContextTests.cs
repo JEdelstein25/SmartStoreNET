@@ -48,7 +48,7 @@ namespace SmartStore.Data.Tests
             var options = new DbContextOptionsBuilder<SmartObjectContext>()
                 .UseSqlite(_connection)
                 // As SqlServerDataProvider and PostgreSqlDataProvider configure it.
-                .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations())
+                .UseSmartLazyLoading()
                 .Options;
 
             var ctx = new SmartObjectContext(options);
