@@ -1,0 +1,6 @@
+FriendlyName: Test plugin
+SystemName: SmartStore.TestPlugin
+Group: Misc
+Version: 4.2.0
+MinAppVersion: 4.2.0
+FileName: TestPlugin.dll

@@ -13,15 +13,13 @@
     <Compile Remove="Bundling/**" />
     <!-- Events/TabStripCreated.cs needs TabFactory (UI components, #156). -->
     <Compile Remove="Events/**" />
-    <!-- Extensions that wait on other tasks: HtmlHelper (#156), PluginMediator (#158), session (#183), Telerik (#120). -->
+    <!-- Extensions that wait on other tasks: HtmlHelper (#156), session (#183), Telerik (#120). -->
     <Compile Remove="Extensions/HtmlExtensions.cs" />
-    <Compile Remove="Extensions/HtmlSelectListExtensions.cs" />
     <Compile Remove="Extensions/TelerikExtensions.cs" />
     <!-- Localized routes and the language SEO code filter: routing (#151). Telerik localization: grid (#120). -->
     <Compile Remove="Localization/LanguageSeoCodeAttribute.cs" />
     <Compile Remove="Localization/LocalizedRoute*.cs" />
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
-    <Compile Remove="Plugins/**" />
     <Compile Remove="Routing/**" />
     <Compile Remove="Security/**" />
     <Compile Remove="Seo/**" />
