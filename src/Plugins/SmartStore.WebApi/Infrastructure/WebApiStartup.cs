@@ -14,11 +14,12 @@ using Microsoft.Extensions.Primitives;
 using Microsoft.OData.ModelBuilder;
 using Microsoft.OData.UriParser;
 using SmartStore.Web.Framework.WebApi;
+using SmartStore.WebApi.Services.Swagger;
 
 namespace SmartStore.WebApi.Infrastructure
 {
     /// <summary>
-    /// The Web API's services: OData on odata/v1, the api/v1 routes and formatters, CORS and error details.
+    /// The Web API's services: OData on odata/v1, the api/v1 routes and formatters, CORS, error details and the Swagger documentation.
     /// Formerly the WebApiStartupTask of SmartStore.Web.Framework, which configured Web API 2's HttpConfiguration.
     /// </summary>
     public static class WebApiStartup
@@ -48,6 +49,8 @@ namespace SmartStore.WebApi.Infrastructure
             services.AddSingleton<ODataPartChangeProvider>();
             services.AddSingleton<IActionDescriptorChangeProvider>(sp => sp.GetRequiredService<ODataPartChangeProvider>());
             services.AddTransient<IStartupFilter, WebApiStartupFilter>();
+
+            WebApiSwagger.AddSwagger(services);
         }
 
         public static void ConfigureOData(ODataOptions options, IServiceProvider services)
@@ -109,6 +112,7 @@ namespace SmartStore.WebApi.Infrastructure
                     }
 
                     app.UseWhen(IsWebApiRequest, branch => branch.UseCors(CorsPolicyName));
+                    WebApiSwagger.UseSwagger(app);
                     next(app);
                 };
             }
