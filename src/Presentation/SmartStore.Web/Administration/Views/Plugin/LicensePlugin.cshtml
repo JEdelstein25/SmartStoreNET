@@ -1,4 +1,4 @@
-﻿@using SmartStore.Licensing
+@using SmartStore.Admin.Infrastructure.Licensing
 @model LicensePluginModel
 @{
 	Layout = null;
@@ -14,8 +14,8 @@
 			@for (int i = 0; i < Model.StoreLicenses.Count; ++i)
 			{
 				var storeLicense = Model.StoreLicenses[i];
-				var keyAttributes = new RouteValueDictionary(new { autocomplete = "new-password" });
-				if (storeLicense.LicenseLabel.LicenseState == LicensingState.Licensed && string.IsNullOrWhiteSpace(storeLicense.LicenseKey) && !storeLicense.LicenseLabel.HideLabel)
+				var keyAttributes = new Dictionary<string, object> { ["autocomplete"] = "new-password" };
+				if (storeLicense.LicenseLabel.LicenseState == PluginLicenseState.Licensed && string.IsNullOrWhiteSpace(storeLicense.LicenseKey) && !storeLicense.LicenseLabel.HideLabel)
 				{
 					keyAttributes.Add("disabled", "disabled");
 				}
@@ -27,7 +27,7 @@
 									@storeLicense.StoreName
 								</span>
 								<span class="license-label ml-2">
-									@Html.Partial("Partials/LicenseLabel", storeLicense.LicenseLabel)
+									@await Html.PartialAsync("Partials/LicenseLabel", storeLicense.LicenseLabel)
 								</span>
 							</div>
 						</div>

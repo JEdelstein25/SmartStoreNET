@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.Core.Async;
 using SmartStore.Core.Domain.Common;
@@ -12,7 +12,7 @@ using SmartStore.Services.Tasks;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -97,7 +97,7 @@ namespace SmartStore.Admin.Controllers
             var runningHistoryEntries = _scheduleTaskService.GetHistoryEntries(0, int.MaxValue, 0, true, true, true);
             if (!runningHistoryEntries.Any())
             {
-                return Json(new EmptyResult());
+                return Json(Array.Empty<object>());
             }
 
             var models = runningHistoryEntries
@@ -119,7 +119,7 @@ namespace SmartStore.Admin.Controllers
             var model = _adminModelHelper.CreateScheduleTaskModel(id);
             if (model == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             return Json(new
@@ -130,7 +130,7 @@ namespace SmartStore.Admin.Controllers
         }
 
         [Permission(Permissions.System.ScheduleTask.Execute)]
-        public ActionResult RunJob(int id, string returnUrl = "")
+        public async System.Threading.Tasks.Task<ActionResult> RunJob(int id, string returnUrl = "")
         {
             var taskParams = new Dictionary<string, string>
             {
@@ -141,7 +141,7 @@ namespace SmartStore.Admin.Controllers
             _taskScheduler.RunSingleTask(id, taskParams);
 
             // The most tasks are completed rather quickly. Wait a while...
-            Thread.Sleep(200);
+            await System.Threading.Tasks.Task.Delay(200);
 
             // ...check and return suitable notifications
             var lastEntry = _scheduleTaskService.GetLastHistoryEntryByTaskId(id);
@@ -184,7 +184,7 @@ namespace SmartStore.Admin.Controllers
             var model = _adminModelHelper.CreateScheduleTaskModel(id);
             if (model == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             ViewBag.ReturnUrl = returnUrl;
@@ -240,31 +240,35 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("List");
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.ScheduleTask.Read)]
         public ActionResult HistoryList(GridCommand command, int taskId)
         {
-            var gridModel = new GridModel<ScheduleTaskHistoryModel>();
-            var history = _scheduleTaskService.GetHistoryEntries(command.Page - 1, command.PageSize, taskId);
+            // The service pages: page size 0 (grid without paging) loads every entry.
+            var pageSize = command.PageSize > 0 ? command.PageSize : int.MaxValue;
+            var history = _scheduleTaskService.GetHistoryEntries(Math.Max(command.Page - 1, 0), pageSize, taskId);
 
-            gridModel.Total = history.TotalCount;
-            gridModel.Data = history.Select(x => _adminModelHelper.CreateScheduleTaskHistoryModel(x)).ToList();
-
-            return new JsonResult
+            var gridModel = new GridModel<ScheduleTaskHistoryModel>
             {
-                Data = gridModel
+                Total = history.TotalCount,
+                Data = history.Select(x => _adminModelHelper.CreateScheduleTaskHistoryModel(x)).ToList()
             };
+
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         [Permission(Permissions.System.ScheduleTask.Delete)]
         public ActionResult DeleteHistoryEntry(int id, GridCommand command)
         {
             var historyEntry = _scheduleTaskService.GetHistoryEntryById(id);
-            if (historyEntry != null)
+            if (historyEntry == null)
             {
-                _scheduleTaskService.DeleteHistoryEntry(historyEntry);
+                return NotFound();
             }
+
+            _scheduleTaskService.DeleteHistoryEntry(historyEntry);
 
             return HistoryList(command, historyEntry.ScheduleTaskId);
         }
@@ -287,7 +291,7 @@ namespace SmartStore.Admin.Controllers
             }
         }
 
-        [ChildActionOnly]
+        // Child action (export, import and other pages that run a task).
         public ActionResult MinimalTask(int taskId, string returnUrl /* mandatory on purpose */, bool cancellable = true, bool reloadPage = false)
         {
             var model = _adminModelHelper.CreateScheduleTaskModel(taskId);

@@ -31,7 +31,9 @@
 	{
 		try
 		{
-			Html.RenderAction(Model.ConfigurationRoute.Action, Model.ConfigurationRoute.Controller, Model.ConfigurationRoute.RouteValues);
+			// Runs the plugin's configure action as a child action of this request, so a POST to this page reaches its [HttpPost] Configure.
+			var configuration = await Html.ActionAsync(Model.ConfigurationRoute.Action, Model.ConfigurationRoute.Controller, Model.ConfigurationRoute.RouteValues);
+			@configuration
 		}
 		catch (Exception exception)
 		{

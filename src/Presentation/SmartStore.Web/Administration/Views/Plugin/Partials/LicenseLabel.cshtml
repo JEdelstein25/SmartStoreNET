@@ -1,4 +1,4 @@
-﻿@using SmartStore.Licensing
+@using SmartStore.Admin.Infrastructure.Licensing
 @model LicenseLabelModel
 
 @{
@@ -7,11 +7,11 @@
 
 @if (Model.IsLicensable && !Model.HideLabel)
 {
-	if (Model.LicenseState == LicensingState.Licensed)
+	if (Model.LicenseState == PluginLicenseState.Licensed)
 	{
 		<span class="badge badge-success">@T("Admin.Common.Licensed")</span>
 	}
-	else if (Model.LicenseState == LicensingState.Unlicensed && Model.TruncatedLicenseKey.HasValue())
+	else if (Model.LicenseState == PluginLicenseState.Unlicensed && Model.TruncatedLicenseKey.HasValue())
 	{
 		<span class="badge badge-danger">@T("Admin.Common.Unlicensed")</span>
     }

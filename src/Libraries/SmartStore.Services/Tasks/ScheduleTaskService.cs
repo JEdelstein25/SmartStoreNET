@@ -296,13 +296,15 @@ namespace SmartStore.Services.Tasks
 
             if (lastEntryOnly)
             {
-                query =
-                    from th in query
-                    group th by th.ScheduleTaskId into grp
-                    select grp
-                        .OrderByDescending(x => x.StartedOnUtc)
-                        .ThenByDescending(x => x.Id)
-                        .FirstOrDefault();
+                // EF Core cannot order or filter the entities FirstOrDefault picks from each group, so we match each entry
+                // against the id of its task's newest entry instead.
+                var allEntries = query;
+                query = query.Where(th => th.Id == allEntries
+                    .Where(x => x.ScheduleTaskId == th.ScheduleTaskId)
+                    .OrderByDescending(x => x.StartedOnUtc)
+                    .ThenByDescending(x => x.Id)
+                    .Select(x => x.Id)
+                    .FirstOrDefault());
             }
 
             if (taskId != 0)
