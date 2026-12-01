@@ -1,4 +1,4 @@
-﻿@model BlogPostListModel
+@model BlogPostListModel
 @using SmartStore.Web.Models.Blogs;
 
 @if (Model.BlogPosts.Count == 0)
@@ -38,8 +38,8 @@
         <div class="bloglist-item d-flex flex-row flex-nowrap d-md-block">
             @if (hasBgImage)
             {
-                @RenderTags(item, false)
-                @RenderComments(item)
+                RenderTags(item, false);
+                RenderComments(item);
 
                 <div class="card-img h-100">
                     <img class="card-img h-100 box-scale" src="@imageUrl" alt="@item.PreviewPictureModel.AlternateText" title="@item.PreviewPictureModel.Title" itemprop="image">
@@ -54,14 +54,14 @@
                         <img class="bloglist-item-img box-scale" src="@imageUrl" alt="@item.PreviewPictureModel.AlternateText" title="@item.PreviewPictureModel.Title" itemprop="image">
                     </a>
 
-                    @RenderTags(item, true)
-                    @RenderComments(item)
+                    @{ RenderTags(item, true); }
+                    @{ RenderComments(item); }
                 </div>
             }
             else
             {
-                @RenderTags(item, false)
-                @RenderComments(item)
+                RenderTags(item, false);
+                RenderComments(item);
             }
 
             <div class="@(hasBgImage ? "card-img-overlay d-flex flex-column justify-content-end p-0" : "bloglist-item-body")">
@@ -93,33 +93,35 @@
     </article>
 }
 
-@helper RenderTags(BlogPostModel item, bool hasBgImage)
-{
-    if (item.Tags.Count > 0 && item.DisplayTagsInPreview)
-    {
-        <div class="blogpost-tags-overlay d-none d-md-block @(hasBgImage ? "p-2" : "p-4")">
-            @for (int i = 0, length = item.Tags.Count; i < length; i++)
-            {
-                var tag = item.Tags[i];
-                var tagClasses = "blogpost-tag badge p-1 {0}".FormatWith(item.SectionBg.HasValue() && item.SectionBg.Equals("primary") && !item.HasBgImage ? "badge-secondary" : "badge-primary");
+@{
+	void RenderTags(BlogPostModel item, bool hasBgImage)
+	{
+	    if (item.Tags.Count > 0 && item.DisplayTagsInPreview)
+	    {
+	        <div class="blogpost-tags-overlay d-none d-md-block @(hasBgImage ? "p-2" : "p-4")">
+	            @for (int i = 0, length = item.Tags.Count; i < length; i++)
+	            {
+	                var tag = item.Tags[i];
+	                var tagClasses = "blogpost-tag badge p-1 {0}".FormatWith(item.SectionBg.HasValue() && item.SectionBg.Equals("primary") && !item.HasBgImage ? "badge-secondary" : "badge-primary");
 
-                <a class="@tagClasses" href="@Url.RouteUrl("BlogByTag", new { tag = tag.SeName })">@tag.Name</a>
-            }
-        </div>
-    }
-}
+	                <a class="@tagClasses" href="@Url.RouteUrl("BlogByTag", new { tag = tag.SeName })">@tag.Name</a>
+	            }
+	        </div>
+	    }
+	}
 
-@helper RenderComments(BlogPostModel item)
-{
-    if (item.Comments.AllowComments && !Model.DisableCommentCount)
-    {
-        <div class="comments-overlay">
-            <a class="fs-xs m-2 btn btn-secondary btn-circle@(item.Comments.NumberOfComments > 0 ? " vivid" : "")"
-               href="@Url.RouteUrl("BlogPost", new { SeName = item.SeName })"
-               title="@string.Format(@T("Blog.CommentsLink").Text, item.Comments.NumberOfComments)">
-                <span class="blogpost-comments-icon fa fa-comment-alt pr-1"></span>
-                <span class="blogpost-comments-count">@item.Comments.NumberOfComments</span>
-            </a>
-        </div>
-    }
+	void RenderComments(BlogPostModel item)
+	{
+	    if (item.Comments.AllowComments && !Model.DisableCommentCount)
+	    {
+	        <div class="comments-overlay">
+	            <a class="fs-xs m-2 btn btn-secondary btn-circle@(item.Comments.NumberOfComments > 0 ? " vivid" : "")"
+	               href="@Url.RouteUrl("BlogPost", new { SeName = item.SeName })"
+	               title="@string.Format(@T("Blog.CommentsLink").Text, item.Comments.NumberOfComments)">
+	                <span class="blogpost-comments-icon fa fa-comment-alt pr-1"></span>
+	                <span class="blogpost-comments-count">@item.Comments.NumberOfComments</span>
+	            </a>
+	        </div>
+	    }
+	}
 }

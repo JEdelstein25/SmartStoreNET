@@ -1,8 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.ServiceModel.Syndication;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Forums;
@@ -317,7 +319,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var store = Services.StoreContext.CurrentStore;
@@ -348,13 +350,13 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var group = _forumService.GetForumGroupById(id);
             if (group == null || !_storeMappingService.Authorize(group) || !_aclService.Authorize(group))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = PrepareForumGroupModel(group);
@@ -371,14 +373,14 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
             var forum = _forumService.GetForumById(id);
             if (forum == null || !_storeMappingService.Authorize(forum.ForumGroup) || !_aclService.Authorize(forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var pageSize = _forumSettings.TopicsPageSize > 0 ? _forumSettings.TopicsPageSize : 20;
@@ -430,11 +432,11 @@ namespace SmartStore.Web.Controllers
             return View(model);
         }
 
-        public ActionResult ForumRss(int id = 0)
+        public IActionResult ForumRss(int id = 0)
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var store = Services.StoreContext.CurrentStore;
@@ -528,7 +530,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var topics = _forumService.GetActiveTopics(0, _forumSettings.HomePageActiveDiscussionsTopicCount);
@@ -563,7 +565,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new ActiveDiscussionsModel();
@@ -590,11 +592,11 @@ namespace SmartStore.Web.Controllers
             return View(model);
         }
 
-        public ActionResult ActiveDiscussionsRss(int forumId = 0)
+        public IActionResult ActiveDiscussionsRss(int forumId = 0)
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var store = Services.StoreContext.CurrentStore;
@@ -641,7 +643,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -649,7 +651,7 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var posts = _forumService.GetAllPosts(topic.Id, 0, true, page - 1, _forumSettings.PostsPageSize);
@@ -805,7 +807,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -813,7 +815,7 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = new TopicMoveModel
@@ -827,7 +829,7 @@ namespace SmartStore.Web.Controllers
 
             if (!model.IsCustomerAllowedToEdit && customer.Id != topic.CustomerId)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             // Forums select box.
@@ -857,7 +859,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -865,11 +867,11 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToMoveTopic(customer, topic))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var newForumId = model.ForumSelected;
@@ -887,7 +889,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -895,11 +897,11 @@ namespace SmartStore.Web.Controllers
 
             if (forum == null || !_storeMappingService.Authorize(forum.ForumGroup) || !_aclService.Authorize(forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToCreateTopic(customer, forum))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var model = new EditForumTopicModel
@@ -931,18 +933,18 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
             var forum = _forumService.GetForumById(model.ForumId);
             if (forum == null || !_storeMappingService.Authorize(forum.ForumGroup) || !_aclService.Authorize(forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToCreateTopic(customer, forum))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (_captchaSettings.ShowOnForumPage && captchaError.HasValue())
@@ -1039,7 +1041,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1047,7 +1049,7 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var firstPost = topic.GetFirstPost(_forumService);
@@ -1074,7 +1076,7 @@ namespace SmartStore.Web.Controllers
 
             if (!model.IsCustomerAllowedToEdit)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             // Subscription.
@@ -1095,7 +1097,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1103,11 +1105,11 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToEditTopic(customer, topic))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (_captchaSettings.ShowOnForumPage && captchaError.HasValue())
@@ -1215,7 +1217,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1223,11 +1225,11 @@ namespace SmartStore.Web.Controllers
 
             if (!IsTopicVisible(topic, customer))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToDeleteTopic(customer, topic))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var forum = _forumService.GetForumById(topic.ForumId);
@@ -1250,7 +1252,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1258,11 +1260,11 @@ namespace SmartStore.Web.Controllers
 
             if (topic == null || !_storeMappingService.Authorize(topic.Forum.ForumGroup) || !_aclService.Authorize(topic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToCreatePost(customer, topic))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var model = new EditForumPostModel
@@ -1321,7 +1323,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1329,11 +1331,11 @@ namespace SmartStore.Web.Controllers
 
             if (topic == null || !_storeMappingService.Authorize(topic.Forum.ForumGroup) || !_aclService.Authorize(topic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToCreatePost(customer, topic))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (_captchaSettings.ShowOnForumPage && captchaError.HasValue())
@@ -1426,7 +1428,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1434,7 +1436,7 @@ namespace SmartStore.Web.Controllers
 
             if (post == null || !_storeMappingService.Authorize(post.ForumTopic.Forum.ForumGroup) || !_aclService.Authorize(post.ForumTopic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var firstPost = post.ForumTopic.GetFirstPost(_forumService);
@@ -1461,7 +1463,7 @@ namespace SmartStore.Web.Controllers
 
             if (!model.IsCustomerAllowedToEdit)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             // Subscription.
@@ -1482,7 +1484,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1490,11 +1492,11 @@ namespace SmartStore.Web.Controllers
 
             if (post == null || !_storeMappingService.Authorize(post.ForumTopic.Forum.ForumGroup) || !_aclService.Authorize(post.ForumTopic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToEditPost(customer, post))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (_captchaSettings.ShowOnForumPage && captchaError.HasValue())
@@ -1588,18 +1590,18 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var post = _forumService.GetPostById(id);
 
             if (post == null || !_storeMappingService.Authorize(post.ForumTopic.Forum.ForumGroup) || !_aclService.Authorize(post.ForumTopic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
             if (!_forumService.IsCustomerAllowedToDeletePost(Services.WorkContext.CurrentCustomer, post))
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             var topic = post.ForumTopic;
@@ -1625,7 +1627,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled || !_forumSettings.AllowCustomersToVoteOnPosts)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var customer = Services.WorkContext.CurrentCustomer;
@@ -1633,7 +1635,7 @@ namespace SmartStore.Web.Controllers
 
             if (post == null || !_storeMappingService.Authorize(post.ForumTopic.Forum.ForumGroup) || !_aclService.Authorize(post.ForumTopic.Forum.ForumGroup))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             if (!_forumSettings.AllowGuestsToVoteOnPosts && customer.IsGuest())
@@ -1787,7 +1789,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_forumSettings.ForumsEnabled)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             CreateForumBreadcrumb();

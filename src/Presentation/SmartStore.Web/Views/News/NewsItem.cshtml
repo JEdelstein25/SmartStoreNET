@@ -1,6 +1,7 @@
-﻿@model NewsItemModel
+@model NewsItemModel
 @using SmartStore.Web.Models.News;
 @using SmartStore.Core.Domain.Seo;
+@using Microsoft.AspNetCore.Http.Extensions
 
 @{
     Layout = "_Layout";
@@ -9,7 +10,7 @@
     Html.AddMetaDescriptionParts(Model.MetaDescription);
     Html.AddMetaKeywordParts(Model.MetaKeywords);
 
-    var newsItemUrl = Url.RouteUrl("NewsItem", new { SeName = Model.SeName }, this.Request.Url.Scheme);
+    var newsItemUrl = Url.RouteUrl("NewsItem", new { SeName = Model.SeName }, Context.Request.Scheme);
     var canonicalUrlsEnabled = EngineContext.Current.Resolve<SeoSettings>().CanonicalUrlsEnabled;
     if (canonicalUrlsEnabled)
     {
@@ -51,7 +52,7 @@
     <meta itemprop="datePublished" content="@Model.CreatedOnUTC.ToString("u")" />
     <meta itemprop="author" content="@CommonServices.StoreContext.CurrentStore.Name" />
     <meta itemprop="publisher" content="@CommonServices.StoreContext.CurrentStore.Name" />
-    <meta itemprop="url" content="@Request.Url.AbsoluteUri" />
+    <meta itemprop="url" content="@Context.Request.GetEncodedUrl()" />
 
     <div class="page-title mb-4">
         <h1 class="fs-h2" itemprop="headline">@Model.Title</h1>
