@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Linq.Expressions;
 using Newtonsoft.Json;
@@ -632,7 +632,7 @@ namespace SmartStore.Services.Messages
             {
                 // Fetch a random one.
                 var skip = CommonHelper.GenerateRandomInteger(0, count);
-                result = query.OrderBy(x => x.Id).Skip(() => skip).FirstOrDefault();
+                result = query.OrderBy(x => x.Id).Skip(skip).FirstOrDefault();
             }
             else
             {

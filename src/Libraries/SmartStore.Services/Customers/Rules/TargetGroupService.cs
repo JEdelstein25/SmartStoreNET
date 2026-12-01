@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore.Query;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
@@ -255,31 +257,31 @@ namespace SmartStore.Services.Customers
                     RuleType = RuleType.Int
                 },
 
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.LastActivityDateUtc, DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.LastActivityDateUtc))
                 {
                     Name = "LastActivityDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.LastActivityDays"),
                     RuleType = RuleType.NullableInt
                 },
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.LastLoginDateUtc, DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.LastLoginDateUtc))
                 {
                     Name = "LastLoginDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.LastLoginDays"),
                     RuleType = RuleType.NullableInt
                 },
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.LastForumVisit, DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.LastForumVisit))
                 {
                     Name = "LastForumVisitDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.LastForumVisit"),
                     RuleType = RuleType.NullableInt
                 },
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.CreatedOnUtc, DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.CreatedOnUtc))
                 {
                     Name = "CreatedDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.CreatedDays"),
                     RuleType = RuleType.NullableInt
                 },
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.BirthDate, DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.BirthDate))
                 {
                     Name = "BirthDateDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.BirthDate"),
@@ -323,7 +325,7 @@ namespace SmartStore.Services.Customers
                     GroupKey = "Admin.Orders",
                     RuleType = RuleType.Int
                 },
-                new FilterDescriptor<Customer, int?>(x => DbFunctions.DiffDays(x.Orders.Where(o => !o.Deleted).Max(o => o.CreatedOnUtc), DateTime.UtcNow))
+                new FilterDescriptor<Customer, int?>(DaysSince(x => x.Orders.Where(o => !o.Deleted).Max(o => (DateTime?)o.CreatedOnUtc)))
                 {
                     Name = "LastOrderDateDays",
                     DisplayName = T("Admin.Rules.FilterDescriptor.LastOrderDateDays"),
@@ -437,6 +439,27 @@ namespace SmartStore.Services.Customers
                 .Each(x => x.Metadata["postfix"] = _services.StoreContext.CurrentStore.PrimaryStoreCurrency.CurrencyCode);
 
             return descriptors;
+        }
+
+        /// <summary>
+        /// Evaluated per query execution, so cached descriptors never hold a stale date.
+        /// </summary>
+        private static DateTime UtcToday => DateTime.UtcNow.Date;
+
+        /// <summary>
+        /// Builds a filter expression for the number of day boundaries between a date and now (the EF6 DiffDays function).
+        /// EF.Functions.DateDiffDay translates on SQL Server only, so PostgreSQL subtracts the truncated dates instead.
+        /// PostgreSQL gets today as a parameter: DateTime.UtcNow becomes timestamptz there, which cannot be subtracted
+        /// from the timestamp columns and would depend on the session time zone.
+        /// </summary>
+        private static Expression<Func<Customer, int?>> DaysSince(Expression<Func<Customer, DateTime?>> date)
+        {
+            Expression<Func<DateTime?, int?>> diff = DataSettings.Current.IsSqlServer
+                ? d => EF.Functions.DateDiffDay(d, DateTime.UtcNow)
+                : d => d.HasValue ? (int?)(UtcToday - d.Value.Date).Days : null;
+
+            var body = ReplacingExpressionVisitor.Replace(diff.Parameters[0], date.Body, diff.Body);
+            return Expression.Lambda<Func<Customer, int?>>(body, date.Parameters);
         }
     }
 }

@@ -493,7 +493,7 @@ namespace SmartStore.Services.Localization
             ImportModeFlags mode = ImportModeFlags.Insert | ImportModeFlags.Update,
             bool updateTouchedResources = false)
         {
-            using (var scope = new DbContextScope(autoDetectChanges: false, proxyCreation: false, validateOnSave: false, autoCommit: false, forceNoTracking: true, hooksEnabled: false))
+            using (var scope = new DbContextScope(autoDetectChanges: false, proxyCreation: false, lazyLoading: false, validateOnSave: false, autoCommit: false, forceNoTracking: true, hooksEnabled: false))
             {
                 var toAdd = new List<LocaleStringResource>();
                 var toUpdate = new List<LocaleStringResource>();

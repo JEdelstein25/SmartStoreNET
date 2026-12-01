@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Linq.Dynamic.Core;
 using SmartStore.Linq;
@@ -291,8 +291,8 @@ namespace SmartStore.Services.Media
                 }
 
                 return !includeAlt
-                    ? query.Where(x => DbFunctions.Like(x.Name, term, "/"))
-                    : query.Where(x => DbFunctions.Like(x.Name, term, "/") || DbFunctions.Like(x.Alt, term, "/"));
+                    ? query.Where(x => EF.Functions.Like(x.Name, term, "/"))
+                    : query.Where(x => EF.Functions.Like(x.Name, term, "/") || EF.Functions.Like(x.Alt, term, "/"));
             }
         }
     }

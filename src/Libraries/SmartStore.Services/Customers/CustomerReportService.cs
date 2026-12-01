@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using SmartStore.Core;
 using SmartStore.Core.Data;
@@ -128,8 +128,8 @@ namespace SmartStore.Services.Customers
                         where !c.Deleted &&
                         rm.CustomerRoleId == registeredCustomerRole.Id &&
                         c.CreatedOnUtc >= date
-                        group c.CreatedOnUtc by DbFunctions.TruncateTime(c.CreatedOnUtc) into dg
-                        select new { Date = (DateTime)dg.Key, Count = dg.Count() };
+                        group c.CreatedOnUtc by c.CreatedOnUtc.Date into dg
+                        select new { Date = dg.Key, Count = dg.Count() };
 
             var data = new List<RegistredCustomersDate>();
             data.Add(new RegistredCustomersDate(DateTime.Now.AddDays(-760), 0));

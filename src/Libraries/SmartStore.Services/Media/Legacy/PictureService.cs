@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Drawing;
 using System.IO;
 using System.Linq;
@@ -590,7 +590,7 @@ namespace SmartStore.Services.Media
 						select p;
 
 			if (recordsToReturn > 0)
-				query = query.Take(() => recordsToReturn);
+				query = query.Take(recordsToReturn);
 
 			var pics = query.ToList();
 			return pics;
