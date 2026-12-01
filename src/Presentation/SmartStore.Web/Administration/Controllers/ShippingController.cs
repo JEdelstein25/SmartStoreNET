@@ -249,7 +249,7 @@ namespace SmartStore.Admin.Controllers
                 Services.EventPublisher.Publish(new ModelBoundEvent(model, sm, form));
 
                 NotifySuccess(T("Admin.Configuration.Shipping.Methods.Updated"));
-                return continueEditing ? RedirectToAction("EditMethod", sm.Id) : RedirectToAction("Methods");
+                return continueEditing ? RedirectToAction("EditMethod", new { id = sm.Id }) : RedirectToAction("Methods");
             }
 
             return View(model);
