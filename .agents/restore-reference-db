@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Restores a SQL Server backup (.bak), such as the legacy reference database, into the
+# running sqlserver dev service. Replaces a database with the same name.
+# Usage: .agents/restore-reference-db path/to/file.bak [DatabaseName]
+set -euo pipefail
+
+# shellcheck source=dev-services.env
+source "$(dirname "${BASH_SOURCE[0]}")/dev-services.env"
+
+bak="$1"
+db="${2:-SmartStore}"
+container=smartstore-sqlserver
+[ -f "$bak" ] || { echo "no backup file at $bak" >&2; exit 1; }
+
+sql() { sqlcmd -S "localhost,$SQLSERVER_PORT" -U sa -P "$SQLSERVER_SA_PASSWORD" -C -b -h -1 -W -s '|' -Q "SET NOCOUNT ON; $1"; }
+
+sudo docker exec "$container" mkdir -p /var/opt/mssql/backup
+sudo docker cp "$bak" "$container:/var/opt/mssql/backup/$db.bak"
+sudo docker exec -u 0 "$container" chown mssql /var/opt/mssql/backup/"$db.bak"
+backup="/var/opt/mssql/backup/$db.bak"
+
+# Move every file in the backup into the container's data directory.
+moves=()
+while IFS='|' read -r logical _physical type _rest; do
+  [ -n "$logical" ] || continue
+  ext=mdf
+  [ "$type" = L ] && ext=ldf
+  [ "$type" = D ] || [ "$type" = L ] || ext="$type.dat"
+  moves+=("MOVE N'$logical' TO N'/var/opt/mssql/data/${db}_$logical.$ext'")
+done < <(sql "RESTORE FILELISTONLY FROM DISK = N'$backup'")
+
+move_clause=$(IFS=,; echo "${moves[*]}")
+sql "RESTORE DATABASE [$db] FROM DISK = N'$backup' WITH REPLACE, $move_clause"
+echo "restored $bak as database $db"
