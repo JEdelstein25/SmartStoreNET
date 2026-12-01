@@ -88,7 +88,7 @@
         }
     }
     function Grid_onError(e) {
-        alert(e.XMLHttpRequest.responseText);
+        alert(getAjaxErrorText(e.XMLHttpRequest));
         e.preventDefault();
     }
 </script>

@@ -14,7 +14,7 @@ namespace SmartStore.Web.Infrastructure
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
             builder.RegisterType<CatalogHelper>().InstancePerLifetimeScope();
-            // NOT YET PORTED: OrderHelper (Controllers) registers here again when #76 ports it.
+            builder.RegisterType<OrderHelper>().InstancePerLifetimeScope();
 
             builder.RegisterType<DefaultWidgetSelector>().As<IWidgetSelector>().InstancePerLifetimeScope();
             builder.RegisterType<DefaultFacetTemplateSelector>().As<IFacetTemplateSelector>().SingleInstance();

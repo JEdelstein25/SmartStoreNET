@@ -1,13 +1,12 @@
 ﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Plugins;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Settings
 {

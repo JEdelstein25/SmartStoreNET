@@ -78,6 +78,6 @@
 <script>
 	function CountryGrid_onError(e) {
 		e.preventDefault();
-        alert(e.XMLHttpRequest.responseText);
+        alert(getAjaxErrorText(e.XMLHttpRequest));
     }
 </script>

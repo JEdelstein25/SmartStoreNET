@@ -1,4 +1,4 @@
-﻿@model ShoppingCartModel.OrderReviewDataModel
+@model ShoppingCartModel.OrderReviewDataModel
 
 @using SmartStore.Web.Models.Common;
 @using SmartStore.Web.Models.ShoppingCart;
@@ -25,7 +25,7 @@
 							<a class="btn btn-primary btn-sm change-checkout-data" href='@Url.Action("BillingAddress", "Checkout")'>@T("Common.Change")</a>
 						</div>
 					</div>
-					@RenderAddress(Model.BillingAddress)
+					@{ RenderAddress(Model.BillingAddress); }
 				</div>
 
 				@if (Model.IsShippable && Model.ShippingAddress != null)
@@ -41,7 +41,7 @@
 								<a class="btn btn-primary btn-sm change-checkout-data" href='@Url.Action("ShippingAddress", "Checkout")'>@T("Common.Change")</a>
 							</div>
 						</div>
-						@RenderAddress(Model.ShippingAddress)
+						@{ RenderAddress(Model.ShippingAddress); }
 					</div>
 				}
 			</div>
@@ -105,7 +105,7 @@
                     <a class="change-checkout-data" href='@Url.Action("BillingAddress", "Checkout")'>@T("Common.Change")</a>
                 </div>
                 <div class="card-body">
-					@RenderAddress(Model.BillingAddress)
+					@{ RenderAddress(Model.BillingAddress); }
 				</div>
             </div>
         </div>
@@ -119,7 +119,7 @@
                         <a class="change-checkout-data" href='@Url.Action("ShippingAddress", "Checkout")'>@T("Common.Change")</a>
                     </div>
                     <div class="card-body">
-						@RenderAddress(Model.ShippingAddress)
+						@{ RenderAddress(Model.ShippingAddress); }
                     </div>
                 </div>
             </div>
@@ -165,63 +165,65 @@
     }
 </div>
 
-@helper RenderAddress(AddressModel address)
-{
-	var cityStateZip = address.GetFormattedCityStateZip();
-
-	<div class="mb-2">
-		@if (address.CompanyEnabled && address.Company.HasValue())
-		{
-			<div class="company">
-				@address.Company
-			</div>
-		}
-		<div class="name">
-			@address.GetFormattedName()
-		</div>
-		@if (address.StreetAddressEnabled && address.Address1.HasValue())
-		{
-			<div class="address1">
-				@address.Address1
-			</div>
-		}
-		@if (address.StreetAddress2Enabled && address.Address2.HasValue())
-		{
-			<div class="address2">
-				@address.Address2
-			</div>
-		}
-		@if (cityStateZip.HasValue())
-		{
-			<div class="city-state-zip">
-				@Html.Raw(cityStateZip)
-			</div>
-		}
-		@if (address.CountryEnabled && address.CountryName.HasValue())
-		{
-			<div class="country">
-				@address.CountryName
-			</div>
-		}
-	</div>
-
-	<div class="email">
-		<span class="pr-1">@T("Order.Email"):</span>
-		<span>@address.Email</span>
-	</div>
-
-	if (address.PhoneEnabled && address.PhoneNumber.HasValue())
+@{
+	void RenderAddress(AddressModel address)
 	{
-		<div class="phone">
-			<span>@T("Order.Phone"):</span>
-			<span>@address.PhoneNumber</span>
+		var cityStateZip = address.GetFormattedCityStateZip();
+
+		<div class="mb-2">
+			@if (address.CompanyEnabled && address.Company.HasValue())
+			{
+				<div class="company">
+					@address.Company
+				</div>
+			}
+			<div class="name">
+				@address.GetFormattedName()
+			</div>
+			@if (address.StreetAddressEnabled && address.Address1.HasValue())
+			{
+				<div class="address1">
+					@address.Address1
+				</div>
+			}
+			@if (address.StreetAddress2Enabled && address.Address2.HasValue())
+			{
+				<div class="address2">
+					@address.Address2
+				</div>
+			}
+			@if (cityStateZip.HasValue())
+			{
+				<div class="city-state-zip">
+					@Html.Raw(cityStateZip)
+				</div>
+			}
+			@if (address.CountryEnabled && address.CountryName.HasValue())
+			{
+				<div class="country">
+					@address.CountryName
+				</div>
+			}
 		</div>
-	}
-	if (address.FaxEnabled && address.FaxNumber.HasValue())
-	{
-		<div class="fax">
-			<span>@T("Order.Fax"):</span>
-			<span>@address.FaxNumber</span>
+
+		<div class="email">
+			<span class="pr-1">@T("Order.Email"):</span>
+			<span>@address.Email</span>
 		</div>
+
+		if (address.PhoneEnabled && address.PhoneNumber.HasValue())
+		{
+			<div class="phone">
+				<span>@T("Order.Phone"):</span>
+				<span>@address.PhoneNumber</span>
+			</div>
+		}
+		if (address.FaxEnabled && address.FaxNumber.HasValue())
+		{
+			<div class="fax">
+				<span>@T("Order.Fax"):</span>
+				<span>@address.FaxNumber</span>
+			</div>
+		}
 	}
 }

@@ -28,17 +28,19 @@
 
     @Html.SmartStore().TabStrip().Name("customersettings-edit").Style(TabsStyle.Material).Position(TabsPosition.Top).Items(x =>
     {
-        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.CustomerSettings").Text).Content(TabCustomerSettings()).Selected(true);
-        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.CustomerFormFields").Text).Content(TabCustomerFormFields().ToHtmlString());
-        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.AddressFormFields").Text).Content(TabAddressFormFields().ToHtmlString());
-        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.ExternalAuthenticationSettings").Text).Content(TabExternalAuthenticationSettings());
-        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.Privacy").Text).Content(TabPrivacy());
+        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.CustomerSettings").Text).Content(Helper(TabCustomerSettings)).Selected(true);
+        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.CustomerFormFields").Text).Content(Helper(TabCustomerFormFields));
+        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.AddressFormFields").Text).Content(Helper(TabAddressFormFields));
+        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.ExternalAuthenticationSettings").Text).Content(Helper(TabExternalAuthenticationSettings));
+        x.Add().Text(T("Admin.Configuration.Settings.CustomerUser.Privacy").Text).Content(Helper(TabPrivacy));
         EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "customersettings-edit", this.Html, this.Model));
     })
 }
 
-@helper TabCustomerSettings()
+@functions {
+void TabCustomerSettings()
 {
+<text>
     <script>
         $(function () {
         	$('#@Html.FieldIdFor(model => model.CustomerSettings.CustomerNumberMethod)').change(function () {
@@ -275,10 +277,14 @@
             </div>
         </div>
     </div>
+</text>
+}
 }
 
-@helper TabCustomerFormFields()
+@functions {
+void TabCustomerFormFields()
 {
+<text>
     <div class="alert alert-info alert-dismissible">
         @T("Admin.Configuration.Settings.CustomerUser.CustomerFormFields.Description")
         <button class="close" data-dismiss="alert">&times;</button>
@@ -502,10 +508,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabAddressFormFields()
+@functions {
+void TabAddressFormFields()
 {
+<text>
     <div class="alert alert-info alert-dismissible">
         @T("Admin.Configuration.Settings.CustomerUser.AddressFormFields.Description")
         <button class="close" data-dismiss="alert">&times;</button>
@@ -747,10 +757,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabExternalAuthenticationSettings()
+@functions {
+void TabExternalAuthenticationSettings()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -762,10 +776,14 @@
             </td>
         </tr>
     </table>
+</text>
+}
 }
 
-@helper TabPrivacy()
+@functions {
+void TabPrivacy()
 {
+<text>
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -865,9 +883,10 @@
         </tr>
     </table>
 
-    <form id="cookie-infos-form">
+    @* Not a <form>: nested in the settings form it would close that form before its antiforgery token. *@
+    <div id="cookie-infos-form">
         <div>
-            @(Html.Telerik().Grid<CookieInfoModel>()
+            @(Html.SmartStore().Grid<CookieInfoModel>()
                 .Name("cookie-infos-grid")
                 .DataKeys(keys => keys.Add(x => x.Name).RouteKey("Name"))
                 .ClientEvents(events => events
@@ -890,7 +909,6 @@
                         .ReadOnly();
                     columns.Bound(x => x.IsPluginInfo)
                         .Width("8%")
-                        .Template(item => @Html.SymbolForBool(item.IsPluginInfo))
                         .ClientTemplate(@Html.SymbolForBool("IsPluginInfo"))
                         .Centered()
                         .ReadOnly();
@@ -902,19 +920,25 @@
                 })
                 .EnableCustomBinding(true)
                 .PreserveGridState()
-                .ToolBar(commands => commands.Template(CookieInfoGridCommands)))
+                .ToolBar(commands => commands.Template(Helper(CookieInfoGridCommands))))
         </div>
 
-        <input type="submit" id="btnRefreshCookieInfos" name="btnRefreshCookieInfos" class="d-none" />
-    </form>
+        <input type="button" id="btnRefreshCookieInfos" class="d-none" />
+    </div>
+</text>
+}
 }
 
-@helper CookieInfoGridCommands(Grid<CookieInfoModel> grid)
+@functions {
+void CookieInfoGridCommands()
 {
-    <button id="add-cookie-info-button" data-toggle="modal" class="t-button t-button-primary">
+<text>
+    <button id="add-cookie-info-button" data-toggle="modal" class="btn btn-primary">
         <i class="fa fa-plus"></i>
         <span>@T("Common.AddNew")</span>
     </button>
+</text>
+}
 }
 
 <script>
@@ -924,12 +948,11 @@
             return false;
         });
 
-        $('#cookie-infos-grid').on('click', '.t-grid-edit-cookie-infos', function (e) {
+        $('#cookie-infos-grid').on('click', '.grid-cmd-edit-cookie-infos', function (e) {
 			e.preventDefault();
-			var grid = $('#cookie-infos-grid').data('tGrid');
-			var tr = $(this).closest('tr');
-			var name = grid.dataItem(tr).Name;
-			var href = '@Url.Action("CookieInfoEditPopup", "Setting")?name=' + name + '&btnId=btnRefreshCookieInfos&formId=cookie-infos-form';
+			var grid = $('#cookie-infos-grid').data('smartGrid');
+			var name = grid.dataItem(this).Name;
+			var href = '@Url.Action("CookieInfoEditPopup", "Setting")?name=' + encodeURIComponent(name) + '&btnId=btnRefreshCookieInfos&formId=cookie-infos-form';
 
 			openPopup(href, false);
 
@@ -939,15 +962,15 @@
         $('#btnRefreshCookieInfos').click(function () {
 			//refresh grid
             var optionsGrid = $("#cookie-infos-grid");
-			optionsGrid.data('tGrid').ajaxRequest();
+			optionsGrid.data('smartGrid').ajaxRequest();
 			return false;
 		});
     });
 
     function onRowDataBound(e) {
         if (e.dataItem.IsPluginInfo) {
-            $(e.row).find('td').wrapInner('<span class="muted" />');
-            $(e.row).find('.t-button').addClass("d-none");
+            $(e.row).find('.tabulator-cell:not(:last-child)').wrapInner('<span class="muted" />');
+            $(e.row).find('.btn').addClass("d-none");
 		}
     }
 </script>

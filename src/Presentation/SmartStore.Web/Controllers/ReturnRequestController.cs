@@ -1,6 +1,9 @@
-﻿using System;
+using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using SmartStore.Core.Domain.Localization;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Domain.Tax;
@@ -13,6 +16,7 @@ using SmartStore.Services.Orders;
 using SmartStore.Services.Seo;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Order;
 
 namespace SmartStore.Web.Controllers
@@ -126,7 +130,7 @@ namespace SmartStore.Web.Controllers
         {
             var order = _orderService.GetOrderById(id);
             if (order == null || order.Deleted || Services.WorkContext.CurrentCustomer.Id != order.CustomerId)
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             if (!_orderProcessingService.IsReturnRequestAllowed(order))
                 return RedirectToRoute("HomePage");
@@ -137,14 +141,14 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost, ActionName("ReturnRequest")]
-        public ActionResult ReturnRequestSubmit(int id /* orderId */, SubmitReturnRequestModel model, FormCollection form)
+        public ActionResult ReturnRequestSubmit(int id /* orderId */, SubmitReturnRequestModel model, IFormCollection form)
         {
             var order = _orderService.GetOrderById(id);
             var customer = Services.WorkContext.CurrentCustomer;
 
             if (order == null || order.Deleted || customer.Id != order.CustomerId)
             {
-                return new HttpUnauthorizedResult();
+                return Challenge();
             }
 
             if (!_orderProcessingService.IsReturnRequestAllowed(order))
@@ -155,7 +159,7 @@ namespace SmartStore.Web.Controllers
             foreach (var orderItem in order.OrderItems)
             {
                 var quantity = 0;
-                foreach (var formKey in form.AllKeys)
+                foreach (var formKey in form.Keys)
                 {
                     if (formKey.Equals(string.Format("quantity{0}", orderItem.Id), StringComparison.InvariantCultureIgnoreCase))
                     {

@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.Orders;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Orders;
@@ -14,7 +16,7 @@ using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -105,7 +107,7 @@ namespace SmartStore.Admin.Controllers
             return View(gridModel);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -121,10 +123,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = payments.Count;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Order.Read)]
@@ -181,7 +180,7 @@ namespace SmartStore.Admin.Controllers
             return RedirectToAction("List");
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Order.Read)]
         public ActionResult HistoryList(int recurringPaymentId, GridCommand command)
         {
@@ -200,10 +199,7 @@ namespace SmartStore.Admin.Controllers
             model.Data = historyModel;
             model.Total = historyModel.Count;
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
         [HttpPost, ActionName("Edit")]

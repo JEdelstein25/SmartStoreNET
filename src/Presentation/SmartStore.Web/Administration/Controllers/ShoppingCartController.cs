@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.ShoppingCart;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Domain.Orders;
@@ -13,7 +15,7 @@ using SmartStore.Services.Localization;
 using SmartStore.Services.Tax;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -46,7 +48,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.Read)]
         public ActionResult CurrentCarts(GridCommand command)
         {
@@ -75,13 +77,10 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = customers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.Read)]
         public ActionResult GetCartDetails(int customerId)
         {
@@ -94,10 +93,7 @@ namespace SmartStore.Admin.Controllers
                 Total = models.Count
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.Cart.Read)]
@@ -106,7 +102,7 @@ namespace SmartStore.Admin.Controllers
             return View();
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.Read)]
         public ActionResult CurrentWishlists(GridCommand command)
         {
@@ -135,13 +131,10 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = customers.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
-        [GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Cart.Read)]
         public ActionResult GetWishlistDetails(int customerId)
         {
@@ -154,10 +147,7 @@ namespace SmartStore.Admin.Controllers
                 Total = models.Count
             };
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         private List<ShoppingCartItemModel> GetCartItemModels(ShoppingCartType cartType, Customer customer)

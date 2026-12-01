@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Common;
@@ -24,6 +25,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Pdf;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Seo;
+using SmartStore.Web.Infrastructure;
 using SmartStore.Web.Models.Order;
 
 namespace SmartStore.Web.Controllers
@@ -188,25 +190,25 @@ namespace SmartStore.Web.Controllers
             var order = _orderService.GetOrderById(id);
 
             if (IsNonExistentOrder(order))
-                return HttpNotFound();
+                return NotFound();
 
             if (IsUnauthorizedOrder(order))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = _orderHelper.PrepareOrderDetailsModel(order);
             return View(model);
         }
 
         [RewriteUrl(SslRequirement.Yes)]
-        public ActionResult Print(int id, bool pdf = false)
+        public IActionResult Print(int id, bool pdf = false)
         {
             var order = _orderService.GetOrderById(id);
 
             if (IsNonExistentOrder(order))
-                return HttpNotFound();
+                return NotFound();
 
             if (IsUnauthorizedOrder(order))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = _orderHelper.PrepareOrderDetailsModel(order);
             var fileName = T("Order.PdfInvoiceFileName", order.Id);
@@ -216,7 +218,7 @@ namespace SmartStore.Web.Controllers
 
         [AdminAuthorize]
         [Permission(Permissions.Order.Read)]
-        public ActionResult PrintMany(string ids = null, bool pdf = false)
+        public IActionResult PrintMany(string ids = null, bool pdf = false)
         {
             const int maxOrders = 500;
             IList<Order> orders = null;
@@ -259,7 +261,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [NonAction]
-        private ActionResult PrintCore(List<OrderDetailsModel> model, bool pdf, string pdfFileName)
+        private IActionResult PrintCore(List<OrderDetailsModel> model, bool pdf, string pdfFileName)
         {
             ViewBag.PdfMode = pdf;
             var viewName = "Details.Print";
@@ -279,7 +281,7 @@ namespace SmartStore.Web.Controllers
                 {
                     Size = pdfSettings.LetterPageSizeEnabled ? PdfPageSize.Letter : PdfPageSize.A4,
                     Margins = new PdfPageMargins { Top = 35, Bottom = 35 },
-                    Page = new PdfViewContent(viewName, model, this.ControllerContext),
+                    Page = new PdfViewContent(viewName, model, this),
                     Header = new PdfRouteContent("PdfReceiptHeader", "Common", routeValues, this.ControllerContext),
                     Footer = new PdfRouteContent("PdfReceiptFooter", "Common", routeValues, this.ControllerContext)
                 };
@@ -295,10 +297,10 @@ namespace SmartStore.Web.Controllers
             var order = _orderService.GetOrderById(id);
 
             if (IsNonExistentOrder(order))
-                return HttpNotFound();
+                return NotFound();
 
             if (IsUnauthorizedOrder(order))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             _orderProcessingService.ReOrder(order);
             return RedirectToRoute("ShoppingCart");
@@ -311,10 +313,10 @@ namespace SmartStore.Web.Controllers
             var order = _orderService.GetOrderById(id);
 
             if (IsNonExistentOrder(order))
-                return HttpNotFound();
+                return NotFound();
 
             if (IsUnauthorizedOrder(order))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             try
             {
@@ -347,15 +349,15 @@ namespace SmartStore.Web.Controllers
         {
             var shipment = _shipmentService.GetShipmentById(id);
             if (shipment == null)
-                return HttpNotFound();
+                return NotFound();
 
             var order = shipment.Order;
 
             if (IsNonExistentOrder(order))
-                return HttpNotFound();
+                return NotFound();
 
             if (IsUnauthorizedOrder(order))
-                return new HttpUnauthorizedResult();
+                return Challenge();
 
             var model = PrepareShipmentDetailsModel(shipment);
 

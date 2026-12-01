@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Payments;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
