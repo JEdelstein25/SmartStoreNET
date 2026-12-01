@@ -21,7 +21,6 @@
     <Compile Remove="Localization/LocalizedRoute*.cs" />
     <Compile Remove="Localization/TelerikLocalizationService*.cs" />
     <Compile Remove="Routing/**" />
-    <Compile Remove="Security/**" />
     <Compile Remove="Seo/**" />
     <!-- Theming: assets and CSS handler (#155), HTML helpers (#156), and the virtual files the assets use (#155). -->
     <Compile Remove="Theming/Assets/**" />

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Web.Framework.Filters;
+using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Theming;
 
 namespace SmartStore.Web.Framework.Controllers
@@ -18,7 +19,7 @@ namespace SmartStore.Web.Framework.Controllers
         }
     }
 
-    // #150: [AdminValidateIpAddress] (Security/).
+    [AdminValidateIpAddress]
     // #151: [RewriteUrl(SslRequirement.Yes, Order = 0, AppendTrailingSlash = false, LowercaseUrls = false)] (Seo/).
     [AdminThemed]
     [CustomerLastActivity(Order = int.MaxValue)]

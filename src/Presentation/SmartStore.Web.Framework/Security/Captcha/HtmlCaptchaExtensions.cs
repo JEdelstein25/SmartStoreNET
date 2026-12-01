@@ -1,20 +1,21 @@
-﻿using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Html;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
-using SmartStore.Core.Infrastructure;
 using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.Security
 {
     public static class HtmlCaptchaExtensions
     {
-        public static IHtmlString GenerateCaptcha(this HtmlHelper helper)
+        public static IHtmlContent GenerateCaptcha(this IHtmlHelper helper)
         {
-            var captchaSettings = EngineContext.Current.Resolve<CaptchaSettings>();
+            var services = helper.ViewContext.HttpContext.RequestServices;
+            var captchaSettings = services.GetRequiredService<CaptchaSettings>();
 
             if (captchaSettings.CanDisplayCaptcha)
             {
-                var workContext = EngineContext.Current.Resolve<IWorkContext>();
+                var workContext = services.GetRequiredService<IWorkContext>();
                 var widgetUrl = CommonHelper.GetAppSetting<string>("g:RecaptchaWidgetUrl");
                 var ident = CommonHelper.GenerateRandomDigitCode(5).ToString();
                 var elementId = "recaptcha" + ident;
@@ -38,10 +39,10 @@ namespace SmartStore.Web.Framework.Security
                     "<script src='{0}' async defer></script>".FormatInvariant(url),
                 }.StrJoin("");
 
-                return MvcHtmlString.Create(script);
+                return new HtmlString(script);
             }
 
-            return MvcHtmlString.Empty;
+            return HtmlString.Empty;
         }
     }
 }
