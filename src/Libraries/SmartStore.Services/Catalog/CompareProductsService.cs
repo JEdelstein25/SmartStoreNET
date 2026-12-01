@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services.Search;
@@ -14,19 +15,20 @@ namespace SmartStore.Services.Catalog
     public partial class CompareProductsService : ICompareProductsService
     {
         private const string COMPARE_PRODUCTS_COOKIE_NAME = "sm.CompareProducts";
+        private const string ValueKey = "CompareProductIds";
 
-        private readonly HttpContextBase _httpContext;
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly IProductService _productService;
         private readonly ICatalogSearchService _catalogSearchService;
         private readonly PrivacySettings _privacySettings;
 
         public CompareProductsService(
-            HttpContextBase httpContext,
+            IHttpContextAccessor httpContextAccessor,
             IProductService productService,
             ICatalogSearchService catalogSearchService,
             PrivacySettings privacySettings)
         {
-            _httpContext = httpContext;
+            _httpContextAccessor = httpContextAccessor;
             _productService = productService;
             _catalogSearchService = catalogSearchService;
             _privacySettings = privacySettings;
@@ -40,17 +42,14 @@ namespace SmartStore.Services.Catalog
         /// <returns>"compare products" identifier list</returns>
         protected virtual HashSet<int> GetComparedProductIds()
         {
-            var compareCookie = _httpContext.Request.Cookies.Get(COMPARE_PRODUCTS_COOKIE_NAME);
-            if ((compareCookie == null) || (compareCookie.Values == null))
+            var compareCookie = _httpContextAccessor.HttpContext?.Request.Cookies[COMPARE_PRODUCTS_COOKIE_NAME];
+            if (compareCookie.IsEmpty())
             {
                 return new HashSet<int>();
             }
 
-            var values = compareCookie.Values.GetValues("CompareProductIds");
-            if (values == null)
-            {
-                return new HashSet<int>();
-            }
+            // Same format as the former multi-value HttpCookie: "CompareProductIds=1&CompareProductIds=2".
+            var values = QueryHelpers.ParseQuery(compareCookie)[ValueKey];
 
             var result = new HashSet<int>(values.Select(x => x.ToInt()));
             return result;
@@ -65,16 +64,10 @@ namespace SmartStore.Services.Catalog
         /// </summary>
         public virtual void ClearCompareProducts()
         {
-            var compareCookie = _httpContext.Request.Cookies.Get(COMPARE_PRODUCTS_COOKIE_NAME);
-            if (compareCookie != null)
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext != null && httpContext.Request.Cookies.ContainsKey(COMPARE_PRODUCTS_COOKIE_NAME))
             {
-                compareCookie.Values.Clear();
-                compareCookie.Expires = DateTime.Now.AddYears(-1);
-                compareCookie.HttpOnly = true;
-                compareCookie.Secure = _httpContext.Request.IsHttps();
-                compareCookie.SameSite = compareCookie.Secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax;
-
-                _httpContext.Response.Cookies.Set(compareCookie);
+                httpContext.Response.Cookies.Delete(COMPARE_PRODUCTS_COOKIE_NAME, CreateCookieOptions(httpContext));
             }
         }
 
@@ -117,24 +110,13 @@ namespace SmartStore.Services.Catalog
             newProductIds.AddRange(oldProductIds);
             newProductIds.Remove(productId);
 
-            var compareCookie = _httpContext.Request.Cookies.Get(COMPARE_PRODUCTS_COOKIE_NAME);
-            if ((compareCookie == null) || (compareCookie.Values == null))
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext == null || !httpContext.Request.Cookies.ContainsKey(COMPARE_PRODUCTS_COOKIE_NAME))
             {
                 return;
             }
 
-            compareCookie.Values.Clear();
-            foreach (int newProductId in newProductIds)
-            {
-                compareCookie.Values.Add("CompareProductIds", newProductId.ToString());
-            }
-
-            compareCookie.Expires = DateTime.Now.AddDays(10.0);
-            compareCookie.HttpOnly = true;
-            compareCookie.Secure = _httpContext.Request.IsHttps();
-            compareCookie.SameSite = compareCookie.Secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax;
-
-            _httpContext.Response.Cookies.Set(compareCookie);
+            SetCompareCookie(httpContext, newProductIds);
         }
 
         /// <summary>
@@ -153,25 +135,34 @@ namespace SmartStore.Services.Catalog
                     newProductIds.Add(oldProductId);
             }
 
-            var compareCookie = _httpContext.Request.Cookies.Get(COMPARE_PRODUCTS_COOKIE_NAME) ?? new HttpCookie(COMPARE_PRODUCTS_COOKIE_NAME);
-            compareCookie.Values.Clear();
-
-            int maxProducts = 4;
-            int i = 1;
-            foreach (int newProductId in newProductIds)
+            var httpContext = _httpContextAccessor.HttpContext;
+            if (httpContext == null)
             {
-                compareCookie.Values.Add("CompareProductIds", newProductId.ToString());
-                if (i == maxProducts)
-                    break;
-                i++;
+                return;
             }
 
-            compareCookie.Expires = DateTime.Now.AddDays(10.0);
-            compareCookie.HttpOnly = true;
-            compareCookie.Secure = _httpContext.Request.IsHttps();
-            compareCookie.SameSite = compareCookie.Secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax;
+            int maxProducts = 4;
+            SetCompareCookie(httpContext, newProductIds.Take(maxProducts));
+        }
 
-            _httpContext.Response.Cookies.Set(compareCookie);
+        private void SetCompareCookie(HttpContext httpContext, IEnumerable<int> productIds)
+        {
+            var value = string.Join("&", productIds.Select(x => ValueKey + "=" + x));
+            var options = CreateCookieOptions(httpContext);
+            options.Expires = DateTime.UtcNow.AddDays(10.0);
+
+            httpContext.Response.Cookies.Append(COMPARE_PRODUCTS_COOKIE_NAME, value, options);
+        }
+
+        private CookieOptions CreateCookieOptions(HttpContext httpContext)
+        {
+            var secure = httpContext.Request.IsHttps();
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = secure,
+                SameSite = secure ? (SameSiteMode)_privacySettings.SameSiteMode : SameSiteMode.Lax
+            };
         }
 
         #endregion

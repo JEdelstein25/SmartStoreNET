@@ -4,7 +4,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Web;
 using SmartStore.Core;
 using SmartStore.Core.Domain;
 using SmartStore.Core.Domain.DataExchange;
@@ -177,9 +176,9 @@ namespace SmartStore.Services.DataExchange.Export
             if (deployment.DeploymentType == ExportDeploymentType.PublicFolder)
             {
                 if (deployment.SubFolder.HasValue())
-                    path = Path.Combine(HttpRuntime.AppDomainAppPath, DataExporter.PublicFolder, deployment.SubFolder);
+                    path = Path.Combine(CommonHelper.ContentRootPath, DataExporter.PublicFolder, deployment.SubFolder);
                 else
-                    path = Path.Combine(HttpRuntime.AppDomainAppPath, DataExporter.PublicFolder);
+                    path = Path.Combine(CommonHelper.ContentRootPath, DataExporter.PublicFolder);
             }
             else if (deployment.DeploymentType == ExportDeploymentType.FileSystem)
             {

@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
-using System.Web;
-using System.Web.Security;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using SmartStore.Core;
+using SmartStore.Services.Authentication;
 using SmartStore.Utilities;
 
 namespace SmartStore.Services.Pdf
@@ -41,7 +44,7 @@ namespace SmartStore.Services.Pdf
         #region Options
 
         /// <summary>
-        /// Send FormsAuthentication cookie to authorize
+        /// Send the authentication cookie of the current request to authorize
         /// </summary>
         public bool SendAuthCookie { get; set; }
 
@@ -71,19 +74,22 @@ namespace SmartStore.Services.Pdf
 
         protected virtual string GetAbsoluteUrl()
         {
+            var request = new HttpContextAccessor().HttpContext?.Request;
+
             if (_engineBaseUri != null)
             {
                 var url = _url;
                 if (url.StartsWith("~"))
                 {
-                    url = VirtualPathUtility.ToAbsolute(url);
+                    // "~/x" > "{PathBase}/x"
+                    url = (request?.PathBase ?? PathString.Empty).Add(url.TrimStart('~').EnsureStartsWith("/")).Value;
                 }
 
                 return _engineBaseUri.ToString() + url.TrimStart('/');
             }
-            else if (HttpContext.Current?.Request != null)
+            else if (request != null)
             {
-                return WebHelper.GetAbsoluteUrl(_url, new HttpRequestWrapper(HttpContext.Current.Request));
+                return WebHelper.GetAbsoluteUrl(_url, request);
             }
 
             return _url;
@@ -116,22 +122,21 @@ namespace SmartStore.Services.Pdf
                 CreateRepeatableFlags("--cookie", Cookies, builder);
             }
 
-            // Send FormsAuthentication Cookie
-            var ctx = HttpContext.Current;
-            if (SendAuthCookie && ctx != null && ctx.Request != null && ctx.Request.Cookies != null)
+            // Send the authentication cookie, including the chunks the cookie handler splits large cookies into ("{name}C1", "{name}C2"...).
+            var request = new HttpContextAccessor().HttpContext?.Request;
+            if (SendAuthCookie && request != null)
             {
-                var authCookieName = FormsAuthentication.FormsCookieName;
-                if (Cookies == null || !Cookies.ContainsKey(authCookieName))
+                var authCookieName = request.HttpContext.RequestServices?
+                    .GetService<IOptionsMonitor<CookieAuthenticationOptions>>()?
+                    .Get(CookieAuthenticationService.AuthenticationScheme)
+                    .Cookie.Name;
+
+                if (authCookieName.HasValue() && (Cookies == null || !Cookies.ContainsKey(authCookieName)))
                 {
-                    HttpCookie authCookie = null;
-                    if (ctx.Request.Cookies.AllKeys.Contains(authCookieName))
+                    var authCookies = request.Cookies.Where(x => x.Key == authCookieName || x.Key.StartsWith(authCookieName + "C", StringComparison.Ordinal));
+                    foreach (var authCookie in authCookies)
                     {
-                        authCookie = ctx.Request.Cookies[authCookieName];
-                    }
-                    if (authCookie != null)
-                    {
-                        var authCookieValue = authCookie.Value;
-                        builder.AppendFormat(CultureInfo.InvariantCulture, " {0} {1} {2}", "--cookie", authCookieName, authCookieValue);
+                        builder.AppendFormat(CultureInfo.InvariantCulture, " {0} {1} {2}", "--cookie", authCookie.Key, authCookie.Value);
                     }
                 }
             }

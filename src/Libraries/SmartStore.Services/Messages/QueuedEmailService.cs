@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.Mail;
 using System.Threading.Tasks;
-using System.Web;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Media;
@@ -215,7 +214,8 @@ namespace SmartStore.Services.Messages
                         {
                             if (path[0] == '~' || path[0] == '/')
                             {
-                                path = CommonHelper.MapPath(VirtualPathUtility.ToAppRelative(path), false);
+                                // MapPath treats "~/x" and "/x" alike: relative to the app root.
+                                path = CommonHelper.MapPath(path, false);
                             }
                             if (File.Exists(path))
                             {

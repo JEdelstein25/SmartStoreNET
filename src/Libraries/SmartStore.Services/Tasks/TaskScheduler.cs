@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
-using System.Web.Hosting;
+using Microsoft.Extensions.Hosting;
 using SmartStore.Core.Logging;
 using SmartStore.Collections;
 using SmartStore.Core.Caching;
@@ -10,7 +10,7 @@ using SmartStore.Core;
 
 namespace SmartStore.Services.Tasks
 {
-    public class DefaultTaskScheduler : DisposableObject, ITaskScheduler, IRegisteredObject
+    public class DefaultTaskScheduler : DisposableObject, ITaskScheduler
     {
         private readonly ICacheManager _cache;
 
@@ -21,7 +21,7 @@ namespace SmartStore.Services.Tasks
         private bool _shuttingDown;
         private int _errCount;
 
-        public DefaultTaskScheduler(ICacheManager cache)
+        public DefaultTaskScheduler(ICacheManager cache, IHostApplicationLifetime applicationLifetime)
         {
             _cache = cache;
 
@@ -30,7 +30,9 @@ namespace SmartStore.Services.Tasks
             _timer.Elapsed += Elapsed;
 
             Logger = NullLogger.Instance;
-            HostingEnvironment.RegisterObject(this);
+
+            // Stop calling the endpoint once the host shuts down (formerly IRegisteredObject.Stop).
+            applicationLifetime?.ApplicationStopping.Register(() => _shuttingDown = true);
         }
 
         public ILogger Logger
@@ -246,12 +248,6 @@ namespace SmartStore.Services.Tasks
             {
                 _timer.Dispose();
             }
-        }
-
-        void IRegisteredObject.Stop(bool immediate)
-        {
-            _shuttingDown = true;
-            HostingEnvironment.UnregisterObject(this);
         }
     }
 }

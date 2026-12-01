@@ -19,10 +19,17 @@ namespace SmartStore.Services.Tasks
                 return false;
             }
 
-            var type = Type.GetType(task.Type);
-            if (type != null)
+            try
             {
-                return PluginManager.IsActivePluginAssembly(type.Assembly);
+                var type = Type.GetType(task.Type);
+                if (type != null)
+                {
+                    return PluginManager.IsActivePluginAssembly(type.Assembly);
+                }
+            }
+            catch
+            {
+                // The task's assembly fails to load, e.g. a removed plugin. Hide it like a task whose type does not resolve.
             }
 
             return false;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using SmartStore.Core;
 using SmartStore.Utilities;
 
@@ -50,9 +50,9 @@ namespace SmartStore.Services.Pdf
                 {
                     _html = WebHelper.MakeAllUrlsAbsolute(_html, _engineBaseUri.Scheme, _engineBaseUri.Authority);
                 }
-                else if (HttpContext.Current?.Request != null)
+                else if (new HttpContextAccessor().HttpContext?.Request is HttpRequest request)
                 {
-                    _html = WebHelper.MakeAllUrlsAbsolute(_html, new HttpRequestWrapper(HttpContext.Current.Request));
+                    _html = WebHelper.MakeAllUrlsAbsolute(_html, request);
                 }
 
                 if (!flag.IsCaseInsensitiveEqual("page"))
