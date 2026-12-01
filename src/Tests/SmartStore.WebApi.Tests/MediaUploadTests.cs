@@ -213,8 +213,8 @@ namespace SmartStore.WebApi.Tests
 
                     // Overwriting keeps the file's ID, as MediaService does.
                     var id = handling == DuplicateFileHandling.Overwrite ? ExistingPictureId : ++_nextFileId;
-                    var file = new MediaFile { Id = id, Name = Path.GetFileName(path), MimeType = "image/png", MediaType = "image", Extension = "png" };
-                    return Task.FromResult(new MediaFileInfo(file, null, urlGenerator.Object, Path.GetDirectoryName(path)));
+                    var file = new MediaFile { Id = id, Name = path.Substring(path.LastIndexOf('/') + 1), MimeType = "image/png", MediaType = "image", Extension = "png" };
+                    return Task.FromResult(new MediaFileInfo(file, null, urlGenerator.Object, path.Substring(0, Math.Max(0, path.LastIndexOf('/')))));
                 });
 
             mediaService.Setup(x => x.ConvertMediaFile(It.IsAny<MediaFile>())).Returns((MediaFile x) => new MediaFileInfo(x, null, urlGenerator.Object, "catalog"));
