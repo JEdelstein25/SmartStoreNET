@@ -1,7 +1,5 @@
-﻿using System.Reflection;
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 
-[assembly: AssemblyTitle("SmartStore.Core")]
 [assembly: InternalsVisibleTo("SmartStore.Services")]
 [assembly: InternalsVisibleTo("SmartStore.Data")]
 [assembly: InternalsVisibleTo("SmartStore.Core.Tests")]
