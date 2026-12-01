@@ -187,9 +187,12 @@
 				var data = {
 					__RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
 				};
+				// Number inputs post invariant values ("1234.5"); "__Invariant" keeps model binding from reading them with the working culture.
+				var invariant = [];
 
 				_.each(_.values(bulkEdit.updated), function (row, i) {
 					var prefix = 'updated[' + i + '].';
+					invariant.push(prefix + 'Price', prefix + 'OldPrice', prefix + 'StockQuantity');
 					data[prefix + 'Id'] = row.Id;
 					data[prefix + 'Sku'] = row.Sku;
 					data[prefix + 'Price'] = row.Price;
@@ -205,7 +208,7 @@
 				$.ajax({
 					url: '@Url.Action("BulkEditSave", "Product")',
 					type: 'POST',
-					data: data,
+					data: $.param(data) + (invariant.length ? '&' + $.param({ __Invariant: invariant }, true) : ''),
 					dataType: 'json',
 					success: function () {
 						bulkEdit_reset();

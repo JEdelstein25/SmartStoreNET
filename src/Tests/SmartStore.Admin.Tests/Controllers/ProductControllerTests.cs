@@ -1,8 +1,15 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
 using Autofac;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using Moq;
 using NUnit.Framework;
@@ -36,10 +43,24 @@ using SmartStore.Services.Security;
 using SmartStore.Services.Seo;
 using SmartStore.Services.Stores;
 using SmartStore.Services.Tax;
+using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Tests.Controllers
 {
+    // Binds BulkEditSave's parameters the way MVC binds them for the real action, then calls it.
+    public class BulkEditBindingController : Controller
+    {
+        [HttpPost]
+        public ActionResult BulkEditSave(
+            [FromServices] ProductController products,
+            [Bind(Prefix = "updated")] IEnumerable<BulkEditProductModel> updatedProducts,
+            [Bind(Prefix = "deleted")] IEnumerable<BulkEditProductModel> deletedProducts)
+        {
+            return ModelState.IsValid ? products.BulkEditSave(updatedProducts, deletedProducts) : BadRequest(ModelState);
+        }
+    }
+
     [TestFixture]
     public class ProductControllerTests
     {
@@ -201,6 +222,49 @@ namespace SmartStore.Admin.Tests.Controllers
             Assert.That(third.Price, Is.EqualTo(30m));
             _productService.Verify(x => x.UpdateProduct(third), Times.Never);
             _productService.Verify(x => x.DeleteProduct(It.IsAny<Product>()), Times.Never);
+        }
+
+        [Test]
+        public async Task BulkEditSave_binds_prices_invariantly_under_de_DE()
+        {
+            var product = new Product { Id = 1, Name = "First", Price = 10m, OldPrice = 0m, Sku = "A", StockQuantity = 5, Published = true };
+            _productService.Setup(x => x.GetProductById(1)).Returns(product);
+
+            var builder = WebApplication.CreateBuilder();
+            builder.WebHost.UseTestServer();
+            builder.Services.AddSingleton(_controller);
+            builder.Services.AddControllers()
+                .AddApplicationPart(typeof(BulkEditBindingController).Assembly)
+                .AddSmartModelBinding();
+
+            await using var app = builder.Build();
+            // SetWorkingCultureAttribute sets the admin's working culture before model binding.
+            app.Use((context, next) =>
+            {
+                CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = new CultureInfo("de-DE");
+                return next(context);
+            });
+            app.UseRouting();
+            app.MapControllerRoute("default", "{controller}/{action}");
+            await app.StartAsync();
+
+            // What BulkEdit.cshtml posts: <input type="number"> values are invariant and named in "__Invariant".
+            var form = new[]
+            {
+                ("updated[0].Id", "1"), ("updated[0].Sku", "A-1"), ("updated[0].Price", "1234.5"), ("updated[0].OldPrice", "1500.25"),
+                ("updated[0].StockQuantity", "12"), ("updated[0].Published", "true"),
+                ("__Invariant", "updated[0].Price"), ("__Invariant", "updated[0].OldPrice"), ("__Invariant", "updated[0].StockQuantity")
+            };
+
+            using var client = app.GetTestClient();
+            var response = await client.PostAsync("/BulkEditBinding/BulkEditSave",
+                new FormUrlEncodedContent(form.Select(x => new KeyValuePair<string, string>(x.Item1, x.Item2))));
+
+            Assert.That(response.IsSuccessStatusCode, Is.True, await response.Content.ReadAsStringAsync());
+            Assert.That(product.Price, Is.EqualTo(1234.5m));
+            Assert.That(product.OldPrice, Is.EqualTo(1500.25m));
+            Assert.That(product.StockQuantity, Is.EqualTo(12));
+            Assert.That(product.Sku, Is.EqualTo("A-1"));
         }
     }
 }
