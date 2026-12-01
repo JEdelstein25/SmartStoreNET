@@ -1,4 +1,4 @@
-#region Copyright © 2001-2003 Jean-Claude Manoli [jc@manoli.net]
+#region Copyright Â© 2001-2003 Jean-Claude Manoli [jc@manoli.net]
 /*
  * Based on code submitted by Mitsugi Ogawa.
  * 
