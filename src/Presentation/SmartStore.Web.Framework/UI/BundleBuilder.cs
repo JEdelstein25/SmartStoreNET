@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Themes;
@@ -25,23 +26,17 @@ namespace SmartStore.Web.Framework.UI
 
     public class BundleBuilder : IBundleBuilder
     {
-        private readonly Lazy<IStoreContext> _storeContext;
-        private readonly Lazy<IWorkContext> _workContext;
-        private readonly Lazy<IThemeContext> _themeContext;
+        private readonly IServiceProvider _services;
         private readonly BundleCollection _bundles;
         private readonly IHttpContextAccessor _httpContextAccessor;
 
-        /// <remarks>The contexts read the database, so they are only resolved once the shop is installed.</remarks>
+        /// <param name="services">Resolves the store, work and theme contexts, which read the database, only once the shop is installed.</param>
         public BundleBuilder(
-            Lazy<IStoreContext> storeContext,
-            Lazy<IWorkContext> workContext,
-            Lazy<IThemeContext> themeContext,
+            IServiceProvider services,
             BundleCollection bundles,
             IHttpContextAccessor httpContextAccessor)
         {
-            _storeContext = storeContext;
-            _workContext = workContext;
-            _themeContext = themeContext;
+            _services = services;
             _bundles = bundles;
             _httpContextAccessor = httpContextAccessor;
         }
@@ -90,11 +85,11 @@ namespace SmartStore.Web.Framework.UI
             // append StoreId & ThemeName to hash in order to vary cache by store/theme combination (none before install)
             if (type == BundleType.Stylesheet
                 && DataSettings.DatabaseIsInstalled()
-                && !_workContext.Value.IsAdmin
+                && !_services.GetRequiredService<IWorkContext>().IsAdmin
                 && files.Any(x => x.EndsWith(".scss", StringComparison.OrdinalIgnoreCase)))
             {
-                hash += "-s" + _storeContext.Value.CurrentStore.Id;
-                hash += "-t" + _themeContext.Value.CurrentTheme.ThemeName;
+                hash += "-s" + _services.GetRequiredService<IStoreContext>().CurrentStore.Id;
+                hash += "-t" + _services.GetRequiredService<IThemeContext>().CurrentTheme.ThemeName;
             }
 
             // Base64Url and theme names (folder names) are valid in a URL path.

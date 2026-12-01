@@ -181,9 +181,7 @@ namespace SmartStore.Web.Framework.Tests.Theming
             {
                 var httpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
                 var bundleBuilder = new BundleBuilder(
-                    new Lazy<IStoreContext>(() => scope.ServiceProvider.GetRequiredService<IStoreContext>()),
-                    new Lazy<IWorkContext>(() => new Mock<IWorkContext>().Object),
-                    new Lazy<IThemeContext>(() => scope.ServiceProvider.GetRequiredService<IThemeContext>()),
+                    scope.ServiceProvider,
                     scope.ServiceProvider.GetRequiredService<BundleCollection>(),
                     new HttpContextAccessor { HttpContext = httpContext });
 
