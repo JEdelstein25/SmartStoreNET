@@ -129,7 +129,7 @@
                         if (_.isTrue(opt.consoleError))
                             console.error(objXml.responseText);
                         else
-                            EventBroker.publish("message", { title: objXml.responseText, type: "error" });
+                            EventBroker.publish("message", { title: getAjaxErrorText(objXml), type: "error" });
                     }
                 }
                 catch (e) { }

@@ -35,7 +35,6 @@
     <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
     <Content Remove="Views/Shared/Partials/Navbar.cshtml" /> <!-- #65: needs Models/Common; rendered by CommonController.Navbar -->
-    <Content Remove="Views/Shared/EditorTemplates/Address.cshtml" /> <!-- #65: needs Models/Common -->
 
     <!-- #60 Catalog -->
     <Compile Remove="Controllers/CategoryController.cs" />
@@ -59,7 +58,7 @@
     <Compile Remove="Controllers/RecurringPaymentController.cs" />
     <Compile Remove="Controllers/GiftCardController.cs" />
     <Compile Remove="Controllers/ShoppingCartController.cs" />
-    <Compile Remove="Models/ShoppingCart/**" />
+    <!-- #62 ported Models/ShoppingCart -->
     <Content Remove="Views/ReturnRequest/**" />
     <Content Remove="Views/RecurringPayment/**" />
     <Content Remove="Views/GiftCard/**" />
@@ -158,7 +157,9 @@
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
     <Compile Remove="Models/Common/**" />
+    <Compile Include="Models/Common/AddressModel.cs" /> <!-- #62 ported AddressModel and AddressValidator -->
     <Compile Remove="Models/Dashboard/**" />
+    <Compile Include="Models/Dashboard/DashboardChartReportModel.cs" /> <!-- #62 ported DashboardChartReportModel -->
     <Content Remove="Views/Home/**" />
     <Content Remove="Views/Common/**" />
     <Content Remove="Views/Log/**" />

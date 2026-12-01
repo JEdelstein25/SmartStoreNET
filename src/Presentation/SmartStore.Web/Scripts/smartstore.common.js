@@ -76,6 +76,25 @@
         return $('<div/>').html(value).text();
     };
 
+    // Short, HTML-encoded text for a failed non-JSON ajax response. Never returns the response markup:
+    // injecting an HTML error page into a notification runs its scripts and reloads jQuery.
+    window.getAjaxErrorText = function (xhr) {
+        var text = $.trim((xhr && xhr.responseText) || ''),
+            contentType = (xhr && xhr.getResponseHeader && xhr.getResponseHeader('Content-Type')) || '',
+            status = xhr && xhr.status ? xhr.status + ' ' : '';
+
+        if (/html|xml/i.test(contentType) || /^</.test(text)) {
+            var title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(text);
+            text = title ? status + $.trim(htmlDecode(title[1])) : '';
+        }
+
+        if (!text || text.length > 500) {
+            text = status + ((xhr && xhr.statusText) || 'Error');
+        }
+
+        return htmlEncode(text);
+    };
+
     window.displayNotification = function (message, type, sticky, delay) {
         if (window.EventBroker === undefined || window._ === undefined)
             return;
@@ -513,7 +532,7 @@
                         }
                     }
                     catch (ex) {
-                        displayNotification(xhr.responseText, "error");
+                        displayNotification(getAjaxErrorText(xhr), "error");
                     }
                 }
             }

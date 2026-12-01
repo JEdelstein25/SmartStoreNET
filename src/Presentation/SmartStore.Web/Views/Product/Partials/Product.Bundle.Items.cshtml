@@ -1,4 +1,4 @@
-﻿@model IList<ProductDetailsModel>
+@model IList<ProductDetailsModel>
 
 @using SmartStore.Web.Models.Catalog;
 @using SmartStore.Web;
@@ -65,13 +65,13 @@
 			@if (item.ProductVariantAttributes.ShouldBeRendered())
 			{
 				<div class="pd-bundle-item-variants@(item.BundleItem.IsBundleItemPricing ? "" : " d-none") pt-3" data-partial="BundleItemVariants">
-					@{ Html.RenderPartial("Product.Variants", item.ProductVariantAttributes, new ViewDataDictionary()); }
+					@{ Html.RenderPartial("Product.Variants", item.ProductVariantAttributes, new ViewDataDictionary(ViewData) { TemplateInfo = { HtmlFieldPrefix = string.Empty } }); }
 				</div>
 			}
 
 			@if (item.GiftCard.IsGiftCard)
 			{
-				var dataDictBundleItemGiftCard = new ViewDataDictionary();
+				var dataDictBundleItemGiftCard = new ViewDataDictionary(ViewData);
 				dataDictBundleItemGiftCard.TemplateInfo.HtmlFieldPrefix = item.GiftCardFieldPrefix;
 				<div class="pd-bundle-item-giftcard pt-3">
 					@Html.Partial("Product.GiftCard", item.GiftCard, dataDictBundleItemGiftCard)

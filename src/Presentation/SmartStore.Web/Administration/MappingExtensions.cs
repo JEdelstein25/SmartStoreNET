@@ -311,38 +311,6 @@ namespace SmartStore.Admin
 
         #endregion
 
-        #region Address
-
-        public static AddressModel ToModel(this Address entity)
-        {
-            return MapperFactory.Map<Address, AddressModel>(entity);
-        }
-
-        public static AddressModel ToModel(this Address entity, IAddressService addressService)
-        {
-            var model = MapperFactory.Map<Address, AddressModel>(entity);
-
-            if (addressService != null)
-            {
-                model.FormattedAddress = addressService.FormatAddress(entity, true);
-            }
-
-            return model;
-        }
-
-        public static Address ToEntity(this AddressModel model)
-        {
-            return MapperFactory.Map<AddressModel, Address>(model);
-        }
-
-        public static Address ToEntity(this AddressModel model, Address entity)
-        {
-            MapperFactory.Map(model, entity);
-            return entity;
-        }
-
-        #endregion
-
         #region NewsLetter subscriptions
 
         public static NewsLetterSubscriptionModel ToModel(this NewsLetterSubscription entity)
