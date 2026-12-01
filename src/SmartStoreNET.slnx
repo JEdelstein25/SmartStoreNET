@@ -1,0 +1,43 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Folder Name="/Libraries/">
+    <Project Path="Libraries/SmartStore.Core/SmartStore.Core.csproj" />
+    <Project Path="Libraries/SmartStore.Data/SmartStore.Data.csproj" />
+    <Project Path="Libraries/SmartStore.Services/SmartStore.Services.csproj" />
+  </Folder>
+  <Folder Name="/Presentation/">
+    <Project Path="Presentation/SmartStore.Web.Framework/SmartStore.Web.Framework.csproj" />
+    <Project Path="Presentation/SmartStore.Web/SmartStore.Web.csproj" />
+    <Project Path="Presentation/SmartStore.Web/Administration/SmartStore.Admin.csproj" />
+  </Folder>
+  <Folder Name="/Plugins/">
+    <Project Path="Plugins/SmartStore.Clickatell/SmartStore.Clickatell.csproj" />
+    <Project Path="Plugins/SmartStore.DevTools/SmartStore.DevTools.csproj" />
+    <Project Path="Plugins/SmartStore.FacebookAuth/SmartStore.FacebookAuth.csproj" />
+    <Project Path="Plugins/SmartStore.GoogleAnalytics/SmartStore.GoogleAnalytics.csproj" />
+    <Project Path="Plugins/SmartStore.GoogleMerchantCenter/SmartStore.GoogleMerchantCenter.csproj" />
+    <Project Path="Plugins/SmartStore.OfflinePayment/SmartStore.OfflinePayment.csproj" />
+    <Project Path="Plugins/SmartStore.PayPal/SmartStore.PayPal.csproj" />
+    <Project Path="Plugins/SmartStore.Shipping/SmartStore.Shipping.csproj" />
+    <Project Path="Plugins/SmartStore.ShippingByWeight/SmartStore.ShippingByWeight.csproj" />
+    <Project Path="Plugins/SmartStore.Tax/SmartStore.Tax.csproj" />
+    <Project Path="Plugins/SmartStore.WebApi/SmartStore.WebApi.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/SmartStore.Core.Tests/SmartStore.Core.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Services.Testing/SmartStore.Services.Testing.csproj" />
+    <Project Path="Tests/SmartStore.Web.Framework.Tests/SmartStore.Web.Framework.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Web.Tests/SmartStore.Web.Tests.csproj" />
+    <Project Path="Tests/SmartStore.Admin.Tests/SmartStore.Admin.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="Tools/SmartStore.Packager/SmartStore.Packager.csproj" />
+    <Project Path="Tools/SmartStore.WebApi.Client/SmartStore.WebApi.Client.csproj" />
+  </Folder>
+</Solution>
