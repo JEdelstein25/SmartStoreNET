@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
+using SmartStore.Web.Framework.Validators;
 using SmartStore.Rules;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
@@ -23,7 +23,6 @@ namespace SmartStore.Admin.Models.Discounts
         public int GridPageSize { get; set; }
 
         [SmartResourceDisplayName("Admin.Promotions.Discounts.Fields.Name")]
-        [AllowHtml]
         public string Name { get; set; }
 
         [SmartResourceDisplayName("Admin.Promotions.Discounts.Fields.DiscountType")]
@@ -67,7 +66,6 @@ namespace SmartStore.Admin.Models.Discounts
         public bool RequiresCouponCode { get; set; }
 
         [SmartResourceDisplayName("Admin.Promotions.Discounts.Fields.CouponCode")]
-        [AllowHtml]
         public string CouponCode { get; set; }
 
         [SmartResourceDisplayName("Admin.Promotions.Discounts.Fields.DiscountLimitation")]
