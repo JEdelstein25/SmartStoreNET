@@ -6,9 +6,9 @@ using System.Text;
 namespace SmartStore.Web.Framework.UI
 {
     /// <summary>
-    /// The part of System.Web.UI.HtmlTextWriter the component renderers use: attributes are collected with
+    /// The part of .NET Framework's HtmlTextWriter the component renderers use: attributes are collected with
     /// <see cref="AddAttribute(string, string)"/> and written by the next <see cref="RenderBeginTag(string)"/>.
-    /// Writes no indentation. When an attribute is added twice before a tag, only the first is written; System.Web
+    /// Writes no indentation. When an attribute is added twice before a tag, only the first is written; .NET Framework's
     /// wrote both, and browsers use the first.
     /// </summary>
     public class HtmlTextWriter : TextWriter
@@ -78,7 +78,7 @@ namespace SmartStore.Web.Framework.UI
                 _inner.Write(' ');
                 _inner.Write(attr.Key);
 
-                // Like System.Web, an attribute without a value is written as its bare name.
+                // Like .NET Framework's writer, an attribute without a value is written as its bare name.
                 if (attr.Value != null)
                 {
                     _inner.Write("=\"");

@@ -3,7 +3,7 @@ using System;
 namespace SmartStore.Web.Framework.Filters
 {
     /// <summary>
-    /// The model of the Error and NotFound views, as MVC 5's System.Web.Mvc.HandleErrorInfo.
+    /// The model of the Error and NotFound views, as MVC 5's HandleErrorInfo.
     /// </summary>
     public class HandleErrorInfo
     {

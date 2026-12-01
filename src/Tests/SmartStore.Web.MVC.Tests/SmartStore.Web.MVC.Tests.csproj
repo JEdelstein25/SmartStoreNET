@@ -169,7 +169,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Admin\Readme.txt" />
-    <Content Include="Framework\Readme.txt" />
     <Content Include="Public\Readme.txt" />
   </ItemGroup>
   <ItemGroup>

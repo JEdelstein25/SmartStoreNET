@@ -97,10 +97,6 @@ using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Framework.WebApi.Caching;
 using Module = Autofac.Module;
 
-// Registrations for types in folders that are not ported to ASP.NET Core yet are commented out
-// with the task that ports them: #149 controllers and filters, #151 routing,
-// #152 localization helpers, #154 theming, #155 bundling and assets,
-// #159 and section #22 Web API.
 namespace SmartStore.Web.Framework
 {
     public class DependencyRegistrar : IDependencyRegistrar
