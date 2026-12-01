@@ -7,6 +7,7 @@ using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
 using SmartStore.Services;
 using SmartStore.Web.Framework.Filters;
+using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Controllers
 {
@@ -189,6 +190,12 @@ namespace SmartStore.Web.Framework.Controllers
             Guard.NotEmpty(systemName, nameof(systemName));
 
             var actionName = isPlugin ? "ConfigurePlugin" : "ConfigureProvider";
+
+            if (ControllerContext.IsChildAction())
+            {
+                var url = Url.Action(actionName, "Plugin", new { systemName, area = "Admin" });
+                return new PermissiveRedirectResult(url);
+            }
 
             return RedirectToAction(actionName, "Plugin", new { systemName, area = "Admin" });
         }

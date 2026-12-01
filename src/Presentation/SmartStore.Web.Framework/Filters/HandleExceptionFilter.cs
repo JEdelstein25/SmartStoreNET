@@ -12,6 +12,7 @@ using Microsoft.Extensions.Hosting;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Logging;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -39,6 +40,9 @@ namespace SmartStore.Web.Framework.Filters
 
         public virtual void OnActionExecuted(ActionExecutedContext filterContext)
         {
+            if (filterContext.IsChildAction())
+                return;
+
             if (filterContext.Result is IStatusCodeActionResult statusCodeResult && statusCodeResult.StatusCode == 404 && !(filterContext.Result is ViewResult))
             {
                 // Handle not found (404) from within the MVC pipeline (only called when NotFound() is returned from actions)
@@ -59,6 +63,10 @@ namespace SmartStore.Web.Framework.Filters
             {
                 LogException(exception, filterContext);
             }
+
+            // A child action's exception goes on to the view that renders it, as in MVC 5.
+            if (filterContext.IsChildAction())
+                return;
 
             var controllerName = (string)filterContext.RouteData.Values["controller"];
             var actionName = (string)filterContext.RouteData.Values["action"];

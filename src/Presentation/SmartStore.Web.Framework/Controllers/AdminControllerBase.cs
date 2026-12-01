@@ -15,8 +15,11 @@ namespace SmartStore.Web.Framework.Controllers
     {
         public override void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            filterContext.HttpContext.RequestServices.GetRequiredService<IWorkContext>().IsAdmin = false;
-            filterContext.HttpContext.Items["IsNonAdmin"] = true;
+            if (!filterContext.IsChildAction())
+            {
+                filterContext.HttpContext.RequestServices.GetRequiredService<IWorkContext>().IsAdmin = false;
+                filterContext.HttpContext.Items["IsNonAdmin"] = true;
+            }
         }
     }
 
@@ -29,6 +32,9 @@ namespace SmartStore.Web.Framework.Controllers
     {
         public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
+            if (filterContext.IsChildAction())
+                return;
+
             var isNonAdmin = filterContext.Filters.OfType<NonAdminAttribute>().Any();
             Services.WorkContext.IsAdmin = !isNonAdmin;
         }

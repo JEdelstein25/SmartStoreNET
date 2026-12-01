@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Logging;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -20,7 +21,7 @@ namespace SmartStore.Web.Framework.Filters
             if (notifier == null || notifier.Entries.Count == 0)
                 return;
 
-            if (filterContext.HttpContext.Request.IsAjaxRequest())
+            if (!filterContext.IsChildAction() && filterContext.HttpContext.Request.IsAjaxRequest())
             {
                 HandleAjaxRequest(notifier.Entries.FirstOrDefault(), filterContext.HttpContext.Response);
                 return;
