@@ -73,7 +73,7 @@ namespace SmartStore.Web.Framework.Tests.UI
 
             Assert.That((int)response.StatusCode, Is.EqualTo(200), body);
 
-            return body;
+            return body.Replace("\r\n", "\n");
         }
 
         [Test]
