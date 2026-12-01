@@ -119,7 +119,7 @@ namespace SmartStore.Data.Tests
             _shared = null;
         }
 
-        private static string GetServerConnectionString(string variable)
+        internal static string GetServerConnectionString(string variable)
         {
             var value = Environment.GetEnvironmentVariable(variable);
             if (!string.IsNullOrWhiteSpace(value))

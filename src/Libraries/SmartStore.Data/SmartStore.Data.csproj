@@ -11,6 +11,8 @@
     <Compile Remove="Setup\**" />
     <EmbeddedResource Remove="Migrations\**" />
     <None Remove="Migrations\**;Setup\**" />
+    <!-- Ported (#115): opens existing 4.2 shops without schema changes. -->
+    <Compile Include="Setup\LegacySchemaCheck.cs" />
   </ItemGroup>
 
   <ItemGroup>
