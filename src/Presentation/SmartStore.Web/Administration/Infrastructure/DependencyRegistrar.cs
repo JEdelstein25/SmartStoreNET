@@ -12,6 +12,9 @@ namespace SmartStore.Admin.Infrastructure
         {
             // #65 registers AdminModelHelper (InstancePerLifetimeScope) when it ports Controllers/AdminModelHelper.cs.
 
+            // Decision #69: no license checks until a real checker replaces this registration.
+            builder.RegisterType<Licensing.NullPluginLicenseService>().As<Licensing.IPluginLicenseService>().SingleInstance();
+
             builder.RegisterType<AdminMvcOptionsSetup>().As<IConfigureOptions<MvcOptions>>().SingleInstance();
 
             // A global result filter (AdminMvcOptionsSetup) that skips admin controllers.

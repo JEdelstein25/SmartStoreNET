@@ -11619,6 +11619,9 @@
 	<LocaleResource Name="Admin.Packaging.InstallSuccess">
 		<Value>Package was uploaded and unzipped successfully. Please reload the list.</Value>
 	</LocaleResource>
+	<LocaleResource Name="Admin.Packaging.SkippedFiles">
+		<Value>The following package files were skipped because transform files (.transform, .pp, .xdt) are not supported: {0}</Value>
+	</LocaleResource>
 	<LocaleResource Name="Admin.Packaging.InstallSuccess.Theme">
 		<Value>Theme was uploaded and installed successfully. Please reload the list.</Value>
 	</LocaleResource>

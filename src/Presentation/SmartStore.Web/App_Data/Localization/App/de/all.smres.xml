@@ -11346,6 +11346,9 @@
 	<LocaleResource Name="Admin.Packaging.InstallSuccess">
 		<Value>Paket wurde hochgeladen und erfolgreich entpackt. Bitte laden Sie die Liste neu.</Value>
 	</LocaleResource>
+	<LocaleResource Name="Admin.Packaging.SkippedFiles">
+		<Value>Folgende Paketdateien wurden übersprungen, weil Transformationsdateien (.transform, .pp, .xdt) nicht unterstützt werden: {0}</Value>
+	</LocaleResource>
 	<LocaleResource Name="Admin.Packaging.InstallSuccess.Theme">
 		<Value>Theme wurde hochgeladen und erfolgreich installiert. Bitte laden Sie die Liste neu.</Value>
 	</LocaleResource>

@@ -31,8 +31,6 @@
   <ItemGroup>
     <!-- Models used by the shared code below. -->
     <Compile Remove="MappingExtensions.cs" /> <!-- maps to the models of every task; move a ported model's region into MappingExtensions.{ModelFolder}.cs -->
-    <Compile Remove="Extensions/HtmlHelperExtensions.cs" /> <!-- #65: ProviderList needs Models/Plugins -->
-    <Content Remove="Views/Shared/Partials/_Providers.cshtml" /> <!-- #65: needs Models/Plugins -->
     <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
     <!-- #63 Content and marketing -->
@@ -93,7 +91,6 @@
     <Compile Remove="Controllers/LogController.cs" />
     <Compile Remove="Controllers/ScheduleTaskController.cs" />
     <Compile Remove="Controllers/PluginController.cs" />
-    <Compile Remove="Controllers/PackagingController.cs" />
     <Compile Remove="Controllers/MediaController.cs" />
     <Compile Remove="Controllers/DownloadController.cs" />
     <Compile Remove="Controllers/RoxyFileManagerController.cs" />
@@ -101,14 +98,12 @@
     <Compile Remove="Controllers/ExportController.cs" />
     <Compile Remove="Controllers/RuleController.cs" />
     <Compile Remove="Controllers/AdminModelHelper.cs" />
-    <Compile Remove="Models/Plugins/**" />
     <Compile Remove="Models/Tasks/**" />
     <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
     <Content Remove="Views/Log/**" />
     <Content Remove="Views/ScheduleTask/**" />
     <Content Remove="Views/Plugin/**" />
-    <Content Remove="Views/Packaging/**" />
     <Content Remove="Views/Media/**" />
     <Content Remove="Views/RoxyFileManager/**" />
     <Content Remove="Views/Import/**" />
