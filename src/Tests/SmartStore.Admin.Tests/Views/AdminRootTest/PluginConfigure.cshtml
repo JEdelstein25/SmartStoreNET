@@ -1,0 +1,21 @@
+@using SmartStore.Web.Framework
+@using SmartStore.Web.Framework.UI
+@{
+    // As a plugin configuration page: its own content, plus a window and a script in the "end" zone.
+    Layout = "~/Administration/Views/Shared/Layouts/_AdminRoot.cshtml";
+}
+
+<p id="page-body">configure</p>
+
+@{
+    Html.SmartStore().Window()
+        .Name("rate-window")
+        .Title("Edit rate")
+        .Content("<div id=\"rate-grid\"></div>")
+        .Render();
+}
+
+@using (Html.BeginZoneContent("end"))
+{
+    <script id="end-zone-script">$(function () { $('#rate-grid').smGrid(); });</script>
+}

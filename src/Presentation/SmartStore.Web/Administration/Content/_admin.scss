@@ -841,29 +841,20 @@ legend {
 // Handle action button toggling in tables & grids
 
 .table tbody,
-.t-grid > table tbody,
-.t-grid > form > table tbody {
-    .t-last {
-        @include text-truncate();
-    }
-
+.sm-grid .tabulator-tableholder {
     .omega {
         text-align: right;
     }
 
-    tr:not(.t-grid-edit-row):not(.active-row) {
-        > .t-last,
-        > .omega {
-            .t-button, .btn {
-                visibility: hidden;
-            }
+    // A grid row in edit mode shows its update and cancel buttons.
+    tr:not(.active-row),
+    .tabulator-row:not(.active-row):not(:has(.sm-grid-update)) {
+        > .omega .btn {
+            visibility: hidden;
         }
 
-        &:hover > .t-last,
-        &:hover > .omega {
-            .t-button, .btn {
-                visibility: visible;
-            }
+        &:hover > .omega .btn {
+            visibility: visible;
         }
     }
 }
@@ -984,7 +975,6 @@ input[type=password]:not([class*="form-control"]),
 input[type=email]:not([class*="form-control"]),
 input[type=number]:not([class*="form-control"]),
 input[type=tel]:not([class*="form-control"]),
-.t-numerictextbox > .t-input,
 select:not([class*="form-control"]),
 textarea:not([class*="form-control"]) {
     @extend .form-control;

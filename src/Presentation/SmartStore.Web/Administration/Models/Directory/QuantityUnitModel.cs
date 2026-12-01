@@ -1,10 +1,9 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Localization;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Directory
 {
@@ -22,8 +21,8 @@ namespace SmartStore.Admin.Models.Directory
         [SmartResourceDisplayName("Admin.Configuration.QuantityUnit.Fields.NamePlural")]
         public string NamePlural { get; set; }
 
+        // [AllowHtml] is gone: ASP.NET Core does not validate request input for HTML.
         [SmartResourceDisplayName("Common.Description")]
-        [AllowHtml]
         public string Description { get; set; }
 
         [SmartResourceDisplayName("Common.DisplayOrder")]

@@ -141,7 +141,8 @@ jobs:
           set -euo pipefail
           for project in \
             Tests/SmartStore.Data.Tests/SmartStore.Data.Tests.csproj \
-            Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj; do
+            Tests/SmartStore.Services.Tests/SmartStore.Services.Tests.csproj \
+            Tests/SmartStore.Plugins.Tests/SmartStore.Plugins.Tests.csproj; do
 
             # The project and every project it references, transitively, as listed in the slnx.
             closure=() queue=("$project")

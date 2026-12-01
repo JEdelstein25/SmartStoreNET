@@ -1,4 +1,4 @@
-﻿using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Plugins;
 using SmartStore.Core.Security;
 using SmartStore.Services.Configuration;
@@ -13,22 +13,28 @@ namespace SmartStore.WebApi
         private readonly IPermissionService _permissionService;
         private readonly ILocalizationService _localizationService;
         private readonly ISettingService _settingService;
+        private readonly WebApiCachingControllingData _controllingData;
+        private readonly WebApiCachingUserData _userData;
 
         public WebApiPlugin(
             IPermissionService permissionService,
             ILocalizationService localizationService,
-            ISettingService settingService)
+            ISettingService settingService,
+            WebApiCachingControllingData controllingData,
+            WebApiCachingUserData userData)
         {
             _permissionService = permissionService;
             _localizationService = localizationService;
             _settingService = settingService;
+            _controllingData = controllingData;
+            _userData = userData;
         }
 
         public void GetConfigurationRoute(out string actionName, out string controllerName, out RouteValueDictionary routeValues)
         {
             actionName = "Configure";
             controllerName = "WebApi";
-            routeValues = new RouteValueDictionary { { "Namespaces", "SmartStore.WebApi.Controllers" }, { "area", WebApiGlobal.PluginSystemName } };
+            routeValues = new RouteValueDictionary { { "area", WebApiGlobal.PluginSystemName } };
         }
 
         public override void Install()
@@ -38,14 +44,14 @@ namespace SmartStore.WebApi
 
             base.Install();
 
-            WebApiCachingControllingData.Remove();
-            WebApiCachingUserData.Remove();
+            _controllingData.Remove();
+            _userData.Remove();
         }
 
         public override void Uninstall()
         {
-            WebApiCachingControllingData.Remove();
-            WebApiCachingUserData.Remove();
+            _controllingData.Remove();
+            _userData.Remove();
 
             _settingService.DeleteSetting<WebApiSettings>();
 
