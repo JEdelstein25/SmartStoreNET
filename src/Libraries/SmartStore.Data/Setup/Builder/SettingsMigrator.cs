@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Data.Entity;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Configuration;
 
@@ -92,7 +92,7 @@ namespace SmartStore.Data.Setup
             }
             else
             {
-                query = query.Where(x => x.Name.Equals(key));
+                query = query.Where(x => x.Name == key);
             }
 
             return query;

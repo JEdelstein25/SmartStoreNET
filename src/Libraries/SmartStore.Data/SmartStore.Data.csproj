@@ -6,16 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Not ported to EF Core yet; the tasks that port them remove these exclusions. -->
-    <Compile Remove="Migrations\**" />
-    <Compile Remove="Setup\**" />
-    <EmbeddedResource Remove="Migrations\**" />
-    <None Remove="Migrations\**;Setup\**" />
-    <!-- Ported (#115): opens existing 4.2 shops without schema changes. -->
-    <Compile Include="Setup\LegacySchemaCheck.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="Sql\*.sql" />
   </ItemGroup>
 

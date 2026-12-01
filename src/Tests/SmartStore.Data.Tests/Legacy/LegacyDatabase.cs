@@ -115,6 +115,7 @@ namespace SmartStore.Data.Tests.Legacy
         /// <summary>
         /// Every user object of the database with its last DDL change, every column, index, foreign key and the hash of every
         /// procedure and function, one line each. Any DDL changes the result; inserting, updating and deleting rows does not.
+        /// Procedure and function hashes ignore line ending style and leading and trailing blank lines.
         /// </summary>
         public List<string> SchemaSnapshot()
         {
@@ -140,7 +141,7 @@ SELECT CONCAT('fk|', fk.name, '|', OBJECT_NAME(fk.parent_object_id), '->', OBJEC
      FROM sys.foreign_key_columns fc WHERE fc.constraint_object_id = fk.object_id))
 FROM sys.foreign_keys fk
 UNION ALL
-SELECT CONCAT('module|', OBJECT_NAME(m.object_id), '|', CONVERT(varchar(64), HASHBYTES('SHA2_256', m.definition), 2))
+SELECT CONCAT('module|', OBJECT_NAME(m.object_id), '|', CONVERT(varchar(64), HASHBYTES('SHA2_256', TRIM(CHAR(10) + CHAR(32) FROM REPLACE(m.definition, CHAR(13), ''))), 2))
 FROM sys.sql_modules m JOIN sys.objects o ON o.object_id = m.object_id AND o.is_ms_shipped = 0";
 
             using var connection = OpenConnection();

@@ -1,6 +1,8 @@
 using System.Data.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using SmartStore.Data.Setup;
 
 namespace SmartStore.Data
 {
@@ -11,7 +13,9 @@ namespace SmartStore.Data
             builder
                 .UseSqlServer(connectionString, o => o.CommandTimeout(ObjectContextBase.CommandTimeoutInSeconds))
                 // Some navigations, e.g. Product.SampleDownload, are not virtual and therefore never lazy-loaded, as in EF6.
-                .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations());
+                .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations())
+                // New databases get the column defaults of a 4.2 shop.
+                .ReplaceService<IMigrationsSqlGenerator, LegacySqlServerMigrationsSqlGenerator>();
         }
 
         public virtual DbConnection CreateConnection(string connectionString)

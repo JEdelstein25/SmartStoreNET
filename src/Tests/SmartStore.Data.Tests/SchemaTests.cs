@@ -29,7 +29,7 @@ namespace SmartStore.Data.Tests
         // CustomerContent and its six subtypes are mapped table-per-type. EF Core gives a key one name in every table of the
         // hierarchy and indexes a subtype's key column in the base table too, so it cannot reproduce EF6's per-table
         // PK_dbo.{Table} names nor the IX_Id index of each subtype table. Constraint and index names do not matter when
-        // the context reads and writes an existing database; fresh installs (#116) must create these names themselves.
+        // the context reads and writes an existing database; fresh installs create these names in InstallDatabaseInitializer.CreateTables.
         private static readonly HashSet<string> _tptLimitations = new(StringComparer.Ordinal)
         {
             "CustomerContent.PK: expected PK_dbo.CustomerContent(Id), model has PK_CustomerContent(Id)",
