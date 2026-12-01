@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Autofac;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -19,10 +22,12 @@ namespace SmartStore.Web.Framework.Filters
     public class SmartMvcOptionsSetup : IConfigureOptions<MvcOptions>
     {
         private readonly IEventPublisher _eventPublisher;
+        private readonly ILifetimeScope _container;
 
-        public SmartMvcOptionsSetup(IEventPublisher eventPublisher)
+        public SmartMvcOptionsSetup(IEventPublisher eventPublisher, ILifetimeScope container)
         {
             _eventPublisher = eventPublisher;
+            _container = container;
         }
 
         public void Configure(MvcOptions options)
@@ -41,6 +46,19 @@ namespace SmartStore.Web.Framework.Filters
                 .Add<PublicControllerBase, CookieConsentFilter>();
             // #157: .Add<SmartController, MenuActionFilter>().Add<SmartController, MenuResultFilter>() (UI/Menus).
 
+            // Filters that registrars, mostly plugins', registered with AsActionFilterFor/AsResultFilterFor. Read from the built
+            // container, so registrars that run after the framework's are included.
+            foreach (var registration in _container.ComponentRegistry.Registrations)
+            {
+                if (registration.Metadata.TryGetValue(ControllerFilterRegistrationExtensions.MetadataKey, out var targets))
+                {
+                    foreach (var target in (IEnumerable<ControllerFilterTarget>)targets)
+                    {
+                        controllerFilters.Add(target.ControllerType, registration.Activator.LimitType, target.Action, target.Order);
+                    }
+                }
+            }
+
             options.Conventions.Add(controllerFilters);
 
             _eventPublisher.Publish(new AppRegisterGlobalFiltersEvent { Filters = options.Filters });
@@ -48,18 +66,25 @@ namespace SmartStore.Web.Framework.Filters
     }
 
     /// <summary>
-    /// Adds filters to every controller that derives from a given type, as Autofac's MVC 5 <c>AsActionFilterFor&lt;TController&gt;()</c> did.
-    /// The filters are resolved from the request services (<see cref="ServiceFilterAttribute"/>), so they must be registered.
+    /// Adds filters to every controller that derives from a given type, or to one action of it, as Autofac's MVC 5
+    /// <c>AsActionFilterFor&lt;TController&gt;()</c> did. The filters are resolved from the request services
+    /// (<see cref="ServiceFilterAttribute"/>), so they must be registered.
     /// </summary>
     public class ControllerFilterConvention : IApplicationModelConvention
     {
-        private readonly List<(Type ControllerType, Type FilterType, int Order)> _filters = new List<(Type, Type, int)>();
+        private readonly List<(Type ControllerType, Type FilterType, MethodInfo Action, int Order)> _filters = new List<(Type, Type, MethodInfo, int)>();
 
         public ControllerFilterConvention Add<TController, TFilter>(int order = 0)
             where TController : ControllerBase
             where TFilter : IFilterMetadata
         {
-            _filters.Add((typeof(TController), typeof(TFilter), order));
+            return Add(typeof(TController), typeof(TFilter), null, order);
+        }
+
+        /// <param name="action">An action method of <paramref name="controllerType"/>, or <c>null</c> for every action.</param>
+        public ControllerFilterConvention Add(Type controllerType, Type filterType, MethodInfo action, int order = 0)
+        {
+            _filters.Add((controllerType, filterType, action?.GetBaseDefinition(), order));
             return this;
         }
 
@@ -67,14 +92,31 @@ namespace SmartStore.Web.Framework.Filters
         {
             foreach (var controller in application.Controllers)
             {
-                foreach (var (controllerType, filterType, order) in _filters)
+                foreach (var (controllerType, filterType, action, order) in _filters)
                 {
-                    if (controllerType.IsAssignableFrom(controller.ControllerType))
+                    if (!controllerType.IsAssignableFrom(controller.ControllerType))
+                    {
+                        continue;
+                    }
+
+                    if (action == null)
                     {
                         controller.Filters.Add(new ServiceFilterAttribute(filterType) { Order = order });
+                        continue;
+                    }
+
+                    // Compare declarations, so that an override of the action in a derived controller matches too.
+                    foreach (var actionModel in controller.Actions.Where(x => IsSameMethod(x.ActionMethod.GetBaseDefinition(), action)))
+                    {
+                        actionModel.Filters.Add(new ServiceFilterAttribute(filterType) { Order = order });
                     }
                 }
             }
+        }
+
+        private static bool IsSameMethod(MethodInfo a, MethodInfo b)
+        {
+            return a.DeclaringType == b.DeclaringType && a.MethodHandle == b.MethodHandle;
         }
     }
 }
