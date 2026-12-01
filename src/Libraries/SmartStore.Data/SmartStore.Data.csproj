@@ -7,11 +7,10 @@
 
   <ItemGroup>
     <!-- Not ported to EF Core yet; the tasks that port them remove these exclusions. -->
-    <Compile Remove="Caching\**" />
     <Compile Remove="Migrations\**" />
     <Compile Remove="Setup\**" />
     <EmbeddedResource Remove="Migrations\**" />
-    <None Remove="Caching\**;Migrations\**;Setup\**" />
+    <None Remove="Migrations\**;Setup\**" />
   </ItemGroup>
 
   <ItemGroup>
