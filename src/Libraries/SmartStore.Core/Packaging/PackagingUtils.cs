@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using System.Web.Hosting;
-using NuGet;
 using SmartStore.Core.Plugins;
 using SmartStore.Core.Themes;
 
@@ -20,7 +18,7 @@ namespace SmartStore.Core.Packaging
             return GetExtensionPrefix(extensionType) + extensionName;
         }
 
-        internal static bool IsTheme(this IPackage package)
+        internal static bool IsTheme(this PackageArchive package)
         {
             return IsTheme(package.Id);
         }
@@ -30,12 +28,12 @@ namespace SmartStore.Core.Packaging
             return IsTheme(info.Id);
         }
 
-        internal static string ExtensionFolder(this IPackage package)
+        internal static string ExtensionFolder(this PackageArchive package)
         {
             return ExtensionFolder(package.IsTheme());
         }
 
-        internal static string ExtensionId(this IPackage package)
+        internal static string ExtensionId(this PackageArchive package)
         {
             return ExtensionId(package.IsTheme(), package.Id);
         }
@@ -103,11 +101,15 @@ namespace SmartStore.Core.Packaging
             return descriptor;
         }
 
-        internal static ExtensionDescriptor GetExtensionDescriptor(this IPackage package, string extensionType)
+        /// <summary>
+        /// Reads the descriptor of an installed package from its manifest file (theme.config or Description.txt).
+        /// </summary>
+        /// <param name="appPath">The physical application root the package was installed to.</param>
+        internal static ExtensionDescriptor GetExtensionDescriptor(this PackageArchive package, string extensionType, string appPath)
         {
             bool isTheme = extensionType.IsCaseInsensitiveEqual("Theme");
 
-            IPackageFile packageFile = package.GetFiles().FirstOrDefault(file =>
+            var packageFile = package.Files.FirstOrDefault(file =>
             {
                 var fileName = Path.GetFileName(file.Path);
                 return fileName != null && fileName.Equals(isTheme ? "theme.config" : "Description.txt", StringComparison.OrdinalIgnoreCase);
@@ -120,7 +122,7 @@ namespace SmartStore.Core.Packaging
                 var filePath = packageFile.EffectivePath;
                 if (filePath.HasValue())
                 {
-                    filePath = Path.Combine(HostingEnvironment.MapPath("~/"), filePath);
+                    filePath = Path.Combine(appPath, filePath);
                     if (isTheme)
                     {
                         var themeManifest = ThemeManifest.Create(Path.GetDirectoryName(filePath));

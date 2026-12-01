@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using NuGet;
 using SmartStore.Core.Data;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
@@ -22,22 +20,21 @@ namespace SmartStore.Core.Packaging
 
         #region Package update
 
-        [SuppressMessage("ReSharper", "RedundantAssignment")]
         public bool InstallablePackageExists()
         {
-            string packagePath = null;
-            var package = FindPackage(false, out packagePath);
+            using (var package = FindPackage(false, out _))
+            {
+                if (package == null)
+                    return false;
 
-            if (package == null)
-                return false;
+                if (!ValidatePackage(package))
+                    return false;
 
-            if (!ValidatePackage(package))
-                return false;
+                if (!CheckEnvironment())
+                    return false;
 
-            if (!CheckEnvironment())
-                return false;
-
-            return true;
+                return true;
+            }
         }
 
         internal bool TryUpdateFromPackage()
@@ -50,39 +47,42 @@ namespace SmartStore.Core.Packaging
             {
                 try
                 {
+                    PackageInfo info;
                     string packagePath = null;
-                    var package = FindPackage(true, out packagePath);
 
-                    if (package == null)
-                        return false;
-
-                    if (!ValidatePackage(package))
-                        return false;
-
-                    if (!CheckEnvironment())
-                        return false;
-
-                    using (_rwLock.GetWriteLock())
+                    using (var package = FindPackage(true, out packagePath))
                     {
-                        Backup();
+                        if (package == null)
+                            return false;
 
-                        var info = ExecuteUpdate(package);
+                        if (!ValidatePackage(package))
+                            return false;
 
-                        if (info != null)
+                        if (!CheckEnvironment())
+                            return false;
+
+                        using (_rwLock.GetWriteLock())
                         {
-                            var newPath = packagePath + ".applied";
-                            if (File.Exists(newPath))
-                            {
-                                File.Delete(packagePath);
-                            }
-                            else
-                            {
-                                File.Move(packagePath, newPath);
-                            }
+                            Backup();
+                            info = ExecuteUpdate(package);
                         }
-
-                        return info != null;
                     }
+
+                    // The package file is closed now, so it can be renamed.
+                    if (info != null)
+                    {
+                        var newPath = packagePath + ".applied";
+                        if (File.Exists(newPath))
+                        {
+                            File.Delete(packagePath);
+                        }
+                        else
+                        {
+                            File.Move(packagePath, newPath);
+                        }
+                    }
+
+                    return info != null;
                 }
                 catch (Exception ex)
                 {
@@ -92,13 +92,13 @@ namespace SmartStore.Core.Packaging
             }
         }
 
-        private TraceLogger CreateLogger(IPackage package)
+        private TraceLogger CreateLogger(PackageArchive package)
         {
-            var logFile = Path.Combine(CommonHelper.MapPath(UpdatePackagePath, false), "Updater.{0}.log".FormatInvariant(package.Version.ToString()));
+            var logFile = Path.Combine(CommonHelper.MapPath(UpdatePackagePath, false), "Updater.{0}.log".FormatInvariant(package.Version));
             return new TraceLogger(logFile);
         }
 
-        private IPackage FindPackage(bool createLogger, out string path)
+        private PackageArchive FindPackage(bool createLogger, out string path)
         {
             path = null;
             var dir = CommonHelper.MapPath(UpdatePackagePath, false);
@@ -115,11 +115,11 @@ namespace SmartStore.Core.Packaging
             try
             {
                 path = files[0];
-                IPackage package = new ZipPackage(files[0]);
+                var package = PackageArchive.Open(files[0]);
                 if (createLogger)
                 {
                     _logger = CreateLogger(package);
-                    _logger.Info("Found update package '{0}'".FormatInvariant(package.GetFullName()));
+                    _logger.Info("Found update package '{0} {1}'".FormatInvariant(package.Id, package.Version));
                 }
                 return package;
             }
@@ -128,13 +128,30 @@ namespace SmartStore.Core.Packaging
             return null;
         }
 
-        private bool ValidatePackage(IPackage package)
+        private bool ValidatePackage(PackageArchive package)
         {
             if (package.Id != "SmartStore")
                 return false;
 
-            var currentVersion = new SemanticVersion(SmartStoreVersion.Version);
-            return package.Version > currentVersion;
+            return IsNewerVersion(package.Version, SmartStoreVersion.Version);
+        }
+
+        /// <summary>
+        /// Compares versions the way NuGet 2 SemanticVersion did: missing parts count as 0,
+        /// and a prerelease ("4.1.0-beta") is older than its release.
+        /// </summary>
+        internal static bool IsNewerVersion(string packageVersion, Version currentVersion)
+        {
+            var dash = packageVersion.IndexOf('-');
+            var plus = packageVersion.IndexOf('+');
+            var end = dash >= 0 ? dash : plus >= 0 ? plus : packageVersion.Length;
+
+            if (!Version.TryParse(packageVersion.Substring(0, end), out var version))
+                return false;
+
+            Version Normalize(Version v) => new Version(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+
+            return Normalize(version) > Normalize(currentVersion);
         }
 
         private bool CheckEnvironment()
@@ -174,32 +191,21 @@ namespace SmartStore.Core.Packaging
             _logger.Info("Backup successfully created in folder '{0}'.".FormatInvariant(localTempPath));
         }
 
-        private PackageInfo ExecuteUpdate(IPackage package)
+        private PackageInfo ExecuteUpdate(PackageArchive package)
         {
             var appPath = CommonHelper.MapPath("~/");
 
-            var logger = new NugetLogger(_logger);
-
-            var project = new FileBasedProjectSystem(appPath) { Logger = logger };
-
-            var nullRepository = new NullSourceRepository();
-
-            var projectManager = new ProjectManager(
-                nullRepository,
-                new DefaultPackagePathResolver(appPath),
-                project,
-                nullRepository
-                )
-            { Logger = logger };
-
             // Perform the update
-            projectManager.AddPackageReference(package, true, false);
+            foreach (var skipped in package.ExtractContent(appPath))
+            {
+                _logger.Warn("Skipped package file '{0}': transform files are not supported.".FormatInvariant(skipped));
+            }
 
             var info = new PackageInfo
             {
                 Id = package.Id,
                 Name = package.Title ?? package.Id,
-                Version = package.Version.ToString(),
+                Version = package.Version,
                 Type = "App",
                 Path = appPath
             };
