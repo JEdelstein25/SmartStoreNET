@@ -1,22 +1,28 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Data.Entity;
-using System.Data.Entity.Infrastructure;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Query;
 using SmartStore.Core;
 
 namespace SmartStore.Tests
 {
-
-    public class TestDbSet<TEntity> : DbSet<TEntity>, IQueryable, IEnumerable<TEntity>, IDbAsyncEnumerable<TEntity>
+    /// <summary>
+    /// An in-memory <see cref="DbSet{TEntity}"/> without a <see cref="DbContext"/>. Queries run with LINQ to Objects,
+    /// including EF Core's async operators such as <c>ToListAsync</c>. Add, Attach and Remove return <c>null</c>,
+    /// because an <see cref="EntityEntry{TEntity}"/> needs a change tracker; <see cref="DbSet{TEntity}.Local"/> is not supported.
+    /// </summary>
+    public class TestDbSet<TEntity> : DbSet<TEntity>, IQueryable<TEntity>, IAsyncEnumerable<TEntity>
         where TEntity : BaseEntity, new()
     {
-        HashSet<TEntity> _data;
-        IQueryable _query;
+        private readonly HashSet<TEntity> _data;
+        private readonly IQueryable<TEntity> _query;
 
         public TestDbSet()
         {
@@ -24,61 +30,67 @@ namespace SmartStore.Tests
             _query = _data.AsQueryable();
         }
 
-        public override TEntity Add(TEntity item)
+        /// <summary>
+        /// The entities in the set.
+        /// </summary>
+        public ICollection<TEntity> Data => _data;
+
+        public override IEntityType EntityType => null;
+
+        public override EntityEntry<TEntity> Add(TEntity entity)
         {
-            _data.Add(item);
-            return item;
+            _data.Add(entity);
+            return null;
         }
 
-        public override TEntity Remove(TEntity item)
+        public override EntityEntry<TEntity> Remove(TEntity entity)
         {
-            _data.Remove(item);
-            return item;
+            _data.Remove(entity);
+            return null;
         }
 
-        public override IEnumerable<TEntity> RemoveRange(IEnumerable<TEntity> entities)
+        public override void RemoveRange(IEnumerable<TEntity> entities)
         {
-            entities.Each(x => Remove(x));
-            return entities;
+            entities.ToList().Each(x => Remove(x));
         }
 
-        public override TEntity Attach(TEntity item)
+        public override EntityEntry<TEntity> Attach(TEntity entity)
         {
-            _data.Add(item);
-            return item;
+            _data.Add(entity);
+            return null;
         }
 
         public override TEntity Find(params object[] keyValues)
         {
             var id = (int)keyValues.Single();
-            return this.FirstOrDefault(b => b.Id == id);
+            return _data.FirstOrDefault(b => b.Id == id);
         }
 
-        public override Task<TEntity> FindAsync(CancellationToken cancellationToken, params object[] keyValues)
+        public override ValueTask<TEntity> FindAsync(params object[] keyValues)
         {
-            var id = (int)keyValues.Single();
-            var entity = this.FirstOrDefault(b => b.Id == id);
-
-            return Task.FromResult<TEntity>(entity);
+            return new ValueTask<TEntity>(Find(keyValues));
         }
 
-        public override TEntity Create()
+        public override ValueTask<TEntity> FindAsync(object[] keyValues, CancellationToken cancellationToken)
+        {
+            return new ValueTask<TEntity>(Find(keyValues));
+        }
+
+        public TEntity Create()
         {
             return new TEntity();
         }
 
-        public override TDerivedEntity Create<TDerivedEntity>()
+        public TDerivedEntity Create<TDerivedEntity>() where TDerivedEntity : class, TEntity
         {
             return Activator.CreateInstance<TDerivedEntity>();
         }
-
-        public override ObservableCollection<TEntity> Local => new ObservableCollection<TEntity>(_data);
 
         Type IQueryable.ElementType => _query.ElementType;
 
         Expression IQueryable.Expression => _query.Expression;
 
-        IQueryProvider IQueryable.Provider => new TestDbAsyncQueryProvider<TEntity>(_query.Provider);
+        IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<TEntity>(_query.Provider);
 
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()
         {
@@ -90,29 +102,35 @@ namespace SmartStore.Tests
             return _data.GetEnumerator();
         }
 
-        IDbAsyncEnumerator<TEntity> IDbAsyncEnumerable<TEntity>.GetAsyncEnumerator()
+        IAsyncEnumerator<TEntity> IAsyncEnumerable<TEntity>.GetAsyncEnumerator(CancellationToken cancellationToken)
         {
-            return new TestDbAsyncEnumerator<TEntity>(_data.GetEnumerator());
+            return new TestAsyncEnumerator<TEntity>(_data.GetEnumerator());
         }
     }
 
-    internal class TestDbAsyncQueryProvider<TEntity> : IDbAsyncQueryProvider
+    internal class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
     {
+        private static readonly MethodInfo _executeMethod = typeof(IQueryProvider)
+            .GetMethods()
+            .Single(x => x.Name == nameof(IQueryProvider.Execute) && x.IsGenericMethod);
+
+        private static readonly MethodInfo _fromResultMethod = typeof(Task).GetMethod(nameof(Task.FromResult));
+
         private readonly IQueryProvider _inner;
 
-        internal TestDbAsyncQueryProvider(IQueryProvider inner)
+        internal TestAsyncQueryProvider(IQueryProvider inner)
         {
             _inner = inner;
         }
 
         public IQueryable CreateQuery(Expression expression)
         {
-            return new TestDbAsyncEnumerable<TEntity>(expression);
+            return new TestAsyncEnumerable<TEntity>(expression);
         }
 
         public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
         {
-            return new TestDbAsyncEnumerable<TElement>(expression);
+            return new TestAsyncEnumerable<TElement>(expression);
         }
 
         public object Execute(Expression expression)
@@ -125,62 +143,54 @@ namespace SmartStore.Tests
             return _inner.Execute<TResult>(expression);
         }
 
-        public Task<object> ExecuteAsync(Expression expression, CancellationToken cancellationToken)
+        public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(Execute(expression));
-        }
+            // EF Core's async operators (FirstAsync, CountAsync, ...) ask for a Task<T>.
+            var resultType = typeof(TResult).GetGenericArguments()[0];
+            var result = _executeMethod.MakeGenericMethod(resultType).Invoke(this, new object[] { expression });
 
-        public Task<TResult> ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(Execute<TResult>(expression));
+            return (TResult)_fromResultMethod.MakeGenericMethod(resultType).Invoke(null, new[] { result });
         }
     }
 
-    internal class TestDbAsyncEnumerable<T> : EnumerableQuery<T>, IDbAsyncEnumerable<T>, IQueryable<T>
+    internal class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, IQueryable<T>
     {
-        public TestDbAsyncEnumerable(IEnumerable<T> enumerable)
+        public TestAsyncEnumerable(IEnumerable<T> enumerable)
             : base(enumerable)
         { }
 
-        public TestDbAsyncEnumerable(Expression expression)
+        public TestAsyncEnumerable(Expression expression)
             : base(expression)
         { }
 
-        public IDbAsyncEnumerator<T> GetAsyncEnumerator()
+        public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
         {
-            return new TestDbAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
+            return new TestAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
         }
 
-        IDbAsyncEnumerator IDbAsyncEnumerable.GetAsyncEnumerator()
-        {
-            return GetAsyncEnumerator();
-        }
-
-        IQueryProvider IQueryable.Provider => new TestDbAsyncQueryProvider<T>(this);
+        IQueryProvider IQueryable.Provider => new TestAsyncQueryProvider<T>(this);
     }
 
-    internal class TestDbAsyncEnumerator<T> : IDbAsyncEnumerator<T>
+    internal class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
     {
         private readonly IEnumerator<T> _inner;
 
-        public TestDbAsyncEnumerator(IEnumerator<T> inner)
+        public TestAsyncEnumerator(IEnumerator<T> inner)
         {
             _inner = inner;
         }
 
-        public void Dispose()
+        public ValueTask DisposeAsync()
         {
             _inner.Dispose();
+            return default;
         }
 
-        public Task<bool> MoveNextAsync(CancellationToken cancellationToken)
+        public ValueTask<bool> MoveNextAsync()
         {
-            return Task.FromResult(_inner.MoveNext());
+            return new ValueTask<bool>(_inner.MoveNext());
         }
 
         public T Current => _inner.Current;
-
-        object IDbAsyncEnumerator.Current => Current;
     }
-
 }
