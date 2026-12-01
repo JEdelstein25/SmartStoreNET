@@ -12,8 +12,7 @@ namespace SmartStore.Data
         {
             builder
                 .UseSqlServer(connectionString, o => o.CommandTimeout(ObjectContextBase.CommandTimeoutInSeconds))
-                // Some navigations, e.g. Product.SampleDownload, are not virtual and therefore never lazy-loaded, as in EF6.
-                .UseLazyLoadingProxies(o => o.IgnoreNonVirtualNavigations())
+                .UseSmartLazyLoading()
                 // New databases get the column defaults of a 4.2 shop.
                 .ReplaceService<IMigrationsSqlGenerator, LegacySqlServerMigrationsSqlGenerator>();
         }

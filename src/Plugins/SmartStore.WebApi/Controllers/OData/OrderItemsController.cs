@@ -1,13 +1,12 @@
-﻿using System.Linq;
+using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
-using System.Web.Http;
+using Microsoft.AspNetCore.Mvc;
 using SmartStore.Core.Domain.Orders;
 using SmartStore.Core.Security;
 using SmartStore.Services.Orders;
 using SmartStore.Web.Framework.WebApi;
-using SmartStore.Web.Framework.WebApi.Configuration;
-using SmartStore.Web.Framework.WebApi.OData;
+using SmartStore.WebApi.Infrastructure;
 using SmartStore.Web.Framework.WebApi.Security;
 using SmartStore.WebApi.Models.OData;
 
@@ -16,7 +15,7 @@ namespace SmartStore.WebApi.Controllers.OData
     [IEEE754Compatible]
     public class OrderItemsController : WebApiEntityController<OrderItem, IOrderService>
     {
-        protected override IQueryable<OrderItem> GetEntitySet()
+        protected internal override IQueryable<OrderItem> GetEntitySet()
         {
             var query =
                 from x in Repository.Table
@@ -28,47 +27,47 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Get()
+        public IActionResult Get()
         {
             return Ok(GetEntitySet());
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Get(int key)
+        public IActionResult Get(int key)
         {
             return Ok(GetByKey(key));
         }
 
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetProperty(int key, string propertyName)
+        public IActionResult GetProperty(int key, string propertyName)
         {
             return GetPropertyValue(key, propertyName);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.EditItem)]
-        public IHttpActionResult Post()
+        public IActionResult Post()
         {
-            return StatusCode(HttpStatusCode.NotImplemented);
+            return StatusCode((int)HttpStatusCode.NotImplemented);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.EditItem)]
-        public IHttpActionResult Put()
+        public IActionResult Put(int key)
         {
-            return StatusCode(HttpStatusCode.NotImplemented);
+            return StatusCode((int)HttpStatusCode.NotImplemented);
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.EditItem)]
-        public IHttpActionResult Patch()
+        public IActionResult Patch(int key)
         {
-            return StatusCode(HttpStatusCode.NotImplemented);
+            return StatusCode((int)HttpStatusCode.NotImplemented);
         }
 
         [WebApiAuthenticate(Permission = Permissions.Order.EditItem)]
-        public async Task<IHttpActionResult> Delete(int key)
+        public async Task<IActionResult> Delete(int key)
         {
             var result = await DeleteAsync(key, entity => Service.DeleteOrderItem(entity));
             return result;
@@ -78,14 +77,14 @@ namespace SmartStore.WebApi.Controllers.OData
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult GetOrder(int key)
+        public IActionResult GetOrder(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.Order));
         }
 
         [WebApiQueryable]
         [WebApiAuthenticate(Permission = Permissions.Catalog.Product.Read)]
-        public IHttpActionResult GetProduct(int key)
+        public IActionResult GetProduct(int key)
         {
             return Ok(GetRelatedEntity(key, x => x.Product));
         }
@@ -94,16 +93,9 @@ namespace SmartStore.WebApi.Controllers.OData
 
         #region Actions
 
-        public static void Init(WebApiConfigurationBroadcaster configData)
-        {
-            var entityConfig = configData.ModelBuilder.EntityType<OrderItem>();
-
-            entityConfig.Action("Infos").Returns<OrderItemInfo>();
-        }
-
         [HttpPost]
         [WebApiAuthenticate(Permission = Permissions.Order.Read)]
-        public IHttpActionResult Infos(int key)
+        public IActionResult Infos(int key)
         {
             var result = new OrderItemInfo();
             var entity = GetByKeyNotNull(key);
