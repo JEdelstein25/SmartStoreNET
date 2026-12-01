@@ -20,6 +20,14 @@ Users & developers are encouraged to check out the successor built on **ASP.NET 
 
 
 
+## Creating a plugin
+
+There is no Visual Studio project template for plugins. To start a new plugin, copy the DevTools plugin in `src/Plugins/SmartStore.DevTools`, which serves as the sample plugin, then rename its project, namespaces and `Description.txt` and remove the parts you do not need.
+
+The store is being migrated to .NET 10 and ASP.NET Core, and the DevTools plugin is not ported yet. Until it is, the sample shows the old plugin structure.
+
+
+
 ## License
 
 Smartstore Community Edition is released under the [GPLv3 license](http://www.gnu.org/licenses/gpl-3.0.txt).
