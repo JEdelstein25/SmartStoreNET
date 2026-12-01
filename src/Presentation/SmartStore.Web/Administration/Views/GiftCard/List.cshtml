@@ -1,5 +1,4 @@
 ﻿@model GiftCardListModel
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Admin.GiftCards").Text;
 }
@@ -36,31 +35,28 @@
 	</div>
 	
 	<div>
-		@(Html.Telerik().Grid<GiftCardModel>()
+		@(Html.SmartStore().Grid<GiftCardModel>()
 			.Name("giftcards-grid")
 			.ClientEvents(events => events.OnDataBinding("onDataBinding"))
 			.Columns(columns =>
 			{
 				columns.Bound(x => x.GiftCardCouponCode)
-					.Template(x => Html.ActionLink(x.GiftCardCouponCode, "Edit", new { id = x.Id }))
-					.ClientTemplate("<a href='Edit/<#= Id #>'><#= GiftCardCouponCode #></a>");
+					.ClientTemplate("<a href='Edit/<#= Id #>'><#: GiftCardCouponCode #></a>");
 				columns.Bound(x => x.AmountStr);
 				columns.Bound(x => x.RemainingAmountStr);
 				columns.Bound(x => x.IsGiftCardActivated)
-					.Template(item => @Html.SymbolForBool(item.IsGiftCardActivated))
-					.ClientTemplate(@Html.SymbolForBool("IsGiftCardActivated"))
+					.ClientTemplate(Html.SymbolForBool("IsGiftCardActivated"))
 					.Centered()
 					.Width(100);
 				columns.Bound(x => x.CreatedOn);
-				columns.Bound(x => x.Id)
-					.Template(x => Html.ActionLink(T("Admin.Common.Edit").Text, "Edit", new { id = x.Id }, new { @class = "t-button" }))
-					.ClientTemplate("<a href=\"Edit/<#= Id #>\" class=\"t-button\">" + T("Admin.Common.Edit").Text + "</a>")
-					.Width(50)
+				columns.Template()
+					.ClientTemplate("<a href=\"Edit/<#= Id #>\" class=\"btn btn-secondary btn-sm\">" + T("Admin.Common.Edit").Text + "</a>")
+					.Width(100)
 					.Title(String.Empty)
 					.HtmlAttributes(new { align = "right", @class = "omega" });
 			})
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-			.DataBinding(dataBinding => dataBinding.Ajax().Select("GiftCardList", "GiftCard", Model))
+			.DataBinding(dataBinding => dataBinding.Ajax().Select("GiftCardList", "GiftCard", new { area = "Admin" }))
 			.PreserveGridState()
 			.EnableCustomBinding(true))
 	</div>
@@ -68,7 +64,7 @@
     <script>
 		$(function() {
             $('#btnSearch').click(function () {
-                var grid = $('#giftcards-grid').data('tGrid');
+                var grid = $('#giftcards-grid').data('smartGrid');
                 grid.currentPage = 1; //new search. Set page size to 1
                 grid.ajaxRequest();
                 return false;

@@ -1,0 +1,109 @@
+@* The customer grid of CurrentCarts and CurrentWishlists. Telerik's detail view is gone: the toggle button in a row
+   loads the customer's items from the details action and shows them in a table below the row.
+   ViewData: GridName, ListAction (customers with items), DetailsAction (the items of one customer). *@
+@{
+    var gridName = (string)ViewData["GridName"];
+    var gridPageSize = EngineContext.Current.Resolve<SmartStore.Core.Domain.Common.AdminAreaSettings>().GridPageSize;
+    var detailsUrl = Url.Action((string)ViewData["DetailsAction"], "ShoppingCart", new { area = "Admin" });
+}
+
+<div>
+    @(Html.SmartStore().Grid<ShoppingCartModel>()
+        .Name(gridName)
+        .Columns(columns =>
+        {
+            columns.Template()
+                .Width(50)
+                .Centered()
+                .ClientTemplate("<button type='button' class='btn btn-light btn-sm cart-details-toggle' data-customer-id='<#= CustomerId #>'><i class='fa fa-fw fa-plus'></i></button>");
+            columns.Bound(x => x.CustomerId)
+                .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= CustomerId #>\"><#: CustomerEmail #></a>");
+            columns.Bound(x => x.TotalItems)
+                .Centered()
+                .Width(100);
+        })
+        .Pageable(settings => settings.PageSize(gridPageSize).Position(GridPagerPosition.Both))
+        .DataBinding(dataBinding => dataBinding.Ajax().Select((string)ViewData["ListAction"], "ShoppingCart", new { area = "Admin" }))
+        .PreserveGridState()
+        .EnableCustomBinding(true))
+</div>
+
+<script>
+    $(function () {
+        var $grid = $('#@gridName');
+        var esc = _.escape;
+        var headers = [
+            @T("Admin.CurrentCarts.Product").JsText,
+            @T("Admin.Common.Store").JsText,
+            @T("Admin.CurrentCarts.UpdatedOn").JsText,
+            @T("Admin.CurrentCarts.Quantity").JsText,
+            @T("Admin.CurrentCarts.UnitPrice").JsText,
+            @T("Admin.CurrentCarts.Total").JsText
+        ];
+
+        function formatDate(value) {
+            var ms = /^\/Date\((-?\d+)/.exec(value || '');
+            return ms ? new Date(parseInt(ms[1], 10)).toLocaleString() : (value || '');
+        }
+
+        function renderItems(items) {
+            var html = '<table class="table table-sm mb-0"><thead><tr>';
+            html += _.map(headers, function (h, i) { return '<th' + (i >= 3 ? ' class="text-right"' : '') + '>' + esc(h) + '</th>'; }).join('');
+            html += '</tr></thead><tbody>';
+            _.each(items, function (x) {
+                html += '<tr>' +
+                    '<td><span class="badge badge-' + esc(x.ProductTypeLabelHint || '') + ' mr-1">' + esc(x.ProductTypeName || '') + '</span>' +
+                    '<a href="@Url.Content("~/Admin/Product/Edit/")' + esc(x.ProductId) + '">' + esc(x.ProductName || '') + '</a></td>' +
+                    '<td>' + esc(x.Store || '') + '</td>' +
+                    '<td>' + esc(formatDate(x.UpdatedOn)) + '</td>' +
+                    '<td class="text-right">' + esc(x.Quantity) + '</td>' +
+                    '<td class="text-right">' + esc(x.UnitPrice || '') + '</td>' +
+                    '<td class="text-right">' + esc(x.Total || '') + '</td>' +
+                    '</tr>';
+            });
+            return html + '</tbody></table>';
+        }
+
+        // Tabulator sizes rows and the table body itself, so it measures again after the details change a row's height.
+        function resize(rowEl) {
+            var table = $grid.data('smartGrid').table;
+            var row = _.find(table.getRows(), function (r) { return r.getElement() === rowEl; });
+            if (row) {
+                row.normalizeHeight();
+            }
+            table.redraw();
+        }
+
+        $grid.on('click', '.cart-details-toggle', function (e) {
+            e.preventDefault();
+            var $btn = $(this);
+            var $row = $btn.closest('.tabulator-row');
+            var $details = $row.children('.cart-details');
+
+            if ($details.length) {
+                $details.toggle();
+                $btn.find('i').toggleClass('fa-plus fa-minus');
+                resize($row[0]);
+                return false;
+            }
+
+            $.ajax({
+                type: 'POST',
+                url: '@detailsUrl',
+                data: {
+                    customerId: $btn.data('customer-id'),
+                    __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').first().val()
+                },
+                success: function (response) {
+                    $('<div class="cart-details w-100 px-4 pb-3"></div>')
+                        .html(renderItems(response.data || []))
+                        .appendTo($row);
+                    $btn.find('i').toggleClass('fa-plus fa-minus');
+                    resize($row[0]);
+                }
+            });
+
+            return false;
+        });
+    });
+</script>

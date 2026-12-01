@@ -1,23 +1,16 @@
 ﻿@model RecurringPaymentModel
 
 @using SmartStore.Core.Domain.Catalog;
-@using Telerik.Web.Mvc.UI;
 
 @Html.AntiForgeryToken()
 @Html.ValidationSummary(false)
 @Html.HiddenFor(model => model.Id)
 
-@Html.SmartStore().TabStrip().Name("recurringpayment-edit").Style(TabsStyle.Material).Items(x =>
-{
-    x.Add().Text(T("Admin.RecurringPayments.Info").Text).Content(TabInfo()).Selected(true);
-    x.Add().Text(T("Admin.RecurringPayments.History").Text).Content(TabHistory());
-    
-    //generate an event
-    EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "recurringpayment-edit", this.Html, this.Model));
-})
-
-@helper TabInfo()
-{        
+@{
+	// MVC 5's @helper blocks as template delegates.
+	Func<object, IHtmlContent> TabInfo =
+	@<text>
+        
     <table class="adminContent">
         <tr>
             <td class="adminTitle">
@@ -106,10 +99,11 @@
             </td>
         </tr>
     </table>
-}
+	</text>;
 
-@helper TabHistory()
-{ 
+	Func<object, IHtmlContent> TabHistory =
+	@<text>
+ 
    
     <table class="adminContent">
         <tr>
@@ -141,13 +135,12 @@
 
         <tr>
             <td>
-                @(Html.Telerik().Grid<RecurringPaymentModel.RecurringPaymentHistoryModel>(Model.History)
+                @(Html.SmartStore().Grid<RecurringPaymentModel.RecurringPaymentHistoryModel>()
                     .Name("history-grid")
                     .Columns(columns =>
                     {
                         columns.Bound(x => x.OrderId)
                             .Width(100)
-                            .Template(x => Html.ActionLink(T("Admin.Common.View").Text, "Edit", "Order", new { id = x.OrderId }, new { }))
                             .ClientTemplate("<a href=\"" + @Url.Content("~/Admin/Order/Edit/") + "<#= OrderId #>\">" + T("Admin.Common.View").Text + "</a>");
                         columns.Bound(x => x.OrderStatus).Width(200);
                         columns.Bound(x => x.PaymentStatus).Width(200);
@@ -157,10 +150,20 @@
                     })
                     .DataBinding(dataBinding =>
                     {
-                        dataBinding.Ajax().Select("HistoryList", "RecurringPayment", new { recurringPaymentId = Model.Id });
+                        dataBinding.Ajax().Select("HistoryList", "RecurringPayment", new { recurringPaymentId = Model.Id, area = "Admin" });
                     })
                     .EnableCustomBinding(true))
             </td>
         </tr>
     </table>
+	</text>;
 }
+
+@Html.SmartStore().TabStrip().Name("recurringpayment-edit").Style(TabsStyle.Material).Items(x =>
+{
+    x.Add().Text(T("Admin.RecurringPayments.Info").Text).Content(TabInfo(null)).Selected(true);
+    x.Add().Text(T("Admin.RecurringPayments.History").Text).Content(TabHistory(null));
+    
+    //generate an event
+    EngineContext.Current.Resolve<IEventPublisher>().Publish(new TabStripCreated(x, "recurringpayment-edit", this.Html, this.Model));
+})

@@ -53,17 +53,6 @@
     <Content Remove="Views/ProductReview/**" />
     <Content Remove="Views/CheckoutAttribute/**" />
 
-    <!-- #61 Sales -->
-    <Compile Remove="Controllers/ReturnRequestController.cs" />
-    <Compile Remove="Controllers/RecurringPaymentController.cs" />
-    <Compile Remove="Controllers/GiftCardController.cs" />
-    <Compile Remove="Controllers/ShoppingCartController.cs" />
-    <!-- #62 ported Models/ShoppingCart -->
-    <Content Remove="Views/ReturnRequest/**" />
-    <Content Remove="Views/RecurringPayment/**" />
-    <Content Remove="Views/GiftCard/**" />
-    <Content Remove="Views/ShoppingCart/**" />
-
     <!-- #62 Customers -->
     <Compile Remove="Controllers/CustomerController.cs" />
     <Compile Remove="Controllers/CustomerRoleController.cs" />
