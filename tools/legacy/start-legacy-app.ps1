@@ -28,14 +28,10 @@ Write-Host "IIS Express serving $site on port $Port, log $log"
 # The first request compiles the views and starts the app, which takes minutes.
 $deadline = (Get-Date).AddMinutes(15)
 while ((Get-Date) -lt $deadline) {
-    try {
-        $r = Invoke-WebRequest "http://localhost:$Port/" -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 600
-        Write-Host "GET / -> $([int]$r.StatusCode)"
-        if ([int]$r.StatusCode -lt 500) { return }
-        $r.Content | Select-Object -First 1 | ForEach-Object { $_.Substring(0, [Math]::Min(2000, $_.Length)) }
-    } catch {
-        Write-Host "waiting: $($_.Exception.Message)"
-    }
+    # curl, because Invoke-WebRequest -MaximumRedirection 0 throws on the app's 302 to /install.
+    $code = & curl.exe -s -o NUL -w '%{http_code}' --max-time 600 "http://localhost:$Port/"
+    Write-Host "GET / -> $code"
+    if ($code -match '^[1-4]\d\d$') { return }
     Start-Sleep -Seconds 10
 }
 Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 50

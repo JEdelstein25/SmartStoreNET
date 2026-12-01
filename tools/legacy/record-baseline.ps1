@@ -42,7 +42,7 @@ $keepHeaders = 'Content-Type', 'Location', 'Cache-Control', 'Content-Disposition
 function Save-Response([string] $name, [string] $method, [string] $path, $resp, [string] $session) {
     $script:n++
     $file = '{0:D3}-{1}.body' -f $script:n, $name
-    [System.IO.File]::WriteAllBytes((Join-Path $OutDir $file), $resp.RawContentStream.ToArray())
+    [System.IO.File]::WriteAllBytes((Join-Path $OutDir $file), $resp.Bytes)
     $headers = [ordered]@{}
     foreach ($h in $keepHeaders) {
         if ($resp.Headers.ContainsKey($h)) { $headers[$h] = ($resp.Headers[$h] -join ', ') }
@@ -54,14 +54,43 @@ function Save-Response([string] $name, [string] $method, [string] $path, $resp, 
     Write-Host ('{0,3} {1,-4} {2} -> {3}' -f $script:n, $method, $path, [int]$resp.StatusCode)
 }
 
+# A cookie session that does not follow redirects. HttpClient, because Invoke-WebRequest
+# -MaximumRedirection 0 throws on a 302 instead of returning it.
+function New-ShopSession {
+    $handler = [System.Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $true
+    $handler.CookieContainer = [System.Net.CookieContainer]::new()
+    $client = [System.Net.Http.HttpClient]::new($handler)
+    $client.Timeout = [TimeSpan]::FromSeconds(300)
+    $client
+}
+
 function Invoke-Shop([string] $method, [string] $path, $session, $form = $null, $headers = @{}) {
-    $params = @{
-        Uri = "$BaseUrl$path"; Method = $method; WebSession = $session; Headers = $headers
-        MaximumRedirection = 0; SkipHttpErrorCheck = $true; TimeoutSec = 300
+    for ($attempt = 1; ; $attempt++) {
+        $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$BaseUrl$path")
+        foreach ($k in $headers.Keys) { $null = $req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) }
+        if ($form) {
+            $pairs = [System.Collections.Generic.List[System.Collections.Generic.KeyValuePair[string, string]]]::new()
+            foreach ($k in $form.Keys) { $pairs.Add([System.Collections.Generic.KeyValuePair[string, string]]::new($k, [string]$form[$k])) }
+            $req.Content = [System.Net.Http.FormUrlEncodedContent]::new($pairs)
+        }
+        try { $resp = $session.SendAsync($req).GetAwaiter().GetResult(); break }
+        catch {
+            # Only a dropped connection (no response at all) is retried, once; HTTP error statuses are recorded as they are.
+            if ($attempt -ge 2) { throw }
+            Write-Host "retrying $method $path after: $($_.Exception.InnerException.Message)"
+            Start-Sleep -Seconds 2
+        }
     }
-    if ($form) { $params.Body = $form }
-    try { Invoke-WebRequest @params -ErrorAction Stop }
-    catch [Microsoft.PowerShell.Commands.HttpResponseException] { $_.Exception.Response }
+    $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+    $h = @{}
+    foreach ($x in $resp.Headers) { $h[$x.Key] = $x.Value -join ', ' }
+    foreach ($x in $resp.Content.Headers) { $h[$x.Key] = $x.Value -join ', ' }
+    [pscustomobject]@{
+        StatusCode = [int]$resp.StatusCode; Headers = $h; Bytes = $bytes
+        Content = [Text.Encoding]::UTF8.GetString($bytes)
+    }
 }
 
 function Record([string] $name, [string] $path, $session, [string] $sessionName, [string] $method = 'GET', $form = $null, $headers = @{}) {
@@ -86,7 +115,7 @@ function Sign-In($session, [string] $email, [string] $password, [string] $sessio
 }
 
 # --- Anonymous storefront -------------------------------------------------------------
-$anon = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$anon = New-ShopSession
 Record 'home' '/' $anon 'anonymous' | Out-Null
 Record 'category' "/$CategorySlug" $anon 'anonymous' | Out-Null
 Record 'product' "/$ProductSlug" $anon 'anonymous' | Out-Null
@@ -99,7 +128,7 @@ Record 'admin-anonymous' '/admin' $anon 'anonymous' | Out-Null
 Record 'not-found' '/this-page-does-not-exist' $anon 'anonymous' | Out-Null
 
 # --- Customer: cart and checkout steps ---------------------------------------------------
-$customer = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$customer = New-ShopSession
 Sign-In $customer 'customer0001@example.com' $cfg.REFERENCE_CUSTOMER_PASSWORD 'customer'
 Record 'customer-info' '/customer/info' $customer 'customer' | Out-Null
 Record 'customer-orders' '/customer/orders' $customer 'customer' | Out-Null
@@ -114,7 +143,7 @@ Record 'checkout-payment-method' '/checkout/paymentmethod' $customer 'customer' 
 Record 'checkout-confirm' '/checkout/confirm' $customer 'customer' | Out-Null
 
 # --- Admin: lists and grid data ----------------------------------------------------------
-$admin = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$admin = New-ShopSession
 Sign-In $admin $cfg.REFERENCE_ADMIN_EMAIL $cfg.REFERENCE_ADMIN_PASSWORD 'admin'
 $grid = @{ page = 1; size = 50; orderBy = '~'; groupBy = '~'; filter = '~' }
 Record 'admin-home' '/admin' $admin 'admin' | Out-Null
@@ -131,7 +160,7 @@ Record 'admin-plugins' '/admin/plugin/list' $admin 'admin' | Out-Null
 Record 'admin-tax-rates' '/admin/plugins/configure?systemName=SmartStore.Tax' $admin 'admin' | Out-Null
 
 # --- Web API reads (HMAC signed as the admin) --------------------------------------------
-$api = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$api = New-ShopSession
 $hmac = [System.Security.Cryptography.HMACSHA256]::new([Text.Encoding]::UTF8.GetBytes($cfg.REFERENCE_API_SECRET_KEY))
 $publicKey = $cfg.REFERENCE_API_PUBLIC_KEY
 foreach ($read in @(
