@@ -22,7 +22,7 @@ using SmartStore.ShippingByWeight.Data;
 using SmartStore.ShippingByWeight.Domain;
 using SmartStore.ShippingByWeight.Services;
 
-namespace SmartStore.Services.Tests.Plugins
+namespace SmartStore.Plugins.Tests.ShippingByWeight
 {
     /// <summary>
     /// The ShippingByWeight plugin's EF Core context on a 4.2 shop's table (SQL Server) and on a new database (SQL Server and PostgreSQL),
