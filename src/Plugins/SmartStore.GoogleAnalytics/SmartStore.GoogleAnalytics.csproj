@@ -33,16 +33,4 @@
     <None Update="Description.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!--
-    Web.Framework's Razor runtime compilation package turns on PreserveCompilationReferences, which copies
-    some 300 reference assemblies to refs\ in the output. PluginManager loads every *.dll in the plugin folder,
-    so the plugin must not ship them; the host compiles the views with its own references.
-    Remove this target once #213 moves it into src/Plugins/Directory.Build.targets.
-  -->
-  <Target Name="SkipReferenceAssemblyCopy" AfterTargets="_ComputeReferenceAssemblies">
-    <ItemGroup>
-      <_ReferenceOnlyAssemblies Remove="@(_ReferenceOnlyAssemblies)" />
-    </ItemGroup>
-  </Target>
-
 </Project>
