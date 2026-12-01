@@ -15,7 +15,7 @@ namespace SmartStore.Core.Plugins
     public sealed class AssemblyReference
     {
         /// <summary>
-        /// File in ASP.NET temp folder
+        /// The shadow copied file that the assembly was loaded from
         /// </summary>
         public FileInfo File { get; internal set; }
         /// <summary>
@@ -23,7 +23,7 @@ namespace SmartStore.Core.Plugins
         /// </summary>
         public FileInfo OriginalFile { get; internal set; }
         /// <summary>
-        /// The assembly that has been shadow copied and was loaded into the AppDomain
+        /// The assembly that has been shadow copied and was loaded into the default AssemblyLoadContext
         /// </summary>
         public Assembly Assembly { get; internal set; }
 

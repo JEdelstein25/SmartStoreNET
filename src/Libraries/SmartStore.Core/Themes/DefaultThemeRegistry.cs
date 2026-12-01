@@ -5,9 +5,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
-using System.Threading;
+using Microsoft.Extensions.Primitives;
 using SmartStore.Collections;
 using SmartStore.Core.Events;
+using SmartStore.Core.IO;
 using SmartStore.Core.Logging;
 using SmartStore.Utilities;
 
@@ -20,12 +21,12 @@ namespace SmartStore.Core.Themes
         private readonly IEventPublisher _eventPublisher;
         private readonly IApplicationEnvironment _env;
         private readonly ConcurrentDictionary<string, ThemeManifest> _themes = new ConcurrentDictionary<string, ThemeManifest>(StringComparer.InvariantCultureIgnoreCase);
-        private readonly ConcurrentDictionary<EventThrottleKey, Timer> _eventQueue = new ConcurrentDictionary<EventThrottleKey, Timer>();
+        private readonly object _monitorLock = new object();
 
         private readonly Regex _fileFilterPattern = new Regex(@"^\.(config|png|gif|jpg|jpeg|css|scss|js|cshtml|svg|json)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-        private FileSystemWatcher _monitorFolders;
-        private FileSystemWatcher _monitorFiles;
+        private IDisposable _monitor;
+        private Dictionary<string, DateTime> _snapshot;
 
         public DefaultThemeRegistry(IEventPublisher eventPublisher, IApplicationEnvironment env, bool? enableMonitoring, string themesBasePath, bool autoLoadThemes)
         {
@@ -42,9 +43,7 @@ namespace SmartStore.Core.Themes
                 ReloadThemes();
             }
 
-            CreateFileSystemWatchers();
-
-            // start FS watcher
+            // start monitoring the themes folder
             this.StartMonitoring(false);
         }
 
@@ -268,85 +267,134 @@ namespace SmartStore.Core.Themes
 
         #region Monitoring & Events
 
-        private void CreateFileSystemWatchers()
-        {
-            _monitorFiles = new FileSystemWatcher();
-            _monitorFiles.Path = CommonHelper.MapPath(_themesBasePath);
-            _monitorFiles.InternalBufferSize = 32768; // 32 instead of the default 8 KB
-            _monitorFiles.Filter = "*.*";
-            _monitorFiles.NotifyFilter = NotifyFilters.CreationTime | NotifyFilters.LastWrite | NotifyFilters.FileName;
-            _monitorFiles.IncludeSubdirectories = true;
-            _monitorFiles.Changed += (s, e) => OnThemeFileChanged(e.Name, e.FullPath, ThemeFileChangeType.Modified);
-            _monitorFiles.Deleted += (s, e) => OnThemeFileChanged(e.Name, e.FullPath, ThemeFileChangeType.Deleted);
-            _monitorFiles.Created += (s, e) => OnThemeFileChanged(e.Name, e.FullPath, ThemeFileChangeType.Created);
-            _monitorFiles.Renamed += (s, e) =>
-            {
-                OnThemeFileChanged(e.OldName, e.OldFullPath, ThemeFileChangeType.Deleted);
-                OnThemeFileChanged(e.Name, e.FullPath, ThemeFileChangeType.Created);
-            };
-
-            _monitorFolders = new FileSystemWatcher();
-            _monitorFolders.Path = CommonHelper.MapPath(_themesBasePath);
-            _monitorFolders.Filter = "*";
-            _monitorFolders.NotifyFilter = NotifyFilters.DirectoryName;
-            _monitorFolders.IncludeSubdirectories = false;
-            _monitorFolders.Renamed += (s, e) => OnThemeFolderRenamed(e.Name, e.FullPath, e.OldName, e.OldFullPath);
-            _monitorFolders.Deleted += (s, e) => OnThemeFolderDeleted(e.Name, e.FullPath);
-        }
-
         public void StartMonitoring(bool force)
         {
-            var shouldStart = force || _enableMonitoring;
+            if (!(force || _enableMonitoring))
+            {
+                return;
+            }
 
-            if (shouldStart && !_monitorFiles.EnableRaisingEvents)
-                _monitorFiles.EnableRaisingEvents = true;
-            if (shouldStart && !_monitorFolders.EnableRaisingEvents)
-                _monitorFolders.EnableRaisingEvents = true;
+            lock (_monitorLock)
+            {
+                if (_monitor != null)
+                {
+                    return;
+                }
+
+                var vpp = _env.ThemesFolder.VirtualPathProvider;
+                _snapshot = TakeSnapshot();
+                _monitor = ChangeToken.OnChange(() => vpp.GetChangeToken(_themesBasePath), OnThemesFolderChanged);
+            }
         }
 
         public void StopMonitoring()
         {
-            if (_monitorFiles.EnableRaisingEvents)
-                _monitorFiles.EnableRaisingEvents = false;
-            if (_monitorFolders.EnableRaisingEvents)
-                _monitorFolders.EnableRaisingEvents = false;
+            lock (_monitorLock)
+            {
+                _monitor?.Dispose();
+                _monitor = null;
+                _snapshot = null;
+            }
         }
 
-        private bool ShouldThrottleEvent(EventThrottleKey key)
+        /// <summary>
+        /// Gets all theme folders (key ends with "/") and all files below them (key "{Theme}/{path}"),
+        /// each with its last write time.
+        /// </summary>
+        private Dictionary<string, DateTime> TakeSnapshot()
         {
-            Timer timer;
-            if (_eventQueue.TryGetValue(key, out timer))
+            var result = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            var root = new DirectoryInfo(CommonHelper.MapPath(_themesBasePath));
+            if (!root.Exists)
             {
-                // do nothing. The same event was published a tick ago.
-                return true;
+                return result;
             }
 
-            _eventQueue[key] = new Timer(RemoveFromEventQueue, key, 500, Timeout.Infinite);
-            return false;
+            foreach (var themeDir in root.EnumerateDirectories())
+            {
+                try
+                {
+                    result[themeDir.Name + "/"] = themeDir.LastWriteTimeUtc;
+
+                    foreach (var file in themeDir.EnumerateFiles("*", SearchOption.AllDirectories))
+                    {
+                        if (_fileFilterPattern.IsMatch(file.Extension))
+                        {
+                            result[Path.GetRelativePath(root.FullName, file.FullName).Replace('\\', '/')] = file.LastWriteTimeUtc;
+                        }
+                    }
+                }
+                catch (IOException)
+                {
+                    // The folder changed while we enumerated it: the next change notification catches up.
+                }
+            }
+
+            return result;
         }
 
-        private void RemoveFromEventQueue(object key)
+        /// <summary>
+        /// The change token only says that something below the themes folder changed. Compare the folder with
+        /// the previous snapshot to find out what changed, and raise the same events as before.
+        /// </summary>
+        private void OnThemesFolderChanged()
         {
-            Timer timer;
-            if (_eventQueue.TryRemove((EventThrottleKey)key, out timer))
+            lock (_monitorLock)
             {
-                timer.Dispose();
+                if (_monitor == null || _snapshot == null)
+                {
+                    return;
+                }
+
+                var previous = _snapshot;
+                var current = TakeSnapshot();
+                _snapshot = current;
+
+                var rootPath = CommonHelper.MapPath(_themesBasePath);
+                string FullPath(string key) => Path.Combine(rootPath, key.TrimEnd('/').Replace('/', Path.DirectorySeparatorChar));
+
+                var deletedFolders = previous.Keys.Where(x => x.EndsWith("/") && !current.ContainsKey(x)).ToList();
+                var createdFolders = current.Keys.Where(x => x.EndsWith("/") && !previous.ContainsKey(x)).ToList();
+
+                if (deletedFolders.Count == 1 && createdFolders.Count == 1)
+                {
+                    // One theme folder disappeared while another one appeared: the folder was renamed.
+                    var oldName = deletedFolders[0].TrimEnd('/');
+                    var newName = createdFolders[0].TrimEnd('/');
+                    OnThemeFolderRenamed(newName, FullPath(newName), oldName, FullPath(oldName));
+                }
+                else
+                {
+                    foreach (var folder in deletedFolders)
+                    {
+                        var name = folder.TrimEnd('/');
+                        OnThemeFolderDeleted(name, FullPath(name));
+                    }
+                }
+
+                foreach (var key in previous.Keys.Where(x => !x.EndsWith("/") && !current.ContainsKey(x)))
+                {
+                    OnThemeFileChanged(key, FullPath(key), ThemeFileChangeType.Deleted);
+                }
+
+                foreach (var entry in current.Where(x => !x.Key.EndsWith("/")))
+                {
+                    if (!previous.TryGetValue(entry.Key, out var lastWrite))
+                    {
+                        OnThemeFileChanged(entry.Key, FullPath(entry.Key), ThemeFileChangeType.Created);
+                    }
+                    else if (lastWrite != entry.Value)
+                    {
+                        OnThemeFileChanged(entry.Key, FullPath(entry.Key), ThemeFileChangeType.Modified);
+                    }
+                }
             }
         }
 
         private void OnThemeFileChanged(string name, string fullPath, ThemeFileChangeType changeType)
         {
-            // Enable event throttling by allowing the very same event to be published only all 500 ms.
-            var throttleKey = new EventThrottleKey(name, changeType);
-            if (ShouldThrottleEvent(throttleKey))
-            {
-                return;
-            }
-
-            if (!_fileFilterPattern.IsMatch(Path.GetExtension(name)))
-                return;
-
-            var idx = name.IndexOf('\\');
+            // name is relative to the themes folder, e.g. "Flex/Views/Shared/_Layout.cshtml"
+            var idx = name.IndexOf('/');
             if (idx < 0)
             {
                 // must be a subfolder of "~/Themes/"
@@ -354,7 +402,7 @@ namespace SmartStore.Core.Themes
             }
 
             var themeName = name.Substring(0, idx);
-            var relativePath = name.Substring(themeName.Length + 1).Replace('\\', '/');
+            var relativePath = name.Substring(themeName.Length + 1);
             var isConfigFile = relativePath.IsCaseInsensitiveEqual("theme.config");
 
             if (changeType == ThemeFileChangeType.Modified && !isConfigFile)
@@ -379,7 +427,7 @@ namespace SmartStore.Core.Themes
 
                 try
                 {
-                    // FS watcher in conjunction with some text editors fires change events twice and locks the file.
+                    // Some text editors lock the file while they save it.
                     // Let's wait max. 250ms till the lock is gone (hopefully).
                     var fi = new FileInfo(fullPath);
                     fi.WaitForUnlock(250);
@@ -503,31 +551,11 @@ namespace SmartStore.Core.Themes
         {
             if (disposing)
             {
-                if (_monitorFiles != null)
-                {
-                    _monitorFiles.EnableRaisingEvents = false;
-                    _monitorFiles.Dispose();
-                    _monitorFiles = null;
-                }
-
-                if (_monitorFolders != null)
-                {
-                    _monitorFolders.EnableRaisingEvents = false;
-                    _monitorFolders.Dispose();
-                    _monitorFolders = null;
-                }
+                StopMonitoring();
             }
         }
 
         #endregion
-
-        private class EventThrottleKey : Tuple<string, ThemeFileChangeType>
-        {
-            public EventThrottleKey(string name, ThemeFileChangeType changeType)
-                : base(name, changeType)
-            {
-            }
-        }
     }
 
 }

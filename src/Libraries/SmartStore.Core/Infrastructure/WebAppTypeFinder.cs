@@ -2,8 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Web;
-using System.Web.Hosting;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
 using SmartStore.Utilities;
@@ -28,26 +26,17 @@ namespace SmartStore.Core.Infrastructure
 
         /// <summary>
         /// Gets or sets wether assemblies in the bin folder of the web application should be explicitly checked for being loaded on application load. 
-        /// This is needed in situations where plugins need to be loaded into the AppDomain after the application has been reloaded.
+        /// When <c>true</c>, the assemblies of all loaded plugins are included, also when no type of theirs has been used yet.
         /// </summary>
         public bool EnsureBinFolderAssembliesLoaded { get; set; }
 
         /// <summary>
-        /// Gets a physical disk path of \Bin directory
+        /// Gets a physical disk path of the directory that contains the application assemblies
         /// </summary>
         /// <returns>The physical path. E.g. "c:\inetpub\wwwroot\bin"</returns>
         public virtual string GetBinDirectory()
         {
-            if (HostingEnvironment.IsHosted)
-            {
-                // Hosted
-                return HttpRuntime.BinDirectory;
-            }
-            else
-            {
-                // Not hosted. For example, run either in unit tests
-                return AppDomain.CurrentDomain.BaseDirectory;
-            }
+            return AppContext.BaseDirectory;
         }
 
         public override IEnumerable<Assembly> GetAssemblies(bool ignoreInactivePlugins = false)
@@ -70,41 +59,27 @@ namespace SmartStore.Core.Infrastructure
                 return allAssemblies.Where(x => PluginManager.IsActivePluginAssembly(x)).AsReadOnly();
             }
 
-            if (this.EnsureBinFolderAssembliesLoaded)
-            {
-                LoadPluginAssemblies();
-            }
-
             return base.GetAssemblies(false);
         }
 
         /// <summary>
-        /// Makes sure matching plugin assemblies are loaded into the app domain.
+        /// Adds the assemblies of all loaded plugins, including plugins that are not installed.
         /// </summary>
-        protected virtual void LoadPluginAssemblies()
+        protected override void AddCustomAssemblies(HashSet<string> addedAssemblyNames, HashSet<Assembly> assemblies)
         {
-            var alreadyLoadedAssemblyNames = new HashSet<string>(
-                AppDomain.CurrentDomain.GetAssemblies().Select(x => x.FullName),
-                StringComparer.OrdinalIgnoreCase);
+            base.AddCustomAssemblies(addedAssemblyNames, assemblies);
 
-            var pluginAssemblies = new HashSet<Assembly>(PluginManager.ReferencedPlugins.Select(x => x.Assembly.Assembly));
-
-            foreach (var assembly in pluginAssemblies)
+            if (!EnsureBinFolderAssembliesLoaded)
             {
-                try
-                {
-                    if (assembly == null)
-                        continue;
+                return;
+            }
 
-                    if (!alreadyLoadedAssemblyNames.Contains(assembly.FullName))
-                    {
-                        App.Load(assembly.FullName);
-                        Logger.DebugFormat("Loaded plugin assembly '{0}'", assembly.FullName);
-                    }
-                }
-                catch (Exception ex)
+            foreach (var assembly in PluginManager.PluginAssemblies)
+            {
+                if (addedAssemblyNames.Add(assembly.FullName))
                 {
-                    Logger.Error(ex);
+                    assemblies.Add(assembly);
+                    Logger.DebugFormat("Added plugin assembly '{0}'", assembly.FullName);
                 }
             }
         }

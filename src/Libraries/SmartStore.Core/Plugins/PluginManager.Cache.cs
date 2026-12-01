@@ -184,7 +184,7 @@ namespace SmartStore.Core.Plugins
             }
             catch { }
 
-            // If the file doesn't delete, then create the .delete file for it, hopefully the BuildManager will clean up next time
+            // If the file doesn't delete, then create the .delete file for it, so the next start cleans it up
             var newName = GetNewDeleteName(f);
 
             try
