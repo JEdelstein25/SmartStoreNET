@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Configuration;
 using System.Globalization;
 using System.Linq;
@@ -19,6 +20,23 @@ namespace SmartStore.Services.Tests.Configuration
             IRepository<Setting> settingRepository) :
             base(cacheManager, settingRepository)
         {
+        }
+
+        // The test host is the entry assembly on .NET, so ConfigurationManager.AppSettings would read
+        // testhost.dll.config. Read this assembly's own config (App.config) instead.
+        private static NameValueCollection AppSettings
+        {
+            get
+            {
+                var config = ConfigurationManager.OpenExeConfiguration(typeof(ConfigFileSettingService).Assembly.Location);
+                var result = new NameValueCollection();
+                foreach (KeyValueConfigurationElement setting in config.AppSettings.Settings)
+                {
+                    result.Add(setting.Key, setting.Value);
+                }
+
+                return result;
+            }
         }
 
         public override Setting GetSettingById(int settingId)
@@ -66,7 +84,7 @@ namespace SmartStore.Services.Tests.Configuration
 
         protected override ISettings LoadSettingCore(Type settingType, int storeId = 0)
         {
-            var appSettings = ConfigurationManager.AppSettings;
+            var appSettings = AppSettings;
             var result = Activator.CreateInstance(settingType);
 
             var properties = FastProperty.GetCandidateProperties(settingType)
@@ -90,7 +108,7 @@ namespace SmartStore.Services.Tests.Configuration
         public override IList<Setting> GetAllSettings()
         {
             var settings = new List<Setting>();
-            var appSettings = ConfigurationManager.AppSettings;
+            var appSettings = AppSettings;
             foreach (var setting in appSettings.AllKeys)
             {
                 settings.Add(new Setting

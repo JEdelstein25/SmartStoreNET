@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
+using Microsoft.AspNetCore.Http;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
@@ -33,7 +33,7 @@ namespace SmartStore.Services.Tests.Catalog
         IPriceCalculationService _priceCalcService;
         IDownloadService _downloadService;
         ICommonServices _services;
-        HttpRequestBase _httpRequestBase;
+        IHttpContextAccessor _httpContextAccessor;
         ITaxService _taxService;
         CatalogSettings _catalogSettings;
         TaxSettings _taxSettings;
@@ -44,35 +44,35 @@ namespace SmartStore.Services.Tests.Catalog
         public new void SetUp()
         {
             _store = new Store { Id = 1 };
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
-            _storeContext.Expect(x => x.CurrentStore).Return(_store);
+            _storeContext = new Mock<IStoreContext>().Object;
+            Mock.Get(_storeContext).Setup(x => x.CurrentStore).Returns(_store);
 
             _currency = new Currency { Id = 1 };
-            _workContext = MockRepository.GenerateMock<IWorkContext>();
-            _workContext.Expect(x => x.WorkingCurrency).Return(_currency);
+            _workContext = new Mock<IWorkContext>().Object;
+            Mock.Get(_workContext).Setup(x => x.WorkingCurrency).Returns(_currency);
 
-            _services = MockRepository.GenerateMock<ICommonServices>();
-            _services.Expect(x => x.StoreContext).Return(_storeContext);
-            _services.Expect(x => x.WorkContext).Return(_workContext);
+            _services = new Mock<ICommonServices>().Object;
+            Mock.Get(_services).Setup(x => x.StoreContext).Returns(_storeContext);
+            Mock.Get(_services).Setup(x => x.WorkContext).Returns(_workContext);
 
-            _discountService = MockRepository.GenerateMock<IDiscountService>();
+            _discountService = new Mock<IDiscountService>().Object;
 
-            _categoryService = MockRepository.GenerateMock<ICategoryService>();
-            _manufacturerService = MockRepository.GenerateMock<IManufacturerService>();
+            _categoryService = new Mock<ICategoryService>().Object;
+            _manufacturerService = new Mock<IManufacturerService>().Object;
 
-            _productAttributeParser = MockRepository.GenerateMock<IProductAttributeParser>();
-            _productService = MockRepository.GenerateMock<IProductService>();
-            _productAttributeService = MockRepository.GenerateMock<IProductAttributeService>();
+            _productAttributeParser = new Mock<IProductAttributeParser>().Object;
+            _productService = new Mock<IProductService>().Object;
+            _productAttributeService = new Mock<IProductAttributeService>().Object;
 
-            _downloadService = MockRepository.GenerateMock<IDownloadService>();
-            _httpRequestBase = MockRepository.GenerateMock<HttpRequestBase>();
-            _taxService = MockRepository.GenerateMock<ITaxService>();
+            _downloadService = new Mock<IDownloadService>().Object;
+            _httpContextAccessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext() };
+            _taxService = new Mock<ITaxService>().Object;
 
             _catalogSettings = new CatalogSettings();
             _taxSettings = new TaxSettings();
 
             _priceCalcService = new PriceCalculationService(_discountService, _categoryService, _manufacturerService, _productAttributeParser, _productService,
-                _catalogSettings, _productAttributeService, _downloadService, _services, _httpRequestBase, _taxService, _taxSettings);
+                _catalogSettings, _productAttributeService, _downloadService, _services, _httpContextAccessor, _taxService, _taxSettings);
         }
 
         [Test]
@@ -273,9 +273,9 @@ namespace SmartStore.Services.Tests.Catalog
             product.AppliedDiscounts.Add(discount1);
             //set HasDiscountsApplied property
             product.HasDiscountsApplied = true;
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             _priceCalcService.GetFinalPrice(product, customer, 0, true, 1).ShouldEqual(9.34M);
         }
@@ -295,8 +295,8 @@ namespace SmartStore.Services.Tests.Catalog
                 Published = true,
             };
 
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             //customer
             Customer customer = null;
@@ -334,8 +334,8 @@ namespace SmartStore.Services.Tests.Catalog
 
             product.MergeWithCombination(combination);
 
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             _priceCalcService.GetFinalPrice(product, null, 0, true, 1).ShouldEqual(18.90M);
         }
@@ -368,9 +368,9 @@ namespace SmartStore.Services.Tests.Catalog
             product.AppliedDiscounts.Add(discount1);
             //set HasDiscountsApplied property
             product.HasDiscountsApplied = true;
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Return(new List<Discount>());
-            _discountService.Expect(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Return(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToCategories)).Returns(new List<Discount>());
+            Mock.Get(_discountService).Setup(ds => ds.GetAllDiscounts(DiscountType.AssignedToManufacturers)).Returns(new List<Discount>());
 
             var discount2 = new Discount()
             {
@@ -382,7 +382,7 @@ namespace SmartStore.Services.Tests.Catalog
             };
             discount2.AppliedToProducts.Add(product);
             product.AppliedDiscounts.Add(discount2);
-            _discountService.Expect(ds => ds.IsDiscountValid(discount2, customer)).Return(true);
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount2, customer)).Returns(true);
 
             var discount3 = new Discount()
             {
@@ -397,7 +397,7 @@ namespace SmartStore.Services.Tests.Catalog
             discount3.AppliedToProducts.Add(product);
             product.AppliedDiscounts.Add(discount3);
             //discount is not valid
-            _discountService.Expect(ds => ds.IsDiscountValid(discount3, customer)).Return(false);
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount3, customer)).Returns(false);
 
 
             Discount appliedDiscount;
@@ -432,7 +432,7 @@ namespace SmartStore.Services.Tests.Catalog
             };
             discount1.AppliedToProducts.Add(product);
             product.AppliedDiscounts.Add(discount1);
-            _discountService.Expect(ds => ds.IsDiscountValid(discount1, customer)).Return(true);
+            Mock.Get(_discountService).Setup(ds => ds.IsDiscountValid(discount1, customer)).Returns(true);
 
             Discount appliedDiscount;
             _priceCalcService.GetDiscountAmount(product, customer, 0, 1, out appliedDiscount).ShouldEqual(0);

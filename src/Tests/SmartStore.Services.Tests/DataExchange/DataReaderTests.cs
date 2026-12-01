@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Services.DataExchange.Csv;
 using SmartStore.Services.DataExchange.Excel;
 using SmartStore.Services.DataExchange.Import;
@@ -64,23 +65,23 @@ namespace SmartStore.Services.Tests.DataExchange
 
         private void VerifyDataTable(IDataTable table)
         {
-            Assert.AreEqual(12, table.Columns.Count, "Columns Count");
-            Assert.AreEqual(10, table.Rows.Count, "Rows Count");
+            ClassicAssert.AreEqual(12, table.Columns.Count, "Columns Count");
+            ClassicAssert.AreEqual(10, table.Rows.Count, "Rows Count");
 
             var cols = table.Columns;
 
-            Assert.AreEqual("Id", cols[0].Name);
-            Assert.AreEqual("Sku", cols[1].Name);
-            Assert.AreEqual("Name", cols[2].Name);
-            Assert.AreEqual("Description", cols[3].Name);
-            Assert.AreEqual("Bool", cols[4].Name);
-            Assert.AreEqual("Date", cols[5].Name);
-            Assert.AreEqual("OADate", cols[6].Name);
-            Assert.AreEqual("UnixDate", cols[7].Name);
-            Assert.AreEqual("Int", cols[8].Name);
-            Assert.AreEqual("Double", cols[9].Name);
-            Assert.AreEqual("Guid", cols[10].Name);
-            Assert.AreEqual("IntList", cols[11].Name);
+            ClassicAssert.AreEqual("Id", cols[0].Name);
+            ClassicAssert.AreEqual("Sku", cols[1].Name);
+            ClassicAssert.AreEqual("Name", cols[2].Name);
+            ClassicAssert.AreEqual("Description", cols[3].Name);
+            ClassicAssert.AreEqual("Bool", cols[4].Name);
+            ClassicAssert.AreEqual("Date", cols[5].Name);
+            ClassicAssert.AreEqual("OADate", cols[6].Name);
+            ClassicAssert.AreEqual("UnixDate", cols[7].Name);
+            ClassicAssert.AreEqual("Int", cols[8].Name);
+            ClassicAssert.AreEqual("Double", cols[9].Name);
+            ClassicAssert.AreEqual("Guid", cols[10].Name);
+            ClassicAssert.AreEqual("IntList", cols[11].Name);
 
             var rows = table.Rows;
 

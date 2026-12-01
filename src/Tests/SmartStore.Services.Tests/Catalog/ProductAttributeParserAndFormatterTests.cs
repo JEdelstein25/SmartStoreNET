@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -148,35 +148,35 @@ namespace SmartStore.Services.Tests.Catalog
 
             #endregion
 
-            _productAttributeRepo = MockRepository.GenerateMock<IRepository<ProductAttribute>>();
-            _productAttributeRepo.Expect(x => x.Table).Return(new List<ProductAttribute> { pa1, pa2, pa3 }.AsQueryable());
-            _productAttributeRepo.Expect(x => x.GetById(pa1.Id)).Return(pa1);
-            _productAttributeRepo.Expect(x => x.GetById(pa2.Id)).Return(pa2);
-            _productAttributeRepo.Expect(x => x.GetById(pa3.Id)).Return(pa3);
+            _productAttributeRepo = new Mock<IRepository<ProductAttribute>>().Object;
+            Mock.Get(_productAttributeRepo).Setup(x => x.Table).Returns(new List<ProductAttribute> { pa1, pa2, pa3 }.AsQueryable());
+            Mock.Get(_productAttributeRepo).Setup(x => x.GetById(pa1.Id)).Returns(pa1);
+            Mock.Get(_productAttributeRepo).Setup(x => x.GetById(pa2.Id)).Returns(pa2);
+            Mock.Get(_productAttributeRepo).Setup(x => x.GetById(pa3.Id)).Returns(pa3);
 
-            _productAttributeOptionRepo = MockRepository.GenerateMock<IRepository<ProductAttributeOption>>();
-            _productAttributeOptionsSetRepo = MockRepository.GenerateMock<IRepository<ProductAttributeOptionsSet>>();
+            _productAttributeOptionRepo = new Mock<IRepository<ProductAttributeOption>>().Object;
+            _productAttributeOptionsSetRepo = new Mock<IRepository<ProductAttributeOptionsSet>>().Object;
 
-            _productVariantAttributeRepo = MockRepository.GenerateMock<IRepository<ProductVariantAttribute>>();
-            _productVariantAttributeRepo.Expect(x => x.Table).Return(new List<ProductVariantAttribute> { pva1_1, pva2_1, pva3_1 }.AsQueryable());
-            _productVariantAttributeRepo.Expect(x => x.GetById(pva1_1.Id)).Return(pva1_1);
-            _productVariantAttributeRepo.Expect(x => x.GetById(pva2_1.Id)).Return(pva2_1);
-            _productVariantAttributeRepo.Expect(x => x.GetById(pva3_1.Id)).Return(pva3_1);
+            _productVariantAttributeRepo = new Mock<IRepository<ProductVariantAttribute>>().Object;
+            Mock.Get(_productVariantAttributeRepo).Setup(x => x.Table).Returns(new List<ProductVariantAttribute> { pva1_1, pva2_1, pva3_1 }.AsQueryable());
+            Mock.Get(_productVariantAttributeRepo).Setup(x => x.GetById(pva1_1.Id)).Returns(pva1_1);
+            Mock.Get(_productVariantAttributeRepo).Setup(x => x.GetById(pva2_1.Id)).Returns(pva2_1);
+            Mock.Get(_productVariantAttributeRepo).Setup(x => x.GetById(pva3_1.Id)).Returns(pva3_1);
 
-            _productVariantAttributeCombinationRepo = MockRepository.GenerateMock<IRepository<ProductVariantAttributeCombination>>();
-            _productVariantAttributeCombinationRepo.Expect(x => x.Table).Return(new List<ProductVariantAttributeCombination>().AsQueryable());
+            _productVariantAttributeCombinationRepo = new Mock<IRepository<ProductVariantAttributeCombination>>().Object;
+            Mock.Get(_productVariantAttributeCombinationRepo).Setup(x => x.Table).Returns(new List<ProductVariantAttributeCombination>().AsQueryable());
 
-            _productVariantAttributeValueRepo = MockRepository.GenerateMock<IRepository<ProductVariantAttributeValue>>();
-            _productVariantAttributeValueRepo.Expect(x => x.Table).Return(new List<ProductVariantAttributeValue> { pvav1_1, pvav1_2, pvav2_1, pvav2_2 }.AsQueryable());
-            _productVariantAttributeValueRepo.Expect(x => x.GetById(pvav1_1.Id)).Return(pvav1_1);
-            _productVariantAttributeValueRepo.Expect(x => x.GetById(pvav1_2.Id)).Return(pvav1_2);
-            _productVariantAttributeValueRepo.Expect(x => x.GetById(pvav2_1.Id)).Return(pvav2_1);
-            _productVariantAttributeValueRepo.Expect(x => x.GetById(pvav2_2.Id)).Return(pvav2_2);
+            _productVariantAttributeValueRepo = new Mock<IRepository<ProductVariantAttributeValue>>().Object;
+            Mock.Get(_productVariantAttributeValueRepo).Setup(x => x.Table).Returns(new List<ProductVariantAttributeValue> { pvav1_1, pvav1_2, pvav2_1, pvav2_2 }.AsQueryable());
+            Mock.Get(_productVariantAttributeValueRepo).Setup(x => x.GetById(pvav1_1.Id)).Returns(pvav1_1);
+            Mock.Get(_productVariantAttributeValueRepo).Setup(x => x.GetById(pvav1_2.Id)).Returns(pvav1_2);
+            Mock.Get(_productVariantAttributeValueRepo).Setup(x => x.GetById(pvav2_1.Id)).Returns(pvav2_1);
+            Mock.Get(_productVariantAttributeValueRepo).Setup(x => x.GetById(pvav2_2.Id)).Returns(pvav2_2);
 
-            _productBundleItemAttributeFilter = MockRepository.GenerateMock<IRepository<ProductBundleItemAttributeFilter>>();
-            _localizedEntityService = MockRepository.GenerateMock<ILocalizedEntityService>();
+            _productBundleItemAttributeFilter = new Mock<IRepository<ProductBundleItemAttributeFilter>>().Object;
+            _localizedEntityService = new Mock<ILocalizedEntityService>().Object;
 
-            _performanceSettings = MockRepository.GenerateMock<PerformanceSettings>();
+            _performanceSettings = new Mock<PerformanceSettings>().Object;
 
             _productAttributeService = new ProductAttributeService(
                 NullRequestCache.Instance,
@@ -193,21 +193,21 @@ namespace SmartStore.Services.Tests.Catalog
                 NullRequestCache.Instance, NullCache.Instance, _performanceSettings);
 
             var workingLanguage = new Language();
-            _workContext = MockRepository.GenerateMock<IWorkContext>();
-            _workContext.Expect(x => x.WorkingLanguage).Return(workingLanguage);
-            _currencyService = MockRepository.GenerateMock<ICurrencyService>();
-            _localizationService = MockRepository.GenerateMock<ILocalizationService>();
-            _localizationService.Expect(x => x.GetResource("GiftCardAttribute.For.Virtual")).Return("For: {0} <{1}>");
-            _localizationService.Expect(x => x.GetResource("GiftCardAttribute.From.Virtual")).Return("From: {0} <{1}>");
-            _localizationService.Expect(x => x.GetResource("GiftCardAttribute.For.Physical")).Return("For: {0}");
-            _localizationService.Expect(x => x.GetResource("GiftCardAttribute.From.Physical")).Return("From: {0}");
-            _taxService = MockRepository.GenerateMock<ITaxService>();
-            _priceFormatter = MockRepository.GenerateMock<IPriceFormatter>();
-            _downloadService = MockRepository.GenerateMock<IDownloadService>();
-            _webHelper = MockRepository.GenerateMock<IWebHelper>();
-            _priceCalculationService = MockRepository.GenerateMock<IPriceCalculationService>();
-            _shoppingCartSettings = MockRepository.GenerateMock<ShoppingCartSettings>();
-            _catalogSettings = MockRepository.GenerateMock<CatalogSettings>();
+            _workContext = new Mock<IWorkContext>().Object;
+            Mock.Get(_workContext).Setup(x => x.WorkingLanguage).Returns(workingLanguage);
+            _currencyService = new Mock<ICurrencyService>().Object;
+            _localizationService = new Mock<ILocalizationService>().Object;
+            Mock.Get(_localizationService).Setup(x => x.GetResource("GiftCardAttribute.For.Virtual")).Returns("For: {0} <{1}>");
+            Mock.Get(_localizationService).Setup(x => x.GetResource("GiftCardAttribute.From.Virtual")).Returns("From: {0} <{1}>");
+            Mock.Get(_localizationService).Setup(x => x.GetResource("GiftCardAttribute.For.Physical")).Returns("For: {0}");
+            Mock.Get(_localizationService).Setup(x => x.GetResource("GiftCardAttribute.From.Physical")).Returns("From: {0}");
+            _taxService = new Mock<ITaxService>().Object;
+            _priceFormatter = new Mock<IPriceFormatter>().Object;
+            _downloadService = new Mock<IDownloadService>().Object;
+            _webHelper = new Mock<IWebHelper>().Object;
+            _priceCalculationService = new Mock<IPriceCalculationService>().Object;
+            _shoppingCartSettings = new Mock<ShoppingCartSettings>().Object;
+            _catalogSettings = new Mock<CatalogSettings>().Object;
 
             _productAttributeFormatter = new ProductAttributeFormatter(_workContext,
                 _productAttributeService,

@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using NUnit.Framework.Legacy;
+using Moq;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Directory;
@@ -35,37 +36,36 @@ namespace SmartStore.Services.Tests.Search
 
         private void InitMocks(CatalogSearchQuery query, IEnumerable<Product> products, IEnumerable<LocalizedProperty> localized)
         {
-            _productRepository.Expect(x => x.Table).Return(products.AsQueryable());
-            _productRepository.Expect(x => x.TableUntracked).Return(products.AsQueryable());
+            Mock.Get(_productRepository).Setup(x => x.Table).Returns(products.AsQueryable());
+            Mock.Get(_productRepository).Setup(x => x.TableUntracked).Returns(products.AsQueryable());
 
-            _localizedPropertyRepository.Expect(x => x.Table).Return((localized ?? new List<LocalizedProperty>()).AsQueryable());
-            _localizedPropertyRepository.Expect(x => x.TableUntracked).Return((localized ?? new List<LocalizedProperty>()).AsQueryable());
+            Mock.Get(_localizedPropertyRepository).Setup(x => x.Table).Returns((localized ?? new List<LocalizedProperty>()).AsQueryable());
+            Mock.Get(_localizedPropertyRepository).Setup(x => x.TableUntracked).Returns((localized ?? new List<LocalizedProperty>()).AsQueryable());
 
             var storeMappings = new List<StoreMapping>
             {
                 new StoreMapping { Id = 1, StoreId = 3, EntityName = "Product", EntityId = 99 }
             };
 
-            _storeMappingRepository.Expect(x => x.Table).Return(storeMappings.AsQueryable());
-            _storeMappingRepository.Expect(x => x.TableUntracked).Return(storeMappings.AsQueryable());
+            Mock.Get(_storeMappingRepository).Setup(x => x.Table).Returns(storeMappings.AsQueryable());
+            Mock.Get(_storeMappingRepository).Setup(x => x.TableUntracked).Returns(storeMappings.AsQueryable());
 
             var aclRecords = new List<AclRecord>
             {
                 new AclRecord { Id = 1, CustomerRoleId = 3, EntityName = "Product", EntityId = 99 }
             };
 
-            _aclRepository.Expect(x => x.Table).Return(aclRecords.AsQueryable());
-            _aclRepository.Expect(x => x.TableUntracked).Return(aclRecords.AsQueryable());
+            Mock.Get(_aclRepository).Setup(x => x.Table).Returns(aclRecords.AsQueryable());
+            Mock.Get(_aclRepository).Setup(x => x.TableUntracked).Returns(aclRecords.AsQueryable());
 
-            _productService
-                .Expect(x => x.GetProductsByIds(Arg<int[]>.Is.Anything, Arg<ProductLoadFlags>.Is.Anything))
-                .WhenCalled(x =>
+            Mock.Get(_productService)
+                .Setup(x => x.GetProductsByIds(It.IsAny<int[]>(), It.IsAny<ProductLoadFlags>()))
+                .Returns((int[] ids, ProductLoadFlags flags) =>
                 {
-                    var ids = (int[])x.Arguments[0];
                     //string.Join(", ", ids).Dump();
                     var entities = products.Where(y => ids.Contains(y.Id)).ToList();
 
-                    x.ReturnValue = (
+                    return (
                         from i in ids
                         join p in entities on i equals p.Id
                         select p).ToList();
@@ -84,20 +84,20 @@ namespace SmartStore.Services.Tests.Search
         [SetUp]
         public virtual void Setup()
         {
-            _eventPublisher = MockRepository.GenerateMock<IEventPublisher>();
-            _eventPublisher.Expect(x => x.Publish(Arg<object>.Is.Anything));
+            _eventPublisher = new Mock<IEventPublisher>().Object;
+            Mock.Get(_eventPublisher).Setup(x => x.Publish(It.IsAny<object>()));
 
-            _services = MockRepository.GenerateMock<ICommonServices>();
-            _services.Expect(x => x.EventPublisher).Return(_eventPublisher);
+            _services = new Mock<ICommonServices>().Object;
+            Mock.Get(_services).Setup(x => x.EventPublisher).Returns(_eventPublisher);
 
-            _productService = MockRepository.GenerateMock<IProductService>();
-            _productRepository = MockRepository.GenerateMock<IRepository<Product>>();
-            _localizedPropertyRepository = MockRepository.GenerateMock<IRepository<LocalizedProperty>>();
-            _storeMappingRepository = MockRepository.GenerateMock<IRepository<StoreMapping>>();
-            _aclRepository = MockRepository.GenerateMock<IRepository<AclRecord>>();
-            _deliveryTimeService = MockRepository.GenerateMock<IDeliveryTimeService>();
-            _manufacturerService = MockRepository.GenerateMock<IManufacturerService>();
-            _categoryService = MockRepository.GenerateMock<ICategoryService>();
+            _productService = new Mock<IProductService>().Object;
+            _productRepository = new Mock<IRepository<Product>>().Object;
+            _localizedPropertyRepository = new Mock<IRepository<LocalizedProperty>>().Object;
+            _storeMappingRepository = new Mock<IRepository<StoreMapping>>().Object;
+            _aclRepository = new Mock<IRepository<AclRecord>>().Object;
+            _deliveryTimeService = new Mock<IDeliveryTimeService>().Object;
+            _manufacturerService = new Mock<IManufacturerService>().Object;
+            _categoryService = new Mock<ICategoryService>().Object;
 
             _linqCatalogSearchService = new LinqCatalogSearchService(
                 _services,
@@ -334,7 +334,7 @@ namespace SmartStore.Services.Tests.Search
             Assert.That(result.Hits.Count, Is.EqualTo(3));
 
             result = Search(new CatalogSearchQuery().WithProductIds(98), products);
-            Assert.IsNull(result.Hits.FirstOrDefault());
+            ClassicAssert.IsNull(result.Hits.FirstOrDefault());
         }
 
         [Test]
@@ -480,7 +480,7 @@ namespace SmartStore.Services.Tests.Search
             Assert.That(result.Hits.Count(), Is.EqualTo(3));
 
             result = Search(new CatalogSearchQuery().WithProductTagIds(22), products);
-            Assert.IsNull(result.Hits.FirstOrDefault());
+            ClassicAssert.IsNull(result.Hits.FirstOrDefault());
         }
 
         [Test]

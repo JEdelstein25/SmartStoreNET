@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -66,11 +66,11 @@ namespace SmartStore.Services.Tests.Catalog
                 UpdatedOnUtc = DateTime.UtcNow
             };
 
-            _currencyRepo = MockRepository.GenerateMock<IRepository<Currency>>();
-            _currencyRepo.Expect(x => x.Table).Return(new List<Currency>() { currency1, currency2 }.AsQueryable());
+            _currencyRepo = new Mock<IRepository<Currency>>().Object;
+            Mock.Get(_currencyRepo).Setup(x => x.Table).Returns(new List<Currency>() { currency1, currency2 }.AsQueryable());
 
-            _storeMappingService = MockRepository.GenerateMock<IStoreMappingService>();
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
+            _storeMappingService = new Mock<IStoreMappingService>().Object;
+            _storeContext = new Mock<IStoreContext>().Object;
 
             var pluginFinder = PluginFinder.Current;
             _currencyService = new CurrencyService(_currencyRepo, _storeMappingService,
@@ -78,9 +78,9 @@ namespace SmartStore.Services.Tests.Catalog
 
             _taxSettings = new TaxSettings();
 
-            _localizationService = MockRepository.GenerateMock<ILocalizationService>();
-            _localizationService.Expect(x => x.GetResource("Products.InclTaxSuffix", 1, false)).Return("{0} incl tax");
-            _localizationService.Expect(x => x.GetResource("Products.ExclTaxSuffix", 1, false)).Return("{0} excl tax");
+            _localizationService = new Mock<ILocalizationService>().Object;
+            Mock.Get(_localizationService).Setup(x => x.GetResource("Products.InclTaxSuffix", 1, false)).Returns("{0} incl tax");
+            Mock.Get(_localizationService).Setup(x => x.GetResource("Products.ExclTaxSuffix", 1, false)).Returns("{0} excl tax");
 
             _priceFormatter = new PriceFormatter(_workContext, _currencyService, _localizationService, _taxSettings);
         }

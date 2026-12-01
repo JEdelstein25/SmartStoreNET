@@ -51,8 +51,13 @@ namespace SmartStore.Services.Tests.Security
 
             decrypted.ShouldEqual(test);
 
-            encrypted = "zY0jkmIwNfU=";
+            // Produced by the legacy .NET Framework EncryptionService from the same value and key
+            // (the former fixture "zY0jkmIwNfU=" was never valid ciphertext for this key), so data
+            // encrypted by legacy shops must still decrypt.
+            encrypted = "YOyCaXnKo1WIu0d3iZJPOXVPOurfueawjIw+IP70PPiQXue5ZZIm5Q==";
             decrypted = _encryptionService.DecryptText(encrypted);
+
+            decrypted.ShouldEqual(test);
         }
     }
 }

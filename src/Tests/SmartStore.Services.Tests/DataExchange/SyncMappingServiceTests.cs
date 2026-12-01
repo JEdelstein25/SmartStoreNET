@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using NUnit.Framework;
+using NUnit.Framework.Legacy;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.DataExchange;
@@ -97,7 +98,7 @@ namespace SmartStore.Services.Tests.DataExchange
             var product = new Product { Id = 5 };
 
             var mapping = _service.GetSyncMappingByEntity(product, "App2");
-            Assert.NotNull(mapping);
+            ClassicAssert.NotNull(mapping);
             mapping.EntityName.ShouldEqual("Product");
             mapping.EntityId.ShouldEqual(5);
             mapping.SourceKey.ShouldEqual("e5");
@@ -107,7 +108,7 @@ namespace SmartStore.Services.Tests.DataExchange
         public void Can_load_mapping_by_source()
         {
             var mapping = _service.GetSyncMappingBySource("e3", "Order", "App1");
-            Assert.NotNull(mapping);
+            ClassicAssert.NotNull(mapping);
             mapping.EntityName.ShouldEqual("Order");
             mapping.ContextName.ShouldEqual("App1");
             mapping.EntityId.ShouldEqual(3);

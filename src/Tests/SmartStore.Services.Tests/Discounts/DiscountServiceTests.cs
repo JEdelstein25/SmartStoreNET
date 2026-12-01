@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
-using Rhino.Mocks;
+using Moq;
 using SmartStore.Core;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
@@ -29,7 +29,7 @@ namespace SmartStore.Services.Tests.Discounts
         [SetUp]
         public new void SetUp()
         {
-            _discountRepo = MockRepository.GenerateMock<IRepository<Discount>>();
+            _discountRepo = new Mock<IRepository<Discount>>().Object;
             var discount1 = new Discount
             {
                 Id = 1,
@@ -55,18 +55,18 @@ namespace SmartStore.Services.Tests.Discounts
                 LimitationTimes = 3,
             };
 
-            _discountRepo.Expect(x => x.Table).Return(new List<Discount> { discount1, discount2 }.AsQueryable());
+            Mock.Get(_discountRepo).Setup(x => x.Table).Returns(new List<Discount> { discount1, discount2 }.AsQueryable());
 
-            _storeContext = MockRepository.GenerateMock<IStoreContext>();
-            _storeContext.Expect(x => x.CurrentStore).Return(new Store
+            _storeContext = new Mock<IStoreContext>().Object;
+            Mock.Get(_storeContext).Setup(x => x.CurrentStore).Returns(new Store
             {
                 Id = 1,
                 Name = "MyStore"
             });
 
-            _discountUsageHistoryRepo = MockRepository.GenerateMock<IRepository<DiscountUsageHistory>>();
-            _genericAttributeService = MockRepository.GenerateMock<IGenericAttributeService>();
-            _cartRuleProvider = MockRepository.GenerateMock<ICartRuleProvider>();
+            _discountUsageHistoryRepo = new Mock<IRepository<DiscountUsageHistory>>().Object;
+            _genericAttributeService = new Mock<IGenericAttributeService>().Object;
+            _cartRuleProvider = new Mock<ICartRuleProvider>().Object;
 
             _discountService = new DiscountService(NullRequestCache.Instance, _discountRepo, _discountUsageHistoryRepo, _storeContext, _genericAttributeService, _cartRuleProvider);
         }
@@ -104,10 +104,10 @@ namespace SmartStore.Services.Tests.Discounts
                 LastActivityDateUtc = new DateTime(2010, 01, 02)
             };
 
-            _genericAttributeService.Expect(x => x.GetAttribute<string>(nameof(Customer), customer.Id, SystemCustomerAttributeNames.DiscountCouponCode, 0))
-                .Return("CouponCode 1");
+            Mock.Get(_genericAttributeService).Setup(x => x.GetAttribute<string>(nameof(Customer), customer.Id, SystemCustomerAttributeNames.DiscountCouponCode, 0))
+                .Returns("CouponCode 1");
 
-            _cartRuleProvider.Expect(x => x.RuleMatches(discount)).Return(true);
+            Mock.Get(_cartRuleProvider).Setup(x => x.RuleMatches(discount)).Returns(true);
 
             var result1 = _discountService.IsDiscountValid(discount, customer);
             result1.ShouldEqual(true);
@@ -138,8 +138,8 @@ namespace SmartStore.Services.Tests.Discounts
                 LastActivityDateUtc = new DateTime(2010, 01, 02)
             };
 
-            _genericAttributeService.Expect(x => x.GetAttribute<string>(nameof(Customer), customer.Id, SystemCustomerAttributeNames.DiscountCouponCode, 0))
-                .Return("CouponCode 2");
+            Mock.Get(_genericAttributeService).Setup(x => x.GetAttribute<string>(nameof(Customer), customer.Id, SystemCustomerAttributeNames.DiscountCouponCode, 0))
+                .Returns("CouponCode 2");
 
             var result2 = _discountService.IsDiscountValid(discount, customer);
             result2.ShouldEqual(false);
@@ -184,7 +184,7 @@ namespace SmartStore.Services.Tests.Discounts
                 DiscountLimitation = DiscountLimitationType.Unlimited,
             };
 
-            _cartRuleProvider.Expect(x => x.RuleMatches(discount1)).Return(true);
+            Mock.Get(_cartRuleProvider).Setup(x => x.RuleMatches(discount1)).Returns(true);
 
             var result1 = _discountService.IsDiscountValid(discount1, customer);
             result1.ShouldEqual(true);

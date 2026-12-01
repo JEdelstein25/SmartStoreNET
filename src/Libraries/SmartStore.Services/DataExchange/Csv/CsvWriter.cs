@@ -175,7 +175,10 @@ namespace SmartStore.Services.DataExchange.Csv
             }
 
             var row = string.Join(Configuration.Delimiter.ToString(), fields);
-            _writer.WriteLine(row);
+
+            // CRLF on every platform, as RFC 4180 and the Windows-only legacy app wrote it.
+            _writer.Write(row);
+            _writer.Write("\r\n");
         }
 
         protected override void OnDispose(bool disposing)
