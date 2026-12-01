@@ -6,6 +6,7 @@ using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -17,6 +18,10 @@ namespace SmartStore.Web.Framework.Filters
                 return;
 
             if (filterContext?.HttpContext?.Request == null)
+                return;
+
+            // Don't apply filter to child methods.
+            if (filterContext.IsChildAction())
                 return;
 
             // Only GET requests.

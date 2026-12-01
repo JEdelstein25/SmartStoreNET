@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SmartStore.Web.Framework.Localization;
+using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.Web.Framework.Controllers
 {
@@ -31,7 +32,7 @@ namespace SmartStore.Web.Framework.Controllers
     /// </summary>
     public static class ChildActionExtensions
     {
-        private const string ParentViewContextKey = "ParentActionViewContext";
+        internal const string ParentViewContextKey = "ParentActionViewContext";
         private const string CaptureKey = "SmartStore.ChildActionCapture";
 
         /// <summary>
@@ -203,6 +204,10 @@ namespace SmartStore.Web.Framework.Controllers
                     return HtmlString.Empty;
                 case ContentResult content:
                     return new HtmlString(content.Content);
+                // Redirects the whole response from within the child and renders nothing, as MVC 5 did (Response.Redirect).
+                case PermissiveRedirectResult redirect:
+                    await redirect.ExecuteResultAsync(actionContext);
+                    return HtmlString.Empty;
                 case PartialViewResult partialView:
                     return await RenderViewAsync(actionContext, partialView.ViewName, partialView.ViewEngine, false, partialView.ViewData, partialView.TempData, parent);
                 case ViewResult view:

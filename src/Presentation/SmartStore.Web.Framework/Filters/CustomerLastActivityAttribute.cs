@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Data;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -16,6 +17,9 @@ namespace SmartStore.Web.Framework.Filters
                 return;
 
             if (filterContext?.HttpContext?.Request == null)
+                return;
+
+            if (filterContext.IsChildAction())
                 return;
 
             if (!HttpMethods.IsGet(filterContext.HttpContext.Request.Method))

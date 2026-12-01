@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Core.Security;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Filters
 {
@@ -31,6 +32,10 @@ namespace SmartStore.Web.Framework.Filters
 
             var request = filterContext.HttpContext.Request;
             if (request == null)
+                return;
+
+            // Don't apply filter to child methods.
+            if (filterContext.IsChildAction())
                 return;
 
             var actionDescriptor = filterContext.ActionDescriptor as ControllerActionDescriptor;

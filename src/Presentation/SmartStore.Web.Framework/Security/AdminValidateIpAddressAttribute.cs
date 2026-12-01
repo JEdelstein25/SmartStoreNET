@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Security;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Security
 {
@@ -19,6 +20,10 @@ namespace SmartStore.Web.Framework.Security
         {
             var httpContext = filterContext?.HttpContext;
             if (httpContext == null)
+                return;
+
+            // don't apply filter to child methods
+            if (filterContext.IsChildAction())
                 return;
 
             // Prevent lockout
