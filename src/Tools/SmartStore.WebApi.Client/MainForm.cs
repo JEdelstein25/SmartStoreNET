@@ -161,7 +161,11 @@ namespace SmartStore.WebApi.Client
             var webRequest = apiConsumer.StartRequest(context, cboContent.Text, multiPartData, out requestContent);
             txtRequest.Text = requestContent.ToString();
 
-            var result = apiConsumer.ProcessResponse(webRequest, response, folderBrowserDialog1);
+            var result = apiConsumer.ProcessResponse(webRequest, response, () =>
+            {
+                folderBrowserDialog1.Description = "Please select a folder to save the file return by Web API.";
+                return folderBrowserDialog1.ShowDialog() == DialogResult.OK ? folderBrowserDialog1.SelectedPath : null;
+            });
 
             lblResponse.Text = "Response: " + response.Status;
             sb.Append(response.Headers);

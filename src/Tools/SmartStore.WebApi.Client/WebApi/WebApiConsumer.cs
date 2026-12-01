@@ -2,10 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
+using System.Net.Http;
 using System.Text;
-using System.Web;
-using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
 using SmartStore.WebApi.Client.Models;
 
@@ -16,12 +14,35 @@ namespace SmartStore.WebApi.Client
         public static string XmlAcceptType => "application/atom+xml,application/xml";
         public static string JsonAcceptType => "application/json";
 
-        private void SetTimeout(HttpWebRequest webRequest)
+        private static readonly HttpClient _httpClient = new HttpClient
         {
 #if DEBUG
             // Just for debugging.
-            webRequest.Timeout = 1000 * 60 * 5;
+            Timeout = TimeSpan.FromMinutes(5)
 #endif
+        };
+
+        // What System.Web.MimeMapping returned for the file types the upload dialog offers. Other types are sent as application/octet-stream.
+        private static readonly Dictionary<string, string> _mimeTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [".bmp"] = "image/bmp",
+            [".gif"] = "image/gif",
+            [".jfif"] = "image/pjpeg",
+            [".jpe"] = "image/jpeg",
+            [".jpeg"] = "image/jpeg",
+            [".jpg"] = "image/jpeg",
+            [".pdf"] = "application/pdf",
+            [".png"] = "image/png",
+            [".tif"] = "image/tiff",
+            [".tiff"] = "image/tiff",
+            [".txt"] = "text/plain",
+            [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            [".zip"] = "application/x-zip-compressed"
+        };
+
+        private static string GetMimeType(string fileName)
+        {
+            return _mimeTypes.TryGetValue(Path.GetExtension(fileName), out var mimeType) ? mimeType : "application/octet-stream";
         }
 
         private void WriteToStream(MemoryStream stream, StringBuilder requestContent, string data)
@@ -88,50 +109,45 @@ namespace SmartStore.WebApi.Client
             }
         }
 
-        private void GetResponse(HttpWebResponse webResponse, WebApiConsumerResponse response, FolderBrowserDialog dialog)
+        private void GetResponse(HttpResponseMessage webResponse, WebApiConsumerResponse response, Func<string> selectSaveFolder)
         {
-            if (webResponse == null)
-            {
-                return;
-            }
+            var contentHeaders = webResponse.Content.Headers;
 
-            response.Status = string.Format("{0} {1}", (int)webResponse.StatusCode, webResponse.StatusDescription);
-            response.Headers = webResponse.Headers.ToString();
-            response.ContentType = webResponse.ContentType;
-            response.ContentLength = webResponse.ContentLength;
+            response.Status = string.Format("{0} {1}", (int)webResponse.StatusCode, webResponse.ReasonPhrase);
+            response.Headers = webResponse.Headers.ToString() + contentHeaders.ToString();
+            response.ContentType = contentHeaders.ContentType?.MediaType;
+            response.ContentLength = contentHeaders.ContentLength ?? -1;
 
             var ct = response.ContentType;
 
             if (ct.HasValue() && (ct.StartsWith("image/") || ct.StartsWith("video/") || ct == "application/pdf"))
             {
-                dialog.Description = "Please select a folder to save the file return by Web API.";
-
-                var dialogResult = dialog.ShowDialog();
-                if (dialogResult == DialogResult.OK)
+                var folder = selectSaveFolder?.Invoke();
+                if (folder.HasValue())
                 {
                     string fileName = null;
-                    if (webResponse.Headers["Content-Disposition"] != null)
+                    if (contentHeaders.TryGetValues("Content-Disposition", out var contentDisposition))
                     {
-                        fileName = webResponse.Headers["Content-Disposition"].Replace("inline; filename=", "").Replace("\"", "");
+                        fileName = string.Join(", ", contentDisposition).Replace("inline; filename=", "").Replace("\"", "");
                     }
                     if (fileName.IsEmpty())
                     {
                         fileName = "web-api-response";
                     }
 
-                    var path = Path.Combine(dialog.SelectedPath, fileName);
+                    var path = Path.Combine(folder, fileName);
 
                     using (var stream = File.Create(path))
                     {
-                        webResponse.GetResponseStream().CopyTo(stream);
+                        webResponse.Content.ReadAsStream().CopyTo(stream);
                     }
 
-                    System.Diagnostics.Process.Start(path);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
                 }
             }
             else
             {
-                using (var reader = new StreamReader(webResponse.GetResponseStream(), Encoding.UTF8))
+                using (var reader = new StreamReader(webResponse.Content.ReadAsStream(), Encoding.UTF8))
                 {
                     // TODO: file uploads should use async and await keywords
                     response.Content = reader.ReadToEnd();
@@ -193,7 +209,7 @@ namespace SmartStore.WebApi.Client
 
                         var name = Path.GetFileName(file.LocalPath);
                         var id = string.Format("my-file-{0}", ++count);
-                        var apiFile = new ApiFileParameter(data, name, MimeMapping.GetMimeMapping(name));
+                        var apiFile = new ApiFileParameter(data, name, GetMimeType(name));
 
                         // Add file parameters. Omit default values (let the server apply them).
                         if (file.Id != 0)
@@ -246,7 +262,7 @@ namespace SmartStore.WebApi.Client
 
         //			var name = Path.GetFileName(path);
         //			var id = string.Format("my-file-{0}", ++count);
-        //			var apiFile = new ApiFileParameter(data, name, MimeMapping.GetMimeMapping(name));
+        //			var apiFile = new ApiFileParameter(data, name, GetMimeType(name));
 
         //			if (pictureId != 0)
         //			{
@@ -264,7 +280,7 @@ namespace SmartStore.WebApi.Client
         //	}
         //}
 
-        public HttpWebRequest StartRequest(WebApiRequestContext context, string content, Dictionary<string, object> multipartData, out StringBuilder requestContent)
+        public HttpRequestMessage StartRequest(WebApiRequestContext context, string content, Dictionary<string, object> multipartData, out StringBuilder requestContent)
         {
             requestContent = new StringBuilder();
 
@@ -280,23 +296,22 @@ namespace SmartStore.WebApi.Client
             byte[] data = null;
             var contentMd5Hash = string.Empty;
 
-            var request = (HttpWebRequest)WebRequest.Create(context.Url);
-            SetTimeout(request);
+            var request = new HttpRequestMessage(new HttpMethod(context.HttpMethod), context.Url);
 
             // Optional.
-            request.UserAgent = Program.ConsumerName;
-            request.Method = context.HttpMethod;
+            request.Headers.TryAddWithoutValidation("User-Agent", Program.ConsumerName);
 
-            request.Headers.Add(HttpRequestHeader.Pragma, "no-cache");
-            request.Headers.Add(HttpRequestHeader.CacheControl, "no-cache, no-store");
+            request.Headers.Add("Pragma", "no-cache");
+            request.Headers.Add("Cache-Control", "no-cache, no-store");
 
-            request.Accept = context.HttpAcceptType;
-            request.Headers.Add(HttpRequestHeader.AcceptCharset, "UTF-8");
+            request.Headers.TryAddWithoutValidation("Accept", context.HttpAcceptType);
+            request.Headers.Add("Accept-Charset", "UTF-8");
 
             request.Headers.Add(WebApiGlobal.HeaderName.PublicKey, context.PublicKey);
             request.Headers.Add(WebApiGlobal.HeaderName.Date, timestamp);
 
-            // Additional headers.
+            // Additional headers. Content headers such as Content-Language can only be added once the content exists.
+            var additionalHeaders = new Dictionary<string, string>();
             if (context.AdditionalHeaders.HasValue())
             {
                 var jsonHeaders = JObject.Parse(context.AdditionalHeaders);
@@ -305,7 +320,7 @@ namespace SmartStore.WebApi.Client
                     var value = item.Value?.ToString();
                     if (item.Key.HasValue() && value.HasValue())
                     {
-                        request.Headers.Add(item.Key, value);
+                        additionalHeaders[item.Key] = value;
                     }
                 }
             }
@@ -319,8 +334,8 @@ namespace SmartStore.WebApi.Client
                     data = GetMultipartFormData(multipartData, formDataBoundary, requestContent);
                     contentMd5Hash = CreateContentMd5Hash(data);
 
-                    request.ContentLength = data.Length;
-                    request.ContentType = "multipart/form-data; boundary=" + formDataBoundary;
+                    request.Content = new ByteArrayContent(data);
+                    request.Content.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=" + formDataBoundary);
                 }
                 else if (!string.IsNullOrWhiteSpace(content))
                 {
@@ -328,19 +343,27 @@ namespace SmartStore.WebApi.Client
                     data = Encoding.UTF8.GetBytes(content);
                     contentMd5Hash = CreateContentMd5Hash(data);
 
-                    request.ContentLength = data.Length;
-                    request.ContentType = "application/json; charset=utf-8";
+                    request.Content = new ByteArrayContent(data);
+                    request.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=utf-8");
                 }
                 else
                 {
-                    request.ContentLength = 0;
+                    request.Content = new ByteArrayContent(Array.Empty<byte>());
                 }
             }
 
             if (!string.IsNullOrEmpty(contentMd5Hash))
             {
                 // Optional. Provider returns HmacResult.ContentMd5NotMatching if there's no match.
-                request.Headers.Add(HttpRequestHeader.ContentMd5, contentMd5Hash);
+                request.Content.Headers.TryAddWithoutValidation("Content-MD5", contentMd5Hash);
+            }
+
+            foreach (var header in additionalHeaders)
+            {
+                if (!request.Headers.TryAddWithoutValidation(header.Key, header.Value))
+                {
+                    request.Content?.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
             }
 
             // API behind a reverse proxy?
@@ -353,56 +376,35 @@ namespace SmartStore.WebApi.Client
             //Debug.WriteLine(messageRepresentation);
             var signature = CreateSignature(context.SecretKey, messageRepresentation);
 
-            request.Headers.Add(HttpRequestHeader.Authorization, CreateAuthorizationHeader(signature));
+            request.Headers.TryAddWithoutValidation("Authorization", CreateAuthorizationHeader(signature));
 
-            if (data != null)
-            {
-                using (var stream = request.GetRequestStream())
-                {
-                    stream.Write(data, 0, data.Length);
-                }
-            }
-
-            requestContent.Insert(0, request.Headers.ToString());
+            requestContent.Insert(0, request.Headers.ToString() + request.Content?.Headers.ToString() + "\r\n");
 
             return request;
         }
 
-        public bool ProcessResponse(HttpWebRequest webRequest, WebApiConsumerResponse response, FolderBrowserDialog folderBrowserDialog)
+        /// <param name="selectSaveFolder">Returns the folder to save an image, video or PDF response to, or null to not save it.</param>
+        public bool ProcessResponse(HttpRequestMessage webRequest, WebApiConsumerResponse response, Func<string> selectSaveFolder)
         {
             if (webRequest == null)
             {
                 return false;
             }
 
-            var result = true;
-            HttpWebResponse webResponse = null;
-
             try
             {
-                webResponse = webRequest.GetResponse() as HttpWebResponse;
-                GetResponse(webResponse, response, folderBrowserDialog);
-            }
-            catch (WebException wex)
-            {
-                result = false;
-                webResponse = wex.Response as HttpWebResponse;
-                GetResponse(webResponse, response, folderBrowserDialog);
+                using (webRequest)
+                using (var webResponse = _httpClient.Send(webRequest))
+                {
+                    GetResponse(webResponse, response, selectSaveFolder);
+                    return webResponse.IsSuccessStatusCode;
+                }
             }
             catch (Exception ex)
             {
-                result = false;
                 response.Content = string.Format("{0}\r\n{1}", ex.Message, ex.StackTrace);
+                return false;
             }
-            finally
-            {
-                if (webResponse != null)
-                {
-                    webResponse.Close();
-                    webResponse.Dispose();
-                }
-            }
-            return result;
         }
     }
 }
