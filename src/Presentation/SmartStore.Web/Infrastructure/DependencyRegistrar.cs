@@ -3,6 +3,7 @@ using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
 using SmartStore.Data.Setup;
 using SmartStore.Services.Search.Rendering;
+using SmartStore.Web.Controllers;
 using SmartStore.Web.Framework.UI;
 using SmartStore.Web.Infrastructure.Installation;
 
@@ -12,7 +13,8 @@ namespace SmartStore.Web.Infrastructure
     {
         public virtual void Register(ContainerBuilder builder, ITypeFinder typeFinder, bool isActiveModule)
         {
-            // NOT YET PORTED: CatalogHelper and OrderHelper (Controllers) register here again when their tasks port them (#73 to #76).
+            builder.RegisterType<CatalogHelper>().InstancePerLifetimeScope();
+            // NOT YET PORTED: OrderHelper (Controllers) registers here again when #76 ports it.
 
             builder.RegisterType<DefaultWidgetSelector>().As<IWidgetSelector>().InstancePerLifetimeScope();
             builder.RegisterType<DefaultFacetTemplateSelector>().As<IFacetTemplateSelector>().SingleInstance();

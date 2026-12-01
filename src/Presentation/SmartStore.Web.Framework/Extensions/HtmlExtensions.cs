@@ -1022,8 +1022,24 @@ namespace SmartStore.Web.Framework
             model.Alt = (string)(alt ?? f?.GetLocalized(x => x.Alt).Value);
             model.Title = (string)(title ?? f?.GetLocalized(x => x.Title).Value);
 
-            return helper.PartialAsync("MediaTemplates/" + mediaType, model).GetAwaiter().GetResult();
+            // Media type names are lowercase, the template files are not, and view lookup is case-sensitive on Linux.
+            var template = _mediaTemplateNames.TryGetValue(mediaType, out var name) ? name : mediaType;
+
+            return helper.PartialAsync("MediaTemplates/" + template, model).GetAwaiter().GetResult();
         }
+
+        /// <summary>
+        /// Maps each <see cref="MediaType"/> name to its template in Views/Shared/MediaTemplates.
+        /// </summary>
+        private static readonly IReadOnlyDictionary<string, string> _mediaTemplateNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [MediaType.Image] = "Image",
+            [MediaType.Video] = "Video",
+            [MediaType.Audio] = "Audio",
+            [MediaType.Document] = "Document",
+            [MediaType.Text] = "Text",
+            [MediaType.Binary] = "Bin"
+        };
 
         #endregion
     }

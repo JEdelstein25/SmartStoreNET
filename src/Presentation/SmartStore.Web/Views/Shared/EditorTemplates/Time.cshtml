@@ -29,7 +29,7 @@
 }
 
 @{
-	var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+	var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
 	var value = String.Empty;
 	if (Value.HasValue && Value.Value > DateTime.MinValue)
 	{

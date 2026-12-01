@@ -26,6 +26,8 @@
     <None Update="Theming/App/**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Plugins/App/**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="UI/App/**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- UI/MediaTemplateTests renders a stub for each of these files, under its exact name. -->
+    <None Include="..\..\Presentation\SmartStore.Web\Views\Shared\MediaTemplates\*.cshtml" LinkBase="UI\MediaTemplates" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

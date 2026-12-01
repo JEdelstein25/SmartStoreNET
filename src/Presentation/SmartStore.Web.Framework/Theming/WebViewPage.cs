@@ -75,6 +75,15 @@ namespace SmartStore.Web.Framework.Theming
         /// </summary>
         public Localizer T => _helper.T;
 
+        /// <summary>
+        /// Writes <c>@T("...")</c> unencoded, as MVC 5 wrote the former IHtmlString: localized resources may contain markup.
+        /// Without this overload, C# binds <c>Write(T(...))</c> to <c>Write(string)</c> through the implicit string conversion, which encodes.
+        /// </summary>
+        public void Write(LocalizedString value)
+        {
+            base.Write((object)value);
+        }
+
         public ICommonServices CommonServices => _helper.Services;
 
         public IWorkContext WorkContext => _helper.Services.WorkContext;
