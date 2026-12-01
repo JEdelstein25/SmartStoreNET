@@ -1,16 +1,17 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Web;
-using System.Web.Mvc;
 using Autofac;
-using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.OfflinePayment.Models;
 using SmartStore.OfflinePayment.Settings;
 using SmartStore.Services;
 using SmartStore.Services.Media;
 using SmartStore.Services.Payments;
+using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Settings;
@@ -18,18 +19,16 @@ using SmartStore.Web.Framework.Theming;
 
 namespace SmartStore.OfflinePayment.Controllers
 {
+    [Area("SmartStore.OfflinePayment")]
     public class OfflinePaymentController : PaymentControllerBase
     {
         private readonly IComponentContext _ctx;
-        private readonly HttpContextBase _httpContext;
         private readonly IMediaService _mediaService;
 
         public OfflinePaymentController(
-            HttpContextBase httpContext,
             IComponentContext ctx,
             IMediaService mediaService)
         {
-            _httpContext = httpContext;
             _ctx = ctx;
             _mediaService = mediaService;
         }
@@ -79,7 +78,7 @@ namespace SmartStore.OfflinePayment.Controllers
         }
 
         [NonAction]
-        private void ConfigurePost<TModel, TSetting>(TModel model, FormCollection form, Action<TSetting> fn = null)
+        private void ConfigurePost<TModel, TSetting>(TModel model, IFormCollection form, Action<TSetting> fn = null)
             where TModel : ConfigurationModelBase, new()
             where TSetting : PaymentSettingsBase, new()
         {
@@ -138,19 +137,18 @@ namespace SmartStore.OfflinePayment.Controllers
         }
 
         [NonAction]
-        public override IList<string> ValidatePaymentForm(FormCollection form)
+        public override IList<string> ValidatePaymentForm(IFormCollection form)
         {
             var warnings = new List<string>();
-            IValidator validator;
             ValidationResult validationResult = null;
 
-            string type = form["OfflinePaymentMethodType"].NullEmpty();
+            string type = form["OfflinePaymentMethodType"].ToString().NullEmpty();
 
             if (type.HasValue())
             {
                 if (type == "Manual")
                 {
-                    validator = new ManualPaymentInfoValidator(T);
+                    var validator = new ManualPaymentInfoValidator(T);
                     var model = new ManualPaymentInfoModel
                     {
                         CardholderName = form["CardholderName"],
@@ -161,7 +159,7 @@ namespace SmartStore.OfflinePayment.Controllers
                 }
                 else if (type == "DirectDebit")
                 {
-                    validator = new DirectDebitPaymentInfoValidator();
+                    var validator = new DirectDebitPaymentInfoValidator();
                     var model = new DirectDebitPaymentInfoModel
                     {
                         EnterIBAN = form["EnterIBAN"],
@@ -177,7 +175,7 @@ namespace SmartStore.OfflinePayment.Controllers
                 }
                 else if (type == "PurchaseOrderNumber")
                 {
-                    validator = new PurchaseOrderNumberPaymentInfoValidator();
+                    var validator = new PurchaseOrderNumberPaymentInfoValidator();
                     var model = new PurchaseOrderNumberPaymentInfoModel
                     {
                         PurchaseOrderNumber = form["PurchaseOrderNumber"]
@@ -195,11 +193,11 @@ namespace SmartStore.OfflinePayment.Controllers
         }
 
         [NonAction]
-        public override ProcessPaymentRequest GetPaymentInfo(FormCollection form)
+        public override ProcessPaymentRequest GetPaymentInfo(IFormCollection form)
         {
             var paymentInfo = new ProcessPaymentRequest();
 
-            string type = form["OfflinePaymentMethodType"].NullEmpty();
+            string type = form["OfflinePaymentMethodType"].ToString().NullEmpty();
 
             if (type.HasValue())
             {
@@ -208,8 +206,8 @@ namespace SmartStore.OfflinePayment.Controllers
                     paymentInfo.CreditCardType = form["CreditCardType"];
                     paymentInfo.CreditCardName = form["CardholderName"];
                     paymentInfo.CreditCardNumber = form["CardNumber"];
-                    paymentInfo.CreditCardExpireMonth = int.Parse(form["ExpireMonth"].SplitSafe(",")[0]);
-                    paymentInfo.CreditCardExpireYear = int.Parse(form["ExpireYear"].SplitSafe(",")[0]);
+                    paymentInfo.CreditCardExpireMonth = int.Parse(form["ExpireMonth"].ToString().SplitSafe(",")[0]);
+                    paymentInfo.CreditCardExpireYear = int.Parse(form["ExpireYear"].ToString().SplitSafe(",")[0]);
                     paymentInfo.CreditCardCvv2 = form["CardCode"];
                 }
                 else if (type == "DirectDebit")
@@ -232,41 +230,40 @@ namespace SmartStore.OfflinePayment.Controllers
         }
 
         [NonAction]
-        public override string GetPaymentSummary(FormCollection form)
+        public override string GetPaymentSummary(IFormCollection form)
         {
-            string type = form["OfflinePaymentMethodType"].NullEmpty();
+            string type = form["OfflinePaymentMethodType"].ToString().NullEmpty();
 
             if (type.HasValue())
             {
                 if (type == "Manual")
                 {
-                    var number = form["CardNumber"];
+                    string number = form["CardNumber"];
                     return "{0}, {1}, {2}".FormatCurrent(
-                        form["CreditCardType"],
-                        form["CardholderName"],
+                        form["CreditCardType"].ToString(),
+                        form["CardholderName"].ToString(),
                         number.Mask(4)
                     );
                 }
                 else if (type == "DirectDebit")
                 {
-                    if (form["DirectDebitAccountNumber"].HasValue() && (form["DirectDebitBankCode"].HasValue()) && form["DirectDebitAccountHolder"].HasValue())
+                    string number = form["DirectDebitAccountNumber"];
+                    if (number.HasValue() && form["DirectDebitBankCode"].ToString().HasValue() && form["DirectDebitAccountHolder"].ToString().HasValue())
                     {
-                        var number = form["DirectDebitAccountNumber"];
                         return "{0}, {1}, {2}".FormatCurrent(
-                            form["DirectDebitAccountHolder"],
-                            form["DirectDebitBankName"].NullEmpty() ?? form["DirectDebitBankCode"],
+                            form["DirectDebitAccountHolder"].ToString(),
+                            form["DirectDebitBankName"].ToString().NullEmpty() ?? form["DirectDebitBankCode"].ToString(),
                             number.Mask(4)
                         );
                     }
-                    else if (form["DirectDebitIban"].HasValue())
+                    else if (form["DirectDebitIban"].ToString().HasValue())
                     {
-                        var number = form["DirectDebitIban"];
-                        return number.Mask(8);
+                        return form["DirectDebitIban"].ToString().Mask(8);
                     }
                 }
                 else if (type == "PurchaseOrderNumber")
                 {
-                    return form["PurchaseOrderNumber"];
+                    return form["PurchaseOrderNumber"].ToString();
                 }
             }
 
@@ -277,17 +274,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region CashOnDelivery
 
-        [AdminAuthorize, AdminThemed, ChildActionOnly]
-        public ActionResult CashOnDeliveryConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult CashOnDeliveryConfigure()
         {
             var model = ConfigureGet<CashOnDeliveryConfigurationModel, CashOnDeliveryPaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult CashOnDeliveryConfigure(CashOnDeliveryConfigurationModel model, FormCollection form)
+        public IActionResult CashOnDeliveryConfigure(CashOnDeliveryConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return CashOnDeliveryConfigure();
@@ -297,7 +294,7 @@ namespace SmartStore.OfflinePayment.Controllers
             return CashOnDeliveryConfigure();
         }
 
-        public ActionResult CashOnDeliveryPaymentInfo()
+        public IActionResult CashOnDeliveryPaymentInfo()
         {
             var model = PaymentInfoGet<CashOnDeliveryPaymentInfoModel, CashOnDeliveryPaymentSettings>();
             return PartialView("GenericPaymentInfo", model);
@@ -307,17 +304,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region Invoice
 
-        [ChildActionOnly, AdminThemed, AdminAuthorize]
-        public ActionResult InvoiceConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult InvoiceConfigure()
         {
             var model = ConfigureGet<InvoiceConfigurationModel, InvoicePaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult InvoiceConfigure(InvoiceConfigurationModel model, FormCollection form)
+        public IActionResult InvoiceConfigure(InvoiceConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return InvoiceConfigure();
@@ -327,7 +324,7 @@ namespace SmartStore.OfflinePayment.Controllers
             return InvoiceConfigure();
         }
 
-        public ActionResult InvoicePaymentInfo()
+        public IActionResult InvoicePaymentInfo()
         {
             var model = PaymentInfoGet<InvoicePaymentInfoModel, InvoicePaymentSettings>();
             return PartialView("GenericPaymentInfo", model);
@@ -337,17 +334,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region PayInStore
 
-        [ChildActionOnly, AdminThemed, AdminAuthorize]
-        public ActionResult PayInStoreConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult PayInStoreConfigure()
         {
             var model = ConfigureGet<PayInStoreConfigurationModel, PayInStorePaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult PayInStoreConfigure(PayInStoreConfigurationModel model, FormCollection form)
+        public IActionResult PayInStoreConfigure(PayInStoreConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return PayInStoreConfigure();
@@ -357,7 +354,7 @@ namespace SmartStore.OfflinePayment.Controllers
             return PayInStoreConfigure();
         }
 
-        public ActionResult PayInStorePaymentInfo()
+        public IActionResult PayInStorePaymentInfo()
         {
             var model = PaymentInfoGet<PayInStorePaymentInfoModel, PayInStorePaymentSettings>();
             return PartialView("GenericPaymentInfo", model);
@@ -367,17 +364,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region Prepayment
 
-        [AdminAuthorize, AdminThemed, ChildActionOnly]
-        public ActionResult PrepaymentConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult PrepaymentConfigure()
         {
             var model = ConfigureGet<PrepaymentConfigurationModel, PrepaymentPaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult PrepaymentConfigure(PrepaymentConfigurationModel model, FormCollection form)
+        public IActionResult PrepaymentConfigure(PrepaymentConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return PrepaymentConfigure();
@@ -387,7 +384,7 @@ namespace SmartStore.OfflinePayment.Controllers
             return PrepaymentConfigure();
         }
 
-        public ActionResult PrepaymentPaymentInfo()
+        public IActionResult PrepaymentPaymentInfo()
         {
             var model = PaymentInfoGet<PrepaymentPaymentInfoModel, PrepaymentPaymentSettings>();
             return PartialView("GenericPaymentInfo", model);
@@ -397,17 +394,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region DirectDebit
 
-        [AdminAuthorize, AdminThemed, ChildActionOnly]
-        public ActionResult DirectDebitConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult DirectDebitConfigure()
         {
             var model = ConfigureGet<DirectDebitConfigurationModel, DirectDebitPaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult DirectDebitConfigure(DirectDebitConfigurationModel model, FormCollection form)
+        public IActionResult DirectDebitConfigure(DirectDebitConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return DirectDebitConfigure();
@@ -417,10 +414,10 @@ namespace SmartStore.OfflinePayment.Controllers
             return DirectDebitConfigure();
         }
 
-        public ActionResult DirectDebitPaymentInfo()
+        public IActionResult DirectDebitPaymentInfo()
         {
             var model = PaymentInfoGet<DirectDebitPaymentInfoModel, DirectDebitPaymentSettings>();
-            var paymentData = _httpContext.GetCheckoutState().PaymentData;
+            var paymentData = HttpContext.GetCheckoutState().PaymentData;
 
             model.DirectDebitAccountHolder = (string)paymentData.Get("DirectDebitAccountHolder");
             model.DirectDebitAccountNumber = (string)paymentData.Get("DirectDebitAccountNumber");
@@ -437,8 +434,8 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region Manual
 
-        [AdminAuthorize, AdminThemed, ChildActionOnly]
-        public ActionResult ManualConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult ManualConfigure()
         {
             var model = ConfigureGet<ManualConfigurationModel, ManualPaymentSettings>((m, s) =>
             {
@@ -459,9 +456,9 @@ namespace SmartStore.OfflinePayment.Controllers
             return View(model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult ManualConfigure(ManualConfigurationModel model, FormCollection form)
+        public IActionResult ManualConfigure(ManualConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return ManualConfigure();
@@ -475,7 +472,7 @@ namespace SmartStore.OfflinePayment.Controllers
             return ManualConfigure();
         }
 
-        public ActionResult ManualPaymentInfo()
+        public IActionResult ManualPaymentInfo()
         {
             var model = PaymentInfoGet<ManualPaymentInfoModel, ManualPaymentSettings>((m, s) =>
             {
@@ -509,7 +506,7 @@ namespace SmartStore.OfflinePayment.Controllers
             }
 
             // set postback values
-            var paymentData = _httpContext.GetCheckoutState().PaymentData;
+            var paymentData = HttpContext.GetCheckoutState().PaymentData;
             model.CardholderName = (string)paymentData.Get("CardholderName");
             model.CardNumber = (string)paymentData.Get("CardNumber");
             model.CardCode = (string)paymentData.Get("CardCode");
@@ -536,17 +533,17 @@ namespace SmartStore.OfflinePayment.Controllers
 
         #region PurchaseOrderNumber
 
-        [AdminAuthorize, AdminThemed, ChildActionOnly]
-        public ActionResult PurchaseOrderNumberConfigure()
+        [AdminAuthorize, AdminThemed]
+        public IActionResult PurchaseOrderNumberConfigure()
         {
             var model = ConfigureGet<PurchaseOrderNumberConfigurationModel, PurchaseOrderNumberPaymentSettings>();
 
             return View("GenericConfigure", model);
         }
 
-        [HttpPost, AdminAuthorize, AdminThemed, ChildActionOnly, ValidateInput(false)]
+        [HttpPost, AdminAuthorize, AdminThemed]
         [ValidateAntiForgeryToken]
-        public ActionResult PurchaseOrderNumberConfigure(PurchaseOrderNumberConfigurationModel model, FormCollection form)
+        public IActionResult PurchaseOrderNumberConfigure(PurchaseOrderNumberConfigurationModel model, IFormCollection form)
         {
             if (!ModelState.IsValid)
                 return PurchaseOrderNumberConfigure();
@@ -556,10 +553,10 @@ namespace SmartStore.OfflinePayment.Controllers
             return PurchaseOrderNumberConfigure();
         }
 
-        public ActionResult PurchaseOrderNumberPaymentInfo()
+        public IActionResult PurchaseOrderNumberPaymentInfo()
         {
             var model = PaymentInfoGet<PurchaseOrderNumberPaymentInfoModel, InvoicePaymentSettings>();
-            var paymentData = _httpContext.GetCheckoutState().PaymentData;
+            var paymentData = HttpContext.GetCheckoutState().PaymentData;
 
             model.PurchaseOrderNumber = (string)paymentData.Get("PurchaseOrderNumber");
 
