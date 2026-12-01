@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Prepares an orb to build the .NET 10 app and run its dev services.
+# Safe to run again. Dev services themselves start from .amp/services.yaml.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+# shellcheck source=dev-services.env
+source .agents/dev-services.env
+
+SQLCMD_VERSION=v1.11.0
+DOTNET_DIR=/usr/share/dotnet
+
+step() { echo "==> $* ($(date +%T))"; }
+
+install_packages() {
+  local missing=()
+  command -v psql >/dev/null || missing+=(postgresql-client)
+  command -v bzip2 >/dev/null || missing+=(bzip2)
+  if ((${#missing[@]})); then
+    step "apt-get install ${missing[*]}"
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${missing[@]}"
+  fi
+}
+
+install_sqlcmd() {
+  if sqlcmd --version 2>/dev/null | grep -q "${SQLCMD_VERSION#v}"; then return; fi
+  step "go-sqlcmd $SQLCMD_VERSION"
+  curl -fsSL "https://github.com/microsoft/go-sqlcmd/releases/download/$SQLCMD_VERSION/sqlcmd-linux-amd64.tar.bz2" \
+    | sudo tar -xj -C /usr/local/bin sqlcmd
+}
+
+install_dotnet() {
+  # Use the SDK pinned in global.json once it exists; until then, the latest .NET 10 SDK.
+  local version_args=(--channel 10.0)
+  [ -f global.json ] && version_args=(--jsonfile "$repo_root/global.json")
+  step "dotnet SDK (${version_args[*]})"
+  curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+  sudo bash /tmp/dotnet-install.sh "${version_args[@]}" --install-dir "$DOTNET_DIR" --no-path
+  sudo ln -sf "$DOTNET_DIR/dotnet" /usr/local/bin/dotnet
+  if [ ! -f /etc/profile.d/dotnet.sh ]; then
+    sudo tee /etc/profile.d/dotnet.sh >/dev/null <<'EOF'
+export DOTNET_ROOT=/usr/share/dotnet
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+export PATH="$PATH:$HOME/.dotnet/tools"
+EOF
+  fi
+}
+
+prepare_docker() {
+  step "docker daemon and service images"
+  sudo systemctl enable --now docker >/dev/null 2>&1
+  id -nG "$USER" | grep -qw docker || sudo usermod -aG docker "$USER"
+  local image
+  for image in "$SQLSERVER_IMAGE" "$POSTGRES_IMAGE" "$MAILPIT_IMAGE"; do
+    sudo docker image inspect "$image" >/dev/null 2>&1 || sudo docker pull -q "$image"
+  done
+}
+
+write_agent_notes() {
+  local notes="$HOME/.config/amp/AGENTS.md" marker="# SmartStoreNET dev services"
+  mkdir -p "$(dirname "$notes")"
+  grep -Fqx "$marker" "$notes" 2>/dev/null && return
+  cat >>"$notes" <<EOF
+
+$marker
+- Start SQL Server 2022, PostgreSQL 17 and Mailpit with \`amp orb services ensure\` (declared in .amp/services.yaml, run as Docker containers; use \`sudo docker\`).
+- SQL Server: localhost,$SQLSERVER_PORT, user sa, password in .agents/dev-services.env. \`sqlcmd -S localhost,$SQLSERVER_PORT -U sa -P "\$SQLSERVER_SA_PASSWORD" -C -Q "select @@version"\` after \`source .agents/dev-services.env\`.
+- PostgreSQL: localhost:$POSTGRES_PORT, database $POSTGRES_DB, user $POSTGRES_USER, password $POSTGRES_PASSWORD.
+- Mail: send SMTP to localhost:$MAILPIT_SMTP_PORT; read it at http://localhost:$MAILPIT_HTTP_PORT/api/v1/messages or the Mailpit portal.
+- Restore a legacy SQL Server backup: \`.agents/restore-reference-db path/to/file.bak [DatabaseName]\`.
+EOF
+}
+
+install_packages
+# Independent downloads run in parallel.
+install_sqlcmd &
+sqlcmd_pid=$!
+install_dotnet &
+dotnet_pid=$!
+prepare_docker
+wait "$sqlcmd_pid"
+wait "$dotnet_pid"
+write_agent_notes
+
+step "done: dotnet $(dotnet --version), sqlcmd $(sqlcmd --version | sed -n 's/^Version: //p'), $(psql --version)"

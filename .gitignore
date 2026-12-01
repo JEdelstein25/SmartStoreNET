@@ -325,3 +325,6 @@ src/Presentation/SmartStore.Web/Themes/FlexMuseo/
 
 # Used by SSL certificates management tools (e.g. Certify The Web).
 /src/Presentation/SmartStore.Web/.well-known
+
+# Amp orb portal state
+.amp/portals/

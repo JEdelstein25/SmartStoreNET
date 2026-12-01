@@ -1,0 +1,17 @@
+# Local dev services. Start them all with `amp orb services ensure`.
+# Ports, users and passwords are in .agents/dev-services.env.
+services:
+  sqlserver:
+    command: .agents/dev-service sqlserver
+    port: 1433
+  postgres:
+    command: .agents/dev-service postgres
+    port: 5432
+  mailpit:
+    command: .agents/dev-service mailpit
+    port: 8025
+    health: /readyz
+    review: false
+    portal:
+      title: Mailpit
+      description: Mail the app sends to SMTP port 1025.
