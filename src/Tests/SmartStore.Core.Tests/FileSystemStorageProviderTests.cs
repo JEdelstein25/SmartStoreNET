@@ -18,7 +18,7 @@ namespace SmartStore.Core.Tests
         public void Init()
         {
             _folderPath = Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Media"), "Default");
-            _filePath = _folderPath + "\\testfile.txt";
+            _filePath = Path.Combine(_folderPath, "testfile.txt");
 
             Directory.CreateDirectory(_folderPath);
             File.WriteAllText(_filePath, "testfile contents");
@@ -50,7 +50,11 @@ namespace SmartStore.Core.Tests
         [Test]
         public void ListFilesShouldReturnFilesFromFilesystem()
         {
-            IEnumerable<IFile> files = _fileSystem.ListFiles(_folderPath);
+            // IFileSystem takes storage-relative paths, so list the storage root by "".
+            // This used to pass the absolute OS path, which only worked on Windows because
+            // Path.Combine drops the storage root when the second path is rooted; on Linux
+            // "/home/..." is the API's root-relative form.
+            IEnumerable<IFile> files = _fileSystem.ListFiles("");
             Assert.That(files.Count(), Is.EqualTo(1));
         }
 
@@ -112,11 +116,11 @@ namespace SmartStore.Core.Tests
         public void CreateFolderAndDeleteFolderTakesAnySlash()
         {
             Assert.That(_fileSystem.ListFolders(@"Subfolder1").Count(), Is.EqualTo(1));
-            _fileSystem.CreateFolder(@"SubFolder1/SubSubFolder2");
-            _fileSystem.CreateFolder(@"SubFolder1\SubSubFolder3");
+            _fileSystem.CreateFolder(@"Subfolder1/SubSubFolder2");
+            _fileSystem.CreateFolder(@"Subfolder1\SubSubFolder3");
             Assert.That(_fileSystem.ListFolders(@"Subfolder1").Count(), Is.EqualTo(3));
-            _fileSystem.DeleteFolder(@"SubFolder1/SubSubFolder2");
-            _fileSystem.DeleteFolder(@"SubFolder1\SubSubFolder3");
+            _fileSystem.DeleteFolder(@"Subfolder1/SubSubFolder2");
+            _fileSystem.DeleteFolder(@"Subfolder1\SubSubFolder3");
             Assert.That(_fileSystem.ListFolders(@"Subfolder1").Count(), Is.EqualTo(1));
         }
 
@@ -140,16 +144,16 @@ namespace SmartStore.Core.Tests
         [Test]
         public void RenameFolderTakesShortPathWithAnyKindOfSlash()
         {
-            Assert.That(GetFolder(@"SubFolder1/SubSubFolder1"), Is.Not.Null);
-            _fileSystem.RenameFolder(@"SubFolder1\SubSubFolder1", @"SubFolder1/SubSubFolder2");
-            _fileSystem.RenameFolder(@"SubFolder1\SubSubFolder2", @"SubFolder1\SubSubFolder3");
-            _fileSystem.RenameFolder(@"SubFolder1/SubSubFolder3", @"SubFolder1\SubSubFolder4");
-            _fileSystem.RenameFolder(@"SubFolder1/SubSubFolder4", @"SubFolder1/SubSubFolder5");
-            Assert.That(GetFolder(Path.Combine("SubFolder1", "SubSubFolder1")), Is.Null);
-            Assert.That(GetFolder(Path.Combine("SubFolder1", "SubSubFolder2")), Is.Null);
-            Assert.That(GetFolder(Path.Combine("SubFolder1", "SubSubFolder3")), Is.Null);
-            Assert.That(GetFolder(Path.Combine("SubFolder1", "SubSubFolder4")), Is.Null);
-            Assert.That(GetFolder(Path.Combine("SubFolder1", "SubSubFolder5")), Is.Not.Null);
+            Assert.That(GetFolder(@"Subfolder1/SubSubfolder1"), Is.Not.Null);
+            _fileSystem.RenameFolder(@"Subfolder1\SubSubfolder1", @"Subfolder1/SubSubFolder2");
+            _fileSystem.RenameFolder(@"Subfolder1\SubSubFolder2", @"Subfolder1\SubSubFolder3");
+            _fileSystem.RenameFolder(@"Subfolder1/SubSubFolder3", @"Subfolder1\SubSubFolder4");
+            _fileSystem.RenameFolder(@"Subfolder1/SubSubFolder4", @"Subfolder1/SubSubFolder5");
+            Assert.That(GetFolder(Path.Combine("Subfolder1", "SubSubfolder1")), Is.Null);
+            Assert.That(GetFolder(Path.Combine("Subfolder1", "SubSubFolder2")), Is.Null);
+            Assert.That(GetFolder(Path.Combine("Subfolder1", "SubSubFolder3")), Is.Null);
+            Assert.That(GetFolder(Path.Combine("Subfolder1", "SubSubFolder4")), Is.Null);
+            Assert.That(GetFolder(Path.Combine("Subfolder1", "SubSubFolder5")), Is.Not.Null);
         }
 
 
@@ -157,13 +161,13 @@ namespace SmartStore.Core.Tests
         public void CreateFileAndDeleteFileTakesAnySlash()
         {
             Assert.That(_fileSystem.ListFiles(@"Subfolder1").Count(), Is.EqualTo(2));
-            var alpha = _fileSystem.CreateFile(@"SubFolder1/alpha.txt");
-            var beta = _fileSystem.CreateFile(@"SubFolder1\beta.txt");
+            var alpha = _fileSystem.CreateFile(@"Subfolder1/alpha.txt");
+            var beta = _fileSystem.CreateFile(@"Subfolder1\beta.txt");
             Assert.That(_fileSystem.ListFiles(@"Subfolder1").Count(), Is.EqualTo(4));
-            Assert.That(alpha.Path, Is.EqualTo(Path.Combine("SubFolder1", "alpha.txt")));
-            Assert.That(beta.Path, Is.EqualTo(Path.Combine("SubFolder1", "beta.txt")));
-            _fileSystem.DeleteFile(@"SubFolder1\alpha.txt");
-            _fileSystem.DeleteFile(@"SubFolder1/beta.txt");
+            Assert.That(alpha.Path, Is.EqualTo(Path.Combine("Subfolder1", "alpha.txt")));
+            Assert.That(beta.Path, Is.EqualTo(Path.Combine("Subfolder1", "beta.txt")));
+            _fileSystem.DeleteFile(@"Subfolder1\alpha.txt");
+            _fileSystem.DeleteFile(@"Subfolder1/beta.txt");
             Assert.That(_fileSystem.ListFiles(@"Subfolder1").Count(), Is.EqualTo(2));
         }
 
@@ -172,15 +176,15 @@ namespace SmartStore.Core.Tests
         {
             Assert.That(GetFile(@"Subfolder1/one.txt"), Is.Not.Null);
 
-            _fileSystem.RenameFile(@"SubFolder1\one.txt", @"SubFolder1/testfile2.txt");
-            _fileSystem.RenameFile(@"SubFolder1\testfile2.txt", @"SubFolder1\testfile3.txt");
-            _fileSystem.RenameFile(@"SubFolder1/testfile3.txt", @"SubFolder1\testfile4.txt");
-            _fileSystem.RenameFile(@"SubFolder1/testfile4.txt", @"SubFolder1/testfile5.txt");
-            Assert.That(GetFile(Path.Combine("SubFolder1", "one.txt")).Exists, Is.EqualTo(false));
-            Assert.That(GetFile(Path.Combine("SubFolder1", "testfile2.txt")).Exists, Is.EqualTo(false));
-            Assert.That(GetFile(Path.Combine("SubFolder1", "testfile3.txt")).Exists, Is.EqualTo(false));
-            Assert.That(GetFile(Path.Combine("SubFolder1", "testfile4.txt")).Exists, Is.EqualTo(false));
-            Assert.That(GetFile(Path.Combine("SubFolder1", "testfile5.txt")).Exists, Is.EqualTo(true));
+            _fileSystem.RenameFile(@"Subfolder1\one.txt", @"Subfolder1/testfile2.txt");
+            _fileSystem.RenameFile(@"Subfolder1\testfile2.txt", @"Subfolder1\testfile3.txt");
+            _fileSystem.RenameFile(@"Subfolder1/testfile3.txt", @"Subfolder1\testfile4.txt");
+            _fileSystem.RenameFile(@"Subfolder1/testfile4.txt", @"Subfolder1/testfile5.txt");
+            Assert.That(GetFile(Path.Combine("Subfolder1", "one.txt")).Exists, Is.EqualTo(false));
+            Assert.That(GetFile(Path.Combine("Subfolder1", "testfile2.txt")).Exists, Is.EqualTo(false));
+            Assert.That(GetFile(Path.Combine("Subfolder1", "testfile3.txt")).Exists, Is.EqualTo(false));
+            Assert.That(GetFile(Path.Combine("Subfolder1", "testfile4.txt")).Exists, Is.EqualTo(false));
+            Assert.That(GetFile(Path.Combine("Subfolder1", "testfile5.txt")).Exists, Is.EqualTo(true));
         }
     }
 }
