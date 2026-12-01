@@ -27,11 +27,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $BaseUrl = $BaseUrl.TrimEnd('/')
 
+. (Join-Path $PSScriptRoot 'shop-http.ps1')
+
 # Fixed sign-ins of the reference shop.
-$cfg = @{}
-Get-Content $EnvFile | Where-Object { $_ -match '^\s*([A-Z_]+)=(.*)$' } | ForEach-Object {
-    $null = $_ -match '^\s*([A-Z_]+)=(.*)$'; $cfg[$Matches[1]] = $Matches[2]
-}
+$cfg = Read-ReferenceEnv $EnvFile
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $script:index = [System.Collections.Generic.List[object]]::new()
@@ -54,63 +53,15 @@ function Save-Response([string] $name, [string] $method, [string] $path, $resp, 
     Write-Host ('{0,3} {1,-4} {2} -> {3}' -f $script:n, $method, $path, [int]$resp.StatusCode)
 }
 
-# A cookie session that does not follow redirects. HttpClient, because Invoke-WebRequest
-# -MaximumRedirection 0 throws on a 302 instead of returning it.
-function New-ShopSession {
-    $handler = [System.Net.Http.HttpClientHandler]::new()
-    $handler.AllowAutoRedirect = $false
-    $handler.UseCookies = $true
-    $handler.CookieContainer = [System.Net.CookieContainer]::new()
-    $client = [System.Net.Http.HttpClient]::new($handler)
-    $client.Timeout = [TimeSpan]::FromSeconds(300)
-    $client
-}
-
-function Invoke-Shop([string] $method, [string] $path, $session, $form = $null, $headers = @{}) {
-    for ($attempt = 1; ; $attempt++) {
-        $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), "$BaseUrl$path")
-        foreach ($k in $headers.Keys) { $null = $req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) }
-        if ($form) {
-            $pairs = [System.Collections.Generic.List[System.Collections.Generic.KeyValuePair[string, string]]]::new()
-            foreach ($k in $form.Keys) { $pairs.Add([System.Collections.Generic.KeyValuePair[string, string]]::new($k, [string]$form[$k])) }
-            $req.Content = [System.Net.Http.FormUrlEncodedContent]::new($pairs)
-        }
-        try { $resp = $session.SendAsync($req).GetAwaiter().GetResult(); break }
-        catch {
-            # Only a dropped connection (no response at all) is retried, once; HTTP error statuses are recorded as they are.
-            if ($attempt -ge 2) { throw }
-            Write-Host "retrying $method $path after: $($_.Exception.InnerException.Message)"
-            Start-Sleep -Seconds 2
-        }
-    }
-    $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-    $h = @{}
-    foreach ($x in $resp.Headers) { $h[$x.Key] = $x.Value -join ', ' }
-    foreach ($x in $resp.Content.Headers) { $h[$x.Key] = $x.Value -join ', ' }
-    [pscustomobject]@{
-        StatusCode = [int]$resp.StatusCode; Headers = $h; Bytes = $bytes
-        Content = [Text.Encoding]::UTF8.GetString($bytes)
-    }
-}
-
 function Record([string] $name, [string] $path, $session, [string] $sessionName, [string] $method = 'GET', $form = $null, $headers = @{}) {
     $resp = Invoke-Shop $method $path $session $form $headers
     Save-Response $name $method $path $resp $sessionName
     $resp
 }
 
-function Get-Token($resp) {
-    if ($resp.Content -match 'name="__RequestVerificationToken" type="hidden" value="([^"]+)"') { return $Matches[1] }
-    if ($resp.Content -match 'value="([^"]+)"[^>]*name="__RequestVerificationToken"') { return $Matches[1] }
-    $null
-}
-
 function Sign-In($session, [string] $email, [string] $password, [string] $sessionName) {
-    $page = Invoke-Shop GET '/login' $session
-    $form = @{ Email = $email; Username = $email; UsernameOrEmail = $email; Password = $password; RememberMe = 'false' }
-    $token = Get-Token $page
-    if ($token) { $form['__RequestVerificationToken'] = $token }
-    $resp = Record "login-$sessionName" '/login' $session $sessionName POST $form
+    $resp = Send-Login $session $email $password
+    Save-Response "login-$sessionName" POST '/login' $resp $sessionName
     if ([int]$resp.StatusCode -ne 302) { throw "Sign-in as $email failed with status $([int]$resp.StatusCode)" }
 }
 
@@ -157,7 +108,14 @@ foreach ($list in @(
     Record "admin-$($list.name)-grid" $list.data $admin 'admin' POST $grid @{ 'X-Requested-With' = 'XMLHttpRequest' } | Out-Null
 }
 Record 'admin-plugins' '/admin/plugin/list' $admin 'admin' | Out-Null
-Record 'admin-tax-rates' '/admin/plugins/configure?systemName=SmartStore.Tax' $admin 'admin' | Out-Null
+Record 'admin-tax-rates' '/admin/plugin/configureprovider?systemName=Tax.CountryStateZip' $admin 'admin' | Out-Null
+foreach ($rates in @(
+        @{ name = 'tax-rates'; data = '/Plugins/SmartStore.Tax/ByRegion/RatesList' },
+        @{ name = 'shipping-by-total-rates'; data = '/Plugins/ShippingByTotal/RatesList' },
+        @{ name = 'shipping-by-weight-rates'; data = '/Plugins/ShippingByWeight/RatesList' },
+        @{ name = 'google-products'; data = '/Plugins/SmartStore.GoogleMerchantCenter/GoogleProductList' })) {
+    Record "admin-$($rates.name)-grid" $rates.data $admin 'admin' POST $grid @{ 'X-Requested-With' = 'XMLHttpRequest' } | Out-Null
+}
 
 # --- Web API reads (HMAC signed as the admin) --------------------------------------------
 $api = New-ShopSession

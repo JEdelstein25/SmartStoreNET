@@ -102,6 +102,15 @@ jobs:
           Invoke-WebRequest "$env:SHOP_URL/install/finalize" -Method Post -Body @{ restart = 'true' } -WebSession $session | Out-Null
           tools-src\tools\legacy\start-legacy-app.ps1 -Stop
 
+      - name: Install the Web API plugin and create the plugin tables
+        timeout-minutes: 30
+        run: |
+          tools-src\tools\legacy\start-legacy-app.ps1 -SitePath legacy\src\Presentation\SmartStore.Web -Port 8080
+          tools-src\tools\legacy\prepare-plugins.ps1 -BaseUrl $env:SHOP_URL
+          tools-src\tools\legacy\start-legacy-app.ps1 -Stop
+          $missing = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query "SELECT t.Name FROM (VALUES ('TaxRate'), ('ShippingByTotal'), ('ShippingByWeight'), ('GoogleProduct')) t(Name) WHERE OBJECT_ID(t.Name) IS NULL"
+          if ($missing) { throw "Plugin tables missing: $($missing.Name -join ', ')" }
+
       - name: Add synthetic customers, orders and plugin rates
         run: |
           Get-Content tools-src\tools\legacy\reference-shop.env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { Set-Item "env:$($Matches[1])" $Matches[2] }
