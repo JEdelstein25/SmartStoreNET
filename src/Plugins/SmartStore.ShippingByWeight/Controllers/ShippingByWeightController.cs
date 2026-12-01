@@ -1,4 +1,5 @@
-﻿using System.Web.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Domain.Common;
 using SmartStore.Core.Domain.Directory;
 using SmartStore.Services;
@@ -10,10 +11,11 @@ using SmartStore.ShippingByWeight.Models;
 using SmartStore.ShippingByWeight.Services;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.ShippingByWeight.Controllers
 {
+    [Area("SmartStore.ShippingByWeight")]
     [AdminAuthorize]
     public class ShippingByWeightController : PluginControllerBase
     {
@@ -46,7 +48,7 @@ namespace SmartStore.ShippingByWeight.Controllers
             _services = services;
         }
 
-        public ActionResult Configure()
+        public IActionResult Configure()
         {
             var shippingMethods = _shippingService.GetAllShippingMethods();
             if (shippingMethods.Count == 0)
@@ -85,8 +87,8 @@ namespace SmartStore.ShippingByWeight.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
-        public ActionResult RatesList(GridCommand command)
+        [HttpPost]
+        public IActionResult RatesList(GridCommand command)
         {
             int totalCount;
             var data = _shippingByWeightService.GetShippingByWeightModels(command.Page - 1, command.PageSize, out totalCount);
@@ -97,14 +99,11 @@ namespace SmartStore.ShippingByWeight.Controllers
                 Total = totalCount
             };
 
-            return new JsonResult
-            {
-                Data = model
-            };
+            return Json(model);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateUpdate(ShippingByWeightModel model, GridCommand command)
+        [HttpPost]
+        public IActionResult RateUpdate(ShippingByWeightModel model, GridCommand command)
         {
             var sbw = _shippingByWeightService.GetById(model.Id);
             sbw.From = model.From;
@@ -120,8 +119,8 @@ namespace SmartStore.ShippingByWeight.Controllers
             return RatesList(command);
         }
 
-        [GridAction(EnableCustomBinding = true)]
-        public ActionResult RateDelete(int id, GridCommand command)
+        [HttpPost]
+        public IActionResult RateDelete(int id, GridCommand command)
         {
             var sbw = _shippingByWeightService.GetById(id);
             _shippingByWeightService.DeleteShippingByWeightRecord(sbw);
@@ -130,7 +129,7 @@ namespace SmartStore.ShippingByWeight.Controllers
         }
 
         [HttpPost]
-        public ActionResult AddShippingByWeightRecord(ShippingByWeightListModel model)
+        public IActionResult AddShippingByWeightRecord(ShippingByWeightListModel model)
         {
             var sbw = new ShippingByWeightRecord()
             {
@@ -156,7 +155,7 @@ namespace SmartStore.ShippingByWeight.Controllers
         }
 
         [HttpPost]
-        public ActionResult Configure(ShippingByWeightListModel model)
+        public IActionResult Configure(ShippingByWeightListModel model)
         {
             _shippingByWeightSettings.LimitMethodsToCreated = model.LimitMethodsToCreated;
             _shippingByWeightSettings.CalculatePerWeightUnit = model.CalculatePerWeightUnit;

@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj" />
     <ProjectReference Include="..\..\Libraries\SmartStore.Data\SmartStore.Data.csproj" />
     <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
+    <ProjectReference Include="..\..\Plugins\SmartStore.ShippingByWeight\SmartStore.ShippingByWeight.csproj" />
     <ProjectReference Include="..\SmartStore.Data.Tests\SmartStore.Data.Tests.csproj" />
     <ProjectReference Include="..\SmartStore.Services.Testing\SmartStore.Services.Testing.csproj" />
     <ProjectReference Include="..\SmartStore.Tests\SmartStore.Tests.csproj" />

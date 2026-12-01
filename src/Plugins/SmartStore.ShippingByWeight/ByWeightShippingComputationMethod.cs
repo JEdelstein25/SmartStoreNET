@@ -1,18 +1,20 @@
 ﻿using System;
-using System.Data.Entity.Migrations;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core;
+using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Shipping;
 using SmartStore.Core.Domain.Tax;
 using SmartStore.Core.Localization;
 using SmartStore.Core.Plugins;
+using SmartStore.Data;
+using SmartStore.Data.Setup.Plugins;
 using SmartStore.Services;
 using SmartStore.Services.Catalog;
 using SmartStore.Services.Localization;
 using SmartStore.Services.Shipping;
 using SmartStore.Services.Shipping.Tracking;
 using SmartStore.Services.Tax;
-using SmartStore.ShippingByWeight.Data.Migrations;
+using SmartStore.ShippingByWeight.Data;
 using SmartStore.ShippingByWeight.Services;
 
 namespace SmartStore.ShippingByWeight
@@ -28,6 +30,7 @@ namespace SmartStore.ShippingByWeight
         private readonly IPriceFormatter _priceFormatter;
         private readonly ICommonServices _services;
         private readonly ITaxService _taxService;
+        private readonly Lazy<IEfDataProvider> _dataProvider;
 
         public ByWeightShippingComputationMethod(
             IShippingService shippingService,
@@ -38,7 +41,8 @@ namespace SmartStore.ShippingByWeight
             ILocalizationService localizationService,
             IPriceFormatter priceFormatter,
             ICommonServices services,
-            ITaxService taxService)
+            ITaxService taxService,
+            Lazy<IEfDataProvider> dataProvider)
         {
             _shippingService = shippingService;
             _storeContext = storeContext;
@@ -49,6 +53,7 @@ namespace SmartStore.ShippingByWeight
             _priceFormatter = priceFormatter;
             _services = services;
             _taxService = taxService;
+            _dataProvider = dataProvider;
 
             T = NullLocalizer.Instance;
         }
@@ -101,6 +106,13 @@ namespace SmartStore.ShippingByWeight
             }
 
             return shippingTotal;
+        }
+
+        private ShippingByWeightObjectContext CreateContext()
+        {
+            return new ShippingByWeightObjectContext(PluginObjectContext.CreateOptions<ShippingByWeightObjectContext>(
+                _dataProvider.Value,
+                DataSettings.Current.DataConnectionString));
         }
 
         #endregion
@@ -219,6 +231,12 @@ namespace SmartStore.ShippingByWeight
         /// </summary>
         public override void Install()
         {
+            // Keeps the ShippingByWeight table and its __MigrationHistory rows of a 4.2 shop; creates the table otherwise.
+            using (var context = CreateContext())
+            {
+                PluginDatabase.Install(context);
+            }
+
             _localizationService.ImportPluginResourcesFromXml(this.PluginDescriptor);
 
             base.Install();
@@ -229,8 +247,11 @@ namespace SmartStore.ShippingByWeight
         /// </summary>
         public override void Uninstall()
         {
-            var migrator = new DbMigrator(new Configuration());
-            migrator.Update(DbMigrator.InitialDatabase);
+            // Drops the ShippingByWeight table and deletes the plugin's __MigrationHistory rows.
+            using (var context = CreateContext())
+            {
+                PluginDatabase.Uninstall(context);
+            }
 
             _localizationService.DeleteLocaleStringResources(PluginDescriptor.ResourceRootKey);
 

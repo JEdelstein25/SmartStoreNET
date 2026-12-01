@@ -1,47 +1,30 @@
-using System.Data.Entity;
-using SmartStore.Data;
-using SmartStore.Data.Setup;
-using SmartStore.ShippingByWeight.Data.Migrations;
+using Microsoft.EntityFrameworkCore;
+using SmartStore.Data.Setup.Plugins;
+using SmartStore.ShippingByWeight.Domain;
 
 namespace SmartStore.ShippingByWeight.Data
 {
     /// <summary>
-    /// Object context
+    /// The plugin's context: the ShippingByWeight table as SmartStoreNET 4.2's three EF6 migrations left it.
     /// </summary>
-    public class ShippingByWeightObjectContext : ObjectContextBase
+    public class ShippingByWeightObjectContext : PluginObjectContext
     {
         public const string ALIASKEY = "sm_object_context_shipping_weight_zip";
 
-        static ShippingByWeightObjectContext()
-        {
-            var initializer = new MigrateDatabaseInitializer<ShippingByWeightObjectContext, Configuration>
-            {
-                TablesToCheck = new[] { "ShippingByWeight" }
-            };
-            Database.SetInitializer(initializer);
-        }
-
-        /// <summary>
-        /// For tooling support, e.g. EF Migrations
-        /// </summary>
-        public ShippingByWeightObjectContext()
-            : base()
+        public ShippingByWeightObjectContext(DbContextOptions<ShippingByWeightObjectContext> options)
+            : base(options)
         {
         }
 
-        public ShippingByWeightObjectContext(string nameOrConnectionString)
-            : base(nameOrConnectionString, ALIASKEY)
-        {
-        }
+        public override string ContextKey => "SmartStore.ShippingByWeight";
 
-        protected override void OnModelCreating(DbModelBuilder modelBuilder)
-        {
-            modelBuilder.Configurations.Add(new ShippingByWeightRecordMap());
+        public override string HeadMigrationId => "201506290747117_ZipCode";
 
-            //disable EdmMetadata generation
-            //modelBuilder.Conventions.Remove<IncludeMetadataConvention>();
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.ApplyConfiguration(new ShippingByWeightRecordMap());
+
             base.OnModelCreating(modelBuilder);
         }
-
     }
 }

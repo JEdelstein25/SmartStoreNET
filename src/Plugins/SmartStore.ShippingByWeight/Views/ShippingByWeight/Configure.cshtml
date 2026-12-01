@@ -1,6 +1,4 @@
-﻿@using SmartStore.ShippingByWeight.Models;
-@using SmartStore.Web.Framework;
-@using Telerik.Web.Mvc.UI;
+﻿@using Microsoft.AspNetCore.Mvc.Razor
 @model ShippingByWeightListModel
 @{
 	Layout = "";
@@ -13,20 +11,8 @@
 	</button>
 </div>
 
-@using (Html.BeginForm())
-{
-	@Html.AntiForgeryToken()
-
-	@Html.SmartStore().TabStrip().Name("shipping-by-weight-edit").Style(TabsStyle.Material).Items(x =>
-	{
-		x.Add().Text(T("Plugins.Shipping.ByWeight.TabTitleGrid").Text).Content(TabGrid()).Selected(true);
-		x.Add().Text(T("Plugins.Shipping.ByWeight.TabTitleSettings").Text).Content(TabSettings());
-	})
-}
-
-@helper TabSettings()
-{	
-	<table class="adminContent mb-5">
+@{
+	Func<dynamic, HelperResult> tabSettings = @<table class="adminContent mb-5">
 		<tr>
 			<td class="adminTitle">
 				@Html.SmartLabelFor(model => model.CalculatePerWeightUnit)
@@ -54,13 +40,15 @@
 				@Html.ValidationMessageFor(model => model.IncludeWeightOfFreeShippingProducts)
 			</td>
 		</tr>
-	</table>
-}
+	</table>;
 
-@helper TabGrid()
-{
-	<div>
-		@(Html.Telerik().Grid<ShippingByWeightModel>()
+	Func<dynamic, HelperResult> gridCommands = @<a href="#addrecord-window" id="addrecord-button" data-toggle="modal" class="btn btn-primary btn-sm">
+		<i class="fa fa-plus"></i>
+		<span>@T("Plugins.Shipping.ByTotal.AddNewRecordTitle")</span>
+	</a>;
+
+	Func<dynamic, HelperResult> tabGrid = @<div>
+		@(Html.SmartStore().Grid<ShippingByWeightModel>()
 			.Name("shipping-byweight-grid")
 			.DataKeys(keys => keys.Add(x => x.Id).RouteKey("Id"))
 			.Columns(columns =>
@@ -85,8 +73,7 @@
 				columns.Bound(x => x.UsePercentage)
 					.Width("8%")
 					.Centered()
-					.Template(item => @Html.SymbolForBool(item.UsePercentage))
-					.ClientTemplate(@Html.SymbolForBool("UsePercentage"));
+					.ClientTemplate(Html.SymbolForBool("UsePercentage"));
 				columns.Bound(x => x.ShippingChargePercentage)
 					.Width("8%")
 					.Format("{0:0.00}");
@@ -101,32 +88,35 @@
 					.Format("{0:0.00}");
 				columns.Command(commands =>
 				{
-					commands.Edit();
-					commands.Delete();
-				}).Width("12%").HtmlAttributes(new { align = "right" });
+					commands.Edit().Localize(T);
+					commands.Delete().Localize(T);
+				}).Width("12%").RightAlign();
 
 			})
 			.DataBinding(dataBinding =>
 			{
 				dataBinding.Ajax()
-					.Select("RatesList", "ShippingByWeight", new RouteValueDictionary() { { "area", "SmartStore.ShippingByWeight" } })
-					.Update("RateUpdate", "ShippingByWeight", new RouteValueDictionary() { { "area", "SmartStore.ShippingByWeight" } })
-					.Delete("RateDelete", "ShippingByWeight", new RouteValueDictionary() { { "area", "SmartStore.ShippingByWeight" } });
+					.Select("RatesList", "ShippingByWeight", new { area = "SmartStore.ShippingByWeight" })
+					.Update("RateUpdate", "ShippingByWeight", new { area = "SmartStore.ShippingByWeight" })
+					.Delete("RateDelete", "ShippingByWeight", new { area = "SmartStore.ShippingByWeight" });
 			})
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
 			.Editable(x => x.Mode(GridEditMode.InLine))
-			.ToolBar(commands => commands.Template(ShippingByWeightGridCommands))
+			.ToolBar(commands => commands.Template(gridCommands(null)))
 			.PreserveGridState()
 			.EnableCustomBinding(true))
-	</div>
+	</div>;
 }
 
-@helper ShippingByWeightGridCommands(Grid<ShippingByWeightModel> grid)
+@using (Html.BeginForm())
 {
-	<a href="#addrecord-window" id="addrecord-button" data-toggle="modal" class="t-button t-button-primary">
-		<i class="fa fa-plus"></i>
-		<span>@T("Plugins.Shipping.ByTotal.AddNewRecordTitle")</span>
-	</a>
+	@Html.AntiForgeryToken()
+
+	@Html.SmartStore().TabStrip().Name("shipping-by-weight-edit").Style(TabsStyle.Material).Items(x =>
+	{
+		x.Add().Text(T("Plugins.Shipping.ByWeight.TabTitleGrid").Text).Content(tabGrid).Selected(true);
+		x.Add().Text(T("Plugins.Shipping.ByWeight.TabTitleSettings").Text).Content(tabSettings);
+	})
 }
 
 <script>
@@ -147,7 +137,7 @@
 				dataType: 'json',
 				success: function (data) {
 					var shippingByTotalGrid = $("#shipping-byweight-grid");
-					shippingByTotalGrid.data('tGrid').ajaxRequest();
+					shippingByTotalGrid.data('smartGrid').ajaxRequest();
 				},
 				error: function (xhr, ajaxOptions, thrownError) {
 					alert('Failed to add record.');
