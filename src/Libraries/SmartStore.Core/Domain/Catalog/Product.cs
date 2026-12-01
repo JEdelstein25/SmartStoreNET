@@ -757,7 +757,7 @@ namespace SmartStore.Core.Domain.Catalog
         public bool BasePriceEnabled { get; set; }
 
         /// <summary>
-        /// Measure unit for the base price (e.g. "kg", "g", "qm²" etc.)
+        /// Measure unit for the base price (e.g. "kg", "g", "qmÂ²" etc.)
         /// </summary>
         [DataMember]
         public string BasePriceMeasureUnit { get; set; }
