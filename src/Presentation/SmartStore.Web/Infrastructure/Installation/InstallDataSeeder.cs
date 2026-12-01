@@ -139,7 +139,8 @@ namespace SmartStore.Web.Infrastructure.Installation
                 _ctx.DetachAll(false);
             }
 
-            MigratorUtils.ExecutePendingResourceMigrations(locPath, _ctx);
+            // The resource files contain every resource up to the 4.2 head (head.txt). Resources of later versions
+            // are added by StartupDatabaseInitializer on the first start.
         }
 
         private void PopulateCurrencies()
@@ -482,8 +483,8 @@ namespace SmartStore.Web.Infrastructure.Installation
             _ctx = context;
             _data.Initialize(_ctx);
 
-            _ctx.Configuration.AutoDetectChangesEnabled = false;
-            _ctx.Configuration.ValidateOnSaveEnabled = false;
+            _ctx.AutoDetectChangesEnabled = false;
+            _ctx.ValidateOnSaveEnabled = false;
             _ctx.HooksEnabled = false;
 
             _config.ProgressMessageCallback("Progress.CreatingRequiredData");
