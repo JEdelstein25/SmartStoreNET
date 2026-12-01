@@ -1,5 +1,3 @@
-@using Telerik.Web.Mvc.UI
-
 @functions{
 	private double? Value
 	{
@@ -30,18 +28,27 @@
 	}
 }
 
-<div class="@CssClass">
-	@(Html.Telerik().NumericTextBox<double>()
+@{
+	var numericTextBox = Html.SmartStore().NumericTextBox<double>()
 			.Name(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty))
+			.HtmlAttribute("id", Html.IdForModel())
 			.EmptyMessage(GetMetadata<string>("placeholder") ?? T("Common.EnterValue"))
             .ButtonTitleUp(T("Common.IncreaseValue"))
             .ButtonTitleDown(T("Common.DecreaseValue"))
 			.Value(Value)
 			.MinValue(GetMetadata<double?>("min"))
 			.MaxValue(GetMetadata<double?>("max"))
-			.IncrementStep(GetMetadata<double?>("step") ?? 1)
-			.DecimalDigits(4)   //always display 4 digits
-	)
+			.DecimalDigits(4);   //always display 4 digits
+
+	// Without a step, the input accepts any number of decimals (step 1 would reject 1.5).
+	if (TryGetMetadata<double?>("step", out var step) && step.HasValue)
+	{
+		numericTextBox.IncrementStep(step.Value);
+	}
+}
+
+<div class="@CssClass">
+	@numericTextBox
 
 	@if (TryGetMetadata<string>("postfix", out var postfix))
 	{
