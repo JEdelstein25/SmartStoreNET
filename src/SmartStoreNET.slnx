@@ -21,6 +21,7 @@
     <Project Path="Plugins/SmartStore.GoogleMerchantCenter/SmartStore.GoogleMerchantCenter.csproj" />
     <Project Path="Plugins/SmartStore.OfflinePayment/SmartStore.OfflinePayment.csproj" />
     <Project Path="Plugins/SmartStore.PayPal/SmartStore.PayPal.csproj" />
+    <Project Path="Plugins/SmartStore.PayPal/PayPalSvc/SmartStore.PayPal.PayPalSvc.csproj" />
     <Project Path="Plugins/SmartStore.Shipping/SmartStore.Shipping.csproj" />
     <Project Path="Plugins/SmartStore.ShippingByWeight/SmartStore.ShippingByWeight.csproj" />
     <Project Path="Plugins/SmartStore.Tax/SmartStore.Tax.csproj" />
