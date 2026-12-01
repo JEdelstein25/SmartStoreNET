@@ -1,0 +1,20 @@
+@* Theme views compile at run time and do not see Views/_ViewImports.cshtml: the same page base type and namespaces. FlexBlack and FlexBlue have no views of their own; they use these. *@
+@inherits SmartStore.Web.Framework.Theming.WebViewPage<TModel>
+@using System.Linq
+@using Microsoft.AspNetCore.Html
+@using Microsoft.AspNetCore.Http.Extensions
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Microsoft.AspNetCore.Routing
+@using SmartStore
+@using SmartStore.Core
+@using SmartStore.Core.Infrastructure
+@using SmartStore.Services
+@using SmartStore.Utilities
+@using SmartStore.Web.Framework
+@using SmartStore.Web.Framework.Filters
+@using SmartStore.Web.Framework.UI
+@using SmartStore.Web.Framework.Security
+@using SmartStore.Web.Framework.Theming
+@addTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
+@removeTagHelper Microsoft.AspNetCore.Mvc.Razor.TagHelpers.BodyTagHelper, Microsoft.AspNetCore.Mvc.Razor
+@removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers

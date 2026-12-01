@@ -1,46 +1,25 @@
-﻿@model SmartStore.Web.Models.Common.CookieManagerModel
+@model SmartStore.Web.Models.Common.CookieManagerModel
 @using SmartStore.Services.Customers;
 @using SmartStore.Core.Plugins;
 @{
-	Layout = "";
+	// Formerly @helper DialogBody() and @helper Footer(): Razor templates, which the window renders where the helpers were called.
+	Func<object, IHtmlContent> dialogBody = @<text>
+	@{
+		var requiredCookieInfos = new List<CookieInfo>();
+		var analyticsCookieInfos = new List<CookieInfo>();
+		var thirdPartyCookieInfos = new List<CookieInfo>();
 
-	Html.SmartStore().Window()
-		.Name("cookie-manager-window")
-		.BodyHtmlAttributes(new { @class = "p-1 pb-md-0 px-md-3" })
-		.CloseOnEscapePress(!Model.ModalCookieConsent)
-		.CloseOnBackdropClick(!Model.ModalCookieConsent)
-		.ShowClose(!Model.ModalCookieConsent)
-		.RenderAtPageEnd(false)
-		.Content(DialogBody())
-		.FooterContent(Footer())
-		.Render();
-}
-
-@helper DialogBody()
-{
-	var requiredCookieInfos = new List<CookieInfo>();
-	var analyticsCookieInfos = new List<CookieInfo>();
-	var thirdPartyCookieInfos = new List<CookieInfo>();
-
-	if (Model.CookiesInfos != null)
-	{
-		requiredCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.Required).ToList();
-		analyticsCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.Analytics).ToList();
-		thirdPartyCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.ThirdParty).ToList();
+		if (Model.CookiesInfos != null)
+		{
+			requiredCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.Required).ToList();
+			analyticsCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.Analytics).ToList();
+			thirdPartyCookieInfos = Model.CookiesInfos.Where(x => x.CookieType == CookieType.ThirdParty).ToList();
+		}
 	}
-
-	using (Ajax.BeginForm("SetCookieManagerConsent", "Common", null, new AjaxOptions
-	{
-		HttpMethod = "POST",
-		OnComplete = "OnConsented"
-	}, new
-	{
-		id = "cookie-manager-consent"
-	}))
-	{
+	<form action="@Url.Action("SetCookieManagerConsent", "Common")" method="post" id="cookie-manager-consent" data-ajax="true" data-ajax-method="POST" data-ajax-complete="OnConsented">
 		@Html.HiddenFor(x => x.AcceptAll)
 
-		if (!Model.ModalCookieConsent)
+		@if (!Model.ModalCookieConsent)
 		{
 			<button type="button" class="cm-close close" data-dismiss="modal"><span aria-hidden="true">&times;</span></button>
 		}
@@ -160,11 +139,10 @@
 				</div>
 			}
 		</div>
-	}
-}
+	</form>
+	</text>;
 
-@helper Footer()
-{
+	Func<object, IHtmlContent> footer = @<text>
 	<div class="cm-footer container">
 		<div class="row">
 			<div class="col-6 pr-1">
@@ -179,6 +157,22 @@
 			</div>
 		</div>
 	</div>
+	</text>;
+}
+
+@{
+	Layout = "";
+
+	Html.SmartStore().Window()
+		.Name("cookie-manager-window")
+		.BodyHtmlAttributes(new { @class = "p-1 pb-md-0 px-md-3" })
+		.CloseOnEscapePress(!Model.ModalCookieConsent)
+		.CloseOnBackdropClick(!Model.ModalCookieConsent)
+		.ShowClose(!Model.ModalCookieConsent)
+		.RenderAtPageEnd(false)
+		.Content(dialogBody(null))
+		.FooterContent(footer(null))
+		.Render();
 }
 
 <script>

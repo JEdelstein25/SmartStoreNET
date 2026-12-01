@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using System.Xml.Linq;
 using SmartStore.Core;
 using SmartStore.Core.Domain.Blogs;
@@ -41,6 +42,7 @@ using SmartStore.Web.Models.Blogs;
 using SmartStore.Web.Models.Catalog;
 using SmartStore.Web.Models.Common;
 using SmartStore.Web.Models.News;
+using SmartStore.Web.Infrastructure;
 
 namespace SmartStore.Web.Controllers
 {
@@ -205,7 +207,7 @@ namespace SmartStore.Web.Controllers
         {
             if (currentLanguageId != model.Id)
             {
-                var routeValues = this.Request.RequestContext.RouteData.Values;
+                var routeValues = RouteData.Values;
                 var controller = routeValues["controller"].ToString();
 
                 if (!routeValues.TryGetValue(controller + "id", out var val))
@@ -231,7 +233,7 @@ namespace SmartStore.Web.Controllers
 
                     if (activeSlug.HasValue())
                     {
-                        var helper = new LocalizedUrlHelper(Request.ApplicationPath, activeSlug, false);
+                        var helper = new LocalizedUrlHelper(Request.PathBase.Value, activeSlug, false);
                         return helper;
                     }
                 }
@@ -287,7 +289,7 @@ namespace SmartStore.Web.Controllers
 
             var model = new MetaPropertiesModel
             {
-                Url = Url.RouteUrl("BlogPost", new { SeName = blogPost.SeName }, Request.Url.Scheme),
+                Url = Url.RouteUrl("BlogPost", new { SeName = blogPost.SeName }, Request.Scheme),
                 Title = blogPost.MetaTitle,
                 PublishedTime = blogPost.CreatedOnUTC,
                 Description = blogPost.MetaDescription,
@@ -316,7 +318,7 @@ namespace SmartStore.Web.Controllers
 
             var model = new MetaPropertiesModel
             {
-                Url = Url.RouteUrl("NewsItem", new { SeName = newsItem.SeName }, Request.Url.Scheme),
+                Url = Url.RouteUrl("NewsItem", new { SeName = newsItem.SeName }, Request.Scheme),
                 Title = newsItem.MetaTitle,
                 PublishedTime = newsItem.CreatedOnUTC,
                 Description = newsItem.MetaDescription,
@@ -339,7 +341,7 @@ namespace SmartStore.Web.Controllers
 
             var model = new MetaPropertiesModel
             {
-                Url = Url.RouteUrl("Product", new { SeName = product.SeName }, Request.Url.Scheme),
+                Url = Url.RouteUrl("Product", new { SeName = product.SeName }, Request.Scheme),
                 Title = product.Name.Value,
                 Type = "product"
             };
@@ -366,7 +368,7 @@ namespace SmartStore.Web.Controllers
 
             var model = new MetaPropertiesModel
             {
-                Url = Url.RouteUrl("Category", new { SeName = category.SeName }, Request.Url.Scheme),
+                Url = Url.RouteUrl("Category", new { SeName = category.SeName }, Request.Scheme),
                 Title = category.Name.Value,
                 Description = category.MetaDescription?.Value,
                 Type = "product"
@@ -388,7 +390,7 @@ namespace SmartStore.Web.Controllers
 
             var model = new MetaPropertiesModel
             {
-                Url = Url.RouteUrl("Manufacturer", new { SeName = manufacturer.SeName }, Request.Url.Scheme),
+                Url = Url.RouteUrl("Manufacturer", new { SeName = manufacturer.SeName }, Request.Scheme),
                 Title = manufacturer.Name.Value,
                 Description = manufacturer.MetaDescription.Value,
                 Type = "product"
@@ -403,7 +405,7 @@ namespace SmartStore.Web.Controllers
         [NonAction]
         private void PrepareMetaPropertiesModel(MetaPropertiesModel model, MediaFileInfo fileInfo)
         {
-            model.Site = Url.RouteUrl("HomePage", null, Request.Url.Scheme);
+            model.Site = Url.RouteUrl("HomePage", null, Request.Scheme);
             model.SiteName = Services.StoreContext.CurrentStore.Name;
 
             var imageUrl = fileInfo?.GetUrl();
@@ -485,7 +487,7 @@ namespace SmartStore.Web.Controllers
                 Services.WorkContext.WorkingLanguage = language;
             }
 
-            var helper = new LocalizedUrlHelper(HttpContext.Request.ApplicationPath, returnUrl, false);
+            var helper = new LocalizedUrlHelper(HttpContext.Request.PathBase.Value, returnUrl, false);
 
             if (_localizationSettings.SeoFriendlyUrlsForLanguagesEnabled)
             {
@@ -685,7 +687,7 @@ namespace SmartStore.Web.Controllers
         {
             if (!_themeSettings.AllowCustomerToSelectTheme || (themeName.HasValue() && !_themeRegistry.Value.ThemeManifestExists(themeName)))
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             _themeContext.WorkingThemeName = themeName;
@@ -864,7 +866,7 @@ namespace SmartStore.Web.Controllers
         public ActionResult GenericUrl()
         {
             // Seems that no entity was found
-            return HttpNotFound();
+            return NotFound();
         }
 
         [ChildActionOnly]
@@ -919,57 +921,6 @@ namespace SmartStore.Web.Controllers
             }
 
             return result;
-        }
-
-        [OverrideActionFilters, OverrideAuthorization]
-        public ActionResult PdfReceiptHeader(PdfHeaderFooterVariables vars, int storeId = 0, bool isPartial = false)
-        {
-            var model = PreparePdfReceiptHeaderFooterModel(storeId);
-            model.Variables = vars;
-
-            ViewBag.IsPartial = isPartial;
-
-            if (isPartial)
-                return PartialView(model);
-            return View(model);
-        }
-
-        [OverrideActionFilters, OverrideAuthorization]
-        public ActionResult PdfReceiptFooter(PdfHeaderFooterVariables vars, int storeId = 0, bool isPartial = false)
-        {
-            var model = PreparePdfReceiptHeaderFooterModel(storeId);
-            model.Variables = vars;
-
-            ViewBag.IsPartial = isPartial;
-
-            if (isPartial)
-                return PartialView(model);
-            return View(model);
-        }
-
-        protected PdfReceiptHeaderFooterModel PreparePdfReceiptHeaderFooterModel(int storeId)
-        {
-            return Services.Cache.Get("PdfReceiptHeaderFooterModel-{0}".FormatInvariant(storeId), () =>
-            {
-                var model = new PdfReceiptHeaderFooterModel { StoreId = storeId };
-                var store = Services.StoreService.GetStoreById(model.StoreId) ?? Services.StoreContext.CurrentStore;
-
-                var companyInfoSettings = Services.Settings.LoadSetting<CompanyInformationSettings>(store.Id);
-                var bankSettings = Services.Settings.LoadSetting<BankConnectionSettings>(store.Id);
-                var contactSettings = Services.Settings.LoadSetting<ContactDataSettings>(store.Id);
-                var pdfSettings = Services.Settings.LoadSetting<PdfSettings>(store.Id);
-
-                model.StoreName = store.Name;
-                model.StoreUrl = store.Url;
-                model.LogoId = pdfSettings.LogoPictureId != 0 ? pdfSettings.LogoPictureId : store.LogoMediaFileId;
-
-                model.MerchantCompanyInfo = companyInfoSettings;
-                model.MerchantBankAccount = bankSettings;
-                model.MerchantContactData = contactSettings;
-                model.MerchantFormattedAddress = Services.Resolve<IAddressService>().FormatAddress(companyInfoSettings, true);
-
-                return model;
-            }, TimeSpan.FromMinutes(1) /* 1 min. (just for the duration of pdf processing) */);
         }
 
         #region CookieManager
@@ -1046,7 +997,7 @@ namespace SmartStore.Web.Controllers
 
             _cookieManager.SetConsentCookie(Response, model.AnalyticsConsent, model.ThirdPartyConsent);
 
-            if (!HttpContext.Request.IsAjaxRequest() && !ControllerContext.IsChildAction)
+            if (!HttpContext.Request.IsAjaxRequest() && !ControllerContext.IsChildAction())
             {
                 return RedirectToReferrer();
             }
@@ -1080,5 +1031,83 @@ namespace SmartStore.Web.Controllers
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// The PDF receipt header and footer, which the PDF converter requests by URL as Common/PdfReceiptHeader and Common/PdfReceiptFooter.
+    /// MVC 5 skipped CommonController's storefront filters for them with [OverrideActionFilters, OverrideAuthorization];
+    /// ASP.NET Core cannot override filters, so they live on a SmartController without the PublicControllerBase filters
+    /// (store closed, navigation restrictions, URL rewriting).
+    /// </summary>
+    [ControllerName("Common")]
+    public partial class PdfReceiptController : SmartController
+    {
+        public ActionResult PdfReceiptHeader(PdfHeaderFooterVariables vars, int storeId = 0, bool isPartial = false)
+        {
+            var model = PreparePdfReceiptHeaderFooterModel(storeId);
+            model.Variables = vars;
+
+            ViewBag.IsPartial = isPartial;
+
+            if (isPartial)
+                return PartialView(model);
+            return View(model);
+        }
+
+        public ActionResult PdfReceiptFooter(PdfHeaderFooterVariables vars, int storeId = 0, bool isPartial = false)
+        {
+            var model = PreparePdfReceiptHeaderFooterModel(storeId);
+            model.Variables = vars;
+
+            ViewBag.IsPartial = isPartial;
+
+            if (isPartial)
+                return PartialView(model);
+            return View(model);
+        }
+
+        protected PdfReceiptHeaderFooterModel PreparePdfReceiptHeaderFooterModel(int storeId)
+        {
+            return Services.Cache.Get("PdfReceiptHeaderFooterModel-{0}".FormatInvariant(storeId), () =>
+            {
+                var model = new PdfReceiptHeaderFooterModel { StoreId = storeId };
+                var store = Services.StoreService.GetStoreById(model.StoreId) ?? Services.StoreContext.CurrentStore;
+
+                var companyInfoSettings = Services.Settings.LoadSetting<CompanyInformationSettings>(store.Id);
+                var bankSettings = Services.Settings.LoadSetting<BankConnectionSettings>(store.Id);
+                var contactSettings = Services.Settings.LoadSetting<ContactDataSettings>(store.Id);
+                var pdfSettings = Services.Settings.LoadSetting<PdfSettings>(store.Id);
+
+                model.StoreName = store.Name;
+                model.StoreUrl = store.Url;
+                model.LogoId = pdfSettings.LogoPictureId != 0 ? pdfSettings.LogoPictureId : store.LogoMediaFileId;
+
+                model.MerchantCompanyInfo = companyInfoSettings;
+                model.MerchantBankAccount = bankSettings;
+                model.MerchantContactData = contactSettings;
+                model.MerchantFormattedAddress = Services.Resolve<IAddressService>().FormatAddress(companyInfoSettings, true);
+
+                return model;
+            }, TimeSpan.FromMinutes(1) /* 1 min. (just for the duration of pdf processing) */);
+        }
+    }
+
+    /// <summary>
+    /// Gives a controller another controller's name in routing and view lookup (the controller route value).
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class)]
+    internal sealed class ControllerNameAttribute : Attribute, IControllerModelConvention
+    {
+        private readonly string _name;
+
+        public ControllerNameAttribute(string name)
+        {
+            _name = name;
+        }
+
+        public void Apply(ControllerModel controller)
+        {
+            controller.ControllerName = _name;
+        }
     }
 }

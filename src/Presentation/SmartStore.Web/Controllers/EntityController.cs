@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.Entity;
+using Microsoft.EntityFrameworkCore;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Catalog;
 using SmartStore.Core.Domain.Customers;
@@ -89,7 +91,7 @@ namespace SmartStore.Web.Controllers
         }
 
         [HttpPost]
-        public ActionResult Picker(EntityPickerModel model, FormCollection form)
+        public ActionResult Picker(EntityPickerModel model, IFormCollection form)
         {
             try
             {
@@ -182,8 +184,8 @@ namespace SmartStore.Web.Controllers
                                     MainPictureId = x.MainPictureId
                                 })
                                 .OrderBy(x => x.Name)
-                                .Skip(() => skip)
-                                .Take(() => model.PageSize)
+                                .Skip(skip)
+                                .Take(model.PageSize)
                                 .ToList();
                         }
 
