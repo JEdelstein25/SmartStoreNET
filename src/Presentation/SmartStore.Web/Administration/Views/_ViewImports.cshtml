@@ -1,0 +1,25 @@
+@* Replaces Views/Web.config: the page base type and the namespaces every admin view imports. Add a model namespace when its folder is ported. *@
+@inherits SmartStore.Web.Framework.Theming.WebViewPage<TModel>
+@using System
+@using System.Collections.Generic
+@using System.Linq
+@using System.Linq.Expressions
+@using Microsoft.AspNetCore.Html
+@using Microsoft.AspNetCore.Mvc
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Microsoft.AspNetCore.Routing
+@using SmartStore
+@using SmartStore.Utilities
+@* #65: @using SmartStore.Admin.Extensions once Extensions/HtmlHelperExtensions.cs compiles. *@
+@using SmartStore.Core
+@using SmartStore.Core.Events
+@using SmartStore.Core.Infrastructure
+@using SmartStore.Web.Framework
+@using SmartStore.Web.Framework.Modelling
+@using SmartStore.Web.Framework.Events
+@using SmartStore.Web.Framework.UI
+@using SmartStore.Web.Framework.Security
+@using SmartStore.Web.Framework.Theming
+@using SmartStore.Services
+@* MVC 5 views put C# in <body> attributes, which the default body tag helper does not allow. *@
+@removeTagHelper Microsoft.AspNetCore.Mvc.Razor.TagHelpers.BodyTagHelper, Microsoft.AspNetCore.Mvc.Razor

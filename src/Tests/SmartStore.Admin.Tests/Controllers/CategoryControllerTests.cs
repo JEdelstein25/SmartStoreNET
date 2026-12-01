@@ -1,6 +1,6 @@
 ﻿using NUnit.Framework;
 
-namespace SmartStore.Web.MVC.Tests.Admin.Controllers
+namespace SmartStore.Admin.Tests.Controllers
 {
     [TestFixture]
     public class CategoryControllerTests : SmartStore.Tests.TestsBase

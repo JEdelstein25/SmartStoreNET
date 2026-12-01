@@ -1,4 +1,4 @@
-@model string[]
+﻿@model string[]
 
 @using Newtonsoft.Json.Linq;
 @using SmartStore.Utilities;
@@ -19,7 +19,7 @@
 }
 
 @{
-    var id = ViewData.TemplateInfo.GetFullHtmlFieldId(string.Empty);
+    var id = Html.GenerateIdFromName(ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty));
     var name = ViewData.TemplateInfo.GetFullHtmlFieldName(string.Empty);
     var widgetProvider = EngineContext.Current.Resolve<IWidgetProvider>();
     var jsonZones = (JObject)widgetProvider.GetAllKnownWidgetZones();
@@ -86,5 +86,5 @@
 }
 
 @Html.ListBox("", 
-	new MultiSelectList(zones, "Value", "Text", "Group.Name", selectedValues), 
+	new MultiSelectList(zones, "Value", "Text", selectedValues, "Group.Name"), 
 	new { @class = cssClass, multiple = "multiple", size = 1, data_tags = "true", value = Value, name = name, id = id })

@@ -1,11 +1,25 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Xml.Linq;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Collections;
+using SmartStore.Utilities;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Infrastructure
 {
     public partial class AdminMenu : MenuBase
     {
+        public const string SitemapPath = "~/Administration/sitemap.config";
+
+        // Attributes Telerik's XmlSiteMap read into SiteMapNode properties; every other attribute went to SiteMapNode.Attributes.
+        private static readonly HashSet<string> _knownAttributes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "title", "visible", "route", "controller", "action", "url", "area",
+            "lastModifiedAt", "changeFrequency", "updatePriority", "includeInSearchEngineIndex"
+        };
+
         public override string Name => "Admin";
 
         public override bool ApplyPermissions => true;
@@ -21,74 +35,96 @@ namespace SmartStore.Admin.Infrastructure
 
         protected override TreeNode<MenuItem> Build()
         {
-            var xmlSiteMap = new Telerik.Web.Mvc.XmlSiteMap();
-            xmlSiteMap.LoadFrom("~/Administration/sitemap.config");
+            var doc = XDocument.Load(CommonHelper.MapPath(SitemapPath));
+            var rootElement = doc.Root.Elements("siteMapNode").First();
 
-            var rootNode = ConvertSitemapNodeToMenuItemNode(xmlSiteMap.RootNode);
+            var rootNode = ConvertSitemapNodeToMenuItemNode(rootElement);
 
             Services.EventPublisher.Publish(new MenuBuiltEvent(Name, rootNode));
 
             return rootNode;
         }
 
-        protected virtual TreeNode<MenuItem> ConvertSitemapNodeToMenuItemNode(Telerik.Web.Mvc.SiteMapNode node)
+        /// <summary>
+        /// Reads sitemap.config as Telerik's XmlSiteMap did and converts it to menu items.
+        /// </summary>
+        public static TreeNode<MenuItem> ConvertSitemapNodeToMenuItemNode(XElement node)
         {
             var item = new MenuItem();
             var root = new TreeNode<MenuItem>(item);
 
-            var id = node.Attributes.ContainsKey("id")
-                ? node.Attributes["id"] as string
-                : string.Empty;
+            string Attr(string name) => node.Attribute(name)?.Value;
 
+            var attributes = node.Attributes()
+                .Where(x => !_knownAttributes.Contains(x.Name.LocalName))
+                .ToDictionary(x => x.Name.LocalName, x => (object)x.Value, StringComparer.OrdinalIgnoreCase);
+
+            var routeValues = new RouteValueDictionary();
+            var first = node.Elements().FirstOrDefault();
+            if (first != null && first.Name.LocalName == "routeValues")
+            {
+                foreach (var value in first.Elements())
+                {
+                    routeValues[value.Name.LocalName] = value.Value;
+                }
+            }
+
+            if (Attr("area") != null)
+            {
+                routeValues["area"] = Attr("area");
+            }
+
+            var id = attributes.TryGetValue("id", out var idValue) ? idValue as string : string.Empty;
             root.Id = id;
 
-            if (node.RouteName.HasValue())
+            if (Attr("route").HasValue())
             {
-                item.RouteName = node.RouteName;
+                item.RouteName = Attr("route");
+                item.RouteValues = routeValues;
             }
-            else if (node.ActionName.HasValue() && node.ControllerName.HasValue())
+            else if (Attr("action").HasValue() && Attr("controller").HasValue())
             {
-                item.ActionName = node.ActionName;
-                item.ControllerName = node.ControllerName;
+                item.ActionName = Attr("action");
+                item.ControllerName = Attr("controller");
+                item.RouteValues = routeValues;
             }
-            else if (node.Url.HasValue())
+            else if (Attr("url").HasValue())
             {
-                item.Url = node.Url;
+                item.Url = Attr("url");
             }
-            item.RouteValues = node.RouteValues;
 
             item.Id = id;
-            item.Visible = node.Visible;
-            item.Text = node.Title;
-            item.Attributes.Merge(node.Attributes);
+            item.Visible = !bool.TryParse(Attr("visible"), out var visible) || visible;
+            item.Text = Attr("title");
+            item.Attributes.Merge(attributes);
 
-            if (node.Attributes.ContainsKey("permissionNames"))
+            if (attributes.ContainsKey("permissionNames"))
             {
-                item.PermissionNames = node.Attributes["permissionNames"] as string;
+                item.PermissionNames = attributes["permissionNames"] as string;
             }
 
-            if (node.Attributes.ContainsKey("resKey"))
+            if (attributes.ContainsKey("resKey"))
             {
-                item.ResKey = node.Attributes["resKey"] as string;
+                item.ResKey = attributes["resKey"] as string;
             }
 
-            if (node.Attributes.ContainsKey("iconClass"))
+            if (attributes.ContainsKey("iconClass"))
             {
-                item.Icon = node.Attributes["iconClass"] as string;
+                item.Icon = attributes["iconClass"] as string;
             }
 
-            if (node.Attributes.ContainsKey("imageUrl"))
+            if (attributes.ContainsKey("imageUrl"))
             {
-                item.ImageUrl = node.Attributes["imageUrl"] as string;
+                item.ImageUrl = attributes["imageUrl"] as string;
             }
 
-            if (node.Attributes.ContainsKey("isGroupHeader"))
+            if (attributes.ContainsKey("isGroupHeader"))
             {
-                item.IsGroupHeader = Boolean.Parse(node.Attributes["isGroupHeader"] as string);
+                item.IsGroupHeader = Boolean.Parse(attributes["isGroupHeader"] as string);
             }
 
             // Iterate children recursively.
-            foreach (var childNode in node.ChildNodes)
+            foreach (var childNode in node.Elements("siteMapNode"))
             {
                 var childTreeNode = ConvertSitemapNodeToMenuItemNode(childNode);
                 root.Append(childTreeNode);

@@ -1,20 +1,18 @@
-﻿using System.Web.Mvc;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Web.Framework.Routing;
 
 namespace SmartStore.Admin.Infrastructure
 {
     public class RouteProvider : IRouteProvider
     {
-        public void RegisterRoutes(RouteCollection routes)
+        public void RegisterRoutes(IEndpointRouteBuilder routes)
         {
-            var route = routes.MapRoute(
+            // Matches only controllers in the Admin area (AdminMvcOptionsSetup puts SmartStore.Admin.Controllers there).
+            routes.MapAreaControllerRoute(
                 "Admin_default",
-                "Admin/{controller}/{action}/{id}",
-                new { controller = "Home", action = "Index", area = "Admin", id = "" },
-                new[] { "SmartStore.Admin.Controllers" }
-            );
-            route.DataTokens["area"] = "Admin";
+                "Admin",
+                "Admin/{controller=Home}/{action=Index}/{id?}");
         }
 
         public int Priority => 1000;

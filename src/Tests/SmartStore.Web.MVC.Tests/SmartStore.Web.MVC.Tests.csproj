@@ -107,7 +107,6 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Admin\Controllers\CategoryControllerTests.cs" />
     <Compile Include="Events\DateTimeConsumer.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Public\Infrastructure\RouteTestingExtensions.cs" />
@@ -168,7 +167,6 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Admin\Readme.txt" />
     <Content Include="Public\Readme.txt" />
   </ItemGroup>
   <ItemGroup>

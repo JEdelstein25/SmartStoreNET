@@ -18,7 +18,7 @@
 			return "javascript:void(0)";
 		}
 
-		return node.Value.GenerateUrl(this.ViewContext.RequestContext);
+		return node.Value.GenerateUrl(this.ViewContext);
 	}
 }
 
@@ -61,64 +61,66 @@
 				</a>
 				@if (node.HasChildren)
 				{
-					@CreateDropdown(node.Children, true)
+					CreateDropdown(node.Children, true);
 				}
 			</li>
 		}
 	}
 </ul>
 
-@helper CreateDropdown(IEnumerable<TreeNode<SmartStore.Web.Framework.UI.MenuItem>> nodes, bool isRoot)
-{
-	var isFirst = true;
-	var hasIcons = nodes.Any(x => x.Value.Icon.HasValue());
-
-	<ul class='dropdown-menu'>
-		@foreach (var node in nodes)
-		{
-			var item = node.Value;
-
-			if (!item.Visible)
+@{
+	void CreateDropdown(IEnumerable<TreeNode<SmartStore.Web.Framework.UI.MenuItem>> nodes, bool isRoot)
+	{
+		var isFirst = true;
+		var hasIcons = nodes.Any(x => x.Value.Icon.HasValue());
+	
+		<ul class='dropdown-menu'>
+			@foreach (var node in nodes)
 			{
-				continue;
-			}
-
-			var itemText = node.GetItemText(T);
-
-			if (item.IsGroupHeader)
-			{
-				if (!isFirst)
+				var item = node.Value;
+	
+				if (!item.Visible)
 				{
-					<li class="dropdown-divider"></li>
+					continue;
 				}
-				if (item.Text.HasValue() && item.Text != "[SKIP]")
+	
+				var itemText = node.GetItemText(T);
+	
+				if (item.IsGroupHeader)
 				{
-					<li data-id="@item.Id" class="dropdown-header h6">@itemText</li>
-				}
-				isFirst = false;
-				continue;
-			}
-
-			<li data-id="@item.Id" @Html.Attr("class", "dropdown-group", node.HasChildren)>
-				<a class="dropdown-item" href="@GetNodeLink(node)">
-					@if (hasIcons)
+					if (!isFirst)
 					{
-						var iconClass = "fa-fw";
-						if (node.Value.Icon.HasValue())
-						{
-							iconClass += " " + node.Value.Icon;
-						}
-						<i class='@iconClass'></i>
+						<li class="dropdown-divider"></li>
 					}
-					@itemText
-				</a>
-				@if (node.HasChildren)
-				{
-					@CreateDropdown(node.Children, false)
+					if (item.Text.HasValue() && item.Text != "[SKIP]")
+					{
+						<li data-id="@item.Id" class="dropdown-header h6">@itemText</li>
+					}
+					isFirst = false;
+					continue;
 				}
-			</li>
-
-			isFirst = false;
-		}
-	</ul>
+	
+				<li data-id="@item.Id" @Html.Attr("class", "dropdown-group", node.HasChildren)>
+					<a class="dropdown-item" href="@GetNodeLink(node)">
+						@if (hasIcons)
+						{
+							var iconClass = "fa-fw";
+							if (node.Value.Icon.HasValue())
+							{
+								iconClass += " " + node.Value.Icon;
+							}
+							<i class='@iconClass'></i>
+						}
+						@itemText
+					</a>
+					@if (node.HasChildren)
+					{
+						CreateDropdown(node.Children, false);
+					}
+				</li>
+	
+				isFirst = false;
+			}
+		</ul>
+	}
 }
