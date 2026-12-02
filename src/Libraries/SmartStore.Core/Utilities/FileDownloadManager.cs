@@ -19,11 +19,13 @@ namespace SmartStore.Utilities
     {
         private const int _bufferSize = 16384;
 
-        private readonly HttpRequest _httpRequest;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly Lazy<IStoreContext> _storeContext;
 
-        public FileDownloadManager(HttpRequest httpRequest)
+        public FileDownloadManager(IHttpContextAccessor httpContextAccessor, Lazy<IStoreContext> storeContext)
         {
-            _httpRequest = httpRequest;
+            _httpContextAccessor = httpContextAccessor;
+            _storeContext = storeContext;
         }
 
         /// <summary>
@@ -37,7 +39,10 @@ namespace SmartStore.Utilities
         {
             Guard.NotEmpty(url, nameof(url));
 
-            url = WebHelper.GetAbsoluteUrl(url, _httpRequest);
+            var httpRequest = _httpContextAccessor.HttpContext?.Request;
+            url = httpRequest != null
+                ? WebHelper.GetAbsoluteUrl(url, httpRequest)
+                : GetAbsoluteStoreUrl(url);
 
             HttpWebRequest req;
 
@@ -56,11 +61,11 @@ namespace SmartStore.Utilities
                 req.Timeout = timeout.Value;
             }
 
-            if (sendAuthCookie)
+            if (sendAuthCookie && httpRequest != null)
             {
-                req.SetFormsAuthenticationCookie(_httpRequest);
-                req.SetAnonymousIdentCookie(_httpRequest);
-                req.SetVisitorCookie(_httpRequest);
+                req.SetFormsAuthenticationCookie(httpRequest);
+                req.SetAnonymousIdentCookie(httpRequest);
+                req.SetVisitorCookie(httpRequest);
             }
 
             using (var resp = (HttpWebResponse)req.GetResponse())
@@ -96,6 +101,29 @@ namespace SmartStore.Utilities
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Background tasks, such as imports or emails queued by them, have no request:
+        /// resolves the URL against the current store's URL, as the shop is reached from outside.
+        /// </summary>
+        private string GetAbsoluteStoreUrl(string url)
+        {
+            if (url.Contains("://"))
+            {
+                return url;
+            }
+
+            var store = _storeContext.Value.CurrentStore;
+            var host = store.GetHost(store.ForceSslForAllPages);
+
+            if (url.StartsWith("//"))
+            {
+                return new Uri(host).Scheme + ":" + url;
+            }
+
+            // The store URL includes the application path, so ~/path and /path are relative to it.
+            return host.EnsureEndsWith("/") + url.TrimStart('~').TrimStart('/');
         }
 
         /// <summary>
