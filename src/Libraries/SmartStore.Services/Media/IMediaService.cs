@@ -167,6 +167,14 @@ namespace SmartStore.Services.Media
         bool FileExists(string path);
         MediaFileInfo GetFileByPath(string path, MediaLoadFlags flags = MediaLoadFlags.None);
         MediaFileInfo GetFileById(int id, MediaLoadFlags flags = MediaLoadFlags.None);
+
+        /// <summary>
+        /// Gets a file to generate its URL, from the application cache, which keeps it until the file is saved or deleted.
+        /// Unlike <see cref="GetFileById"/>, <see cref="MediaFileInfo.File"/> is a detached copy of the file's columns: navigation properties are not loaded.
+        /// </summary>
+        /// <returns>The file or <c>null</c> when no file has this id.</returns>
+        MediaFileInfo GetCachedFileById(int id);
+
         MediaFileInfo GetFileByName(int folderId, string fileName, MediaLoadFlags flags = MediaLoadFlags.None);
         IList<MediaFileInfo> GetFilesByIds(int[] ids, MediaLoadFlags flags = MediaLoadFlags.AsNoTracking);
         bool CheckUniqueFileName(string path, out string newPath);
