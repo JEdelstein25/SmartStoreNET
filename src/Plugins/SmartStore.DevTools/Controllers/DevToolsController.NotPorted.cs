@@ -12,7 +12,7 @@ using SmartStore.Web.Framework.Theming;
 
 namespace SmartStore.DevTools.Controllers
 {
-    // NOT YET PORTED: excluded from compile until #48 (MiniProfiler), #49 (MachineName, WidgetZone)
+    // NOT YET PORTED: excluded from compile until #48 (MiniProfiler)
     // and #50 (SampleBlock, BackendExtension, ProductEditTab, MyDemoWidget, MyCustomFacetTemplate) port these actions.
     public partial class DevToolsController
     {
@@ -20,30 +20,6 @@ namespace SmartStore.DevTools.Controllers
         public ActionResult MiniProfiler()
         {
             return View();
-        }
-
-        [ChildActionOnly]
-        public ActionResult MachineName()
-        {
-            ViewBag.EnvironmentIdentifier = Services.ApplicationEnvironment.EnvironmentIdentifier;
-
-            return View();
-        }
-
-        [ChildActionOnly]
-        public ActionResult WidgetZone(string widgetZone)
-        {
-            var storeScope = this.GetActiveStoreScopeConfiguration(Services.StoreService, Services.WorkContext);
-            var settings = Services.Settings.LoadSetting<ProfilerSettings>(storeScope);
-
-            if (settings.DisplayWidgetZones)
-            {
-                ViewData["widgetZone"] = widgetZone;
-
-                return View();
-            }
-
-            return new EmptyResult();
         }
 
         [ChildActionOnly]

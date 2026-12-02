@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests for the SmartStore.DevTools plugin: its overlays on a test host that renders pages with widget zones. -->
+
+  <PropertyGroup>
+    <RootNamespace>SmartStore.DevTools.Tests</RootNamespace>
+    <AssemblyName>SmartStore.DevTools.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- The test host compiles the test page and the plugin's views at runtime, which needs the reference assemblies. -->
+    <PreserveCompilationContext>true</PreserveCompilationContext>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The plugin references these with Private=false, so the test references them itself to get them copied. -->
+    <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj" />
+    <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
+    <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
+    <ProjectReference Include="..\..\Plugins\SmartStore.DevTools\SmartStore.DevTools.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="App/**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The plugin's views, where the host finds them: App/Plugins/SmartStore.DevTools/Views. -->
+    <None Include="..\..\Plugins\SmartStore.DevTools\Views\**\*.cshtml" LinkBase="App\Plugins\SmartStore.DevTools\Views" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

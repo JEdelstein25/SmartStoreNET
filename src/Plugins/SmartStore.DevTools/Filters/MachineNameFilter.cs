@@ -1,7 +1,8 @@
-﻿using System;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using SmartStore.DevTools.Services;
 using SmartStore.Services;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.DevTools.Filters
@@ -9,12 +10,12 @@ namespace SmartStore.DevTools.Filters
     public class MachineNameFilter : IResultFilter
     {
         private readonly ICommonServices _services;
-        private readonly Lazy<IWidgetProvider> _widgetProvider;
+        private readonly IWidgetProvider _widgetProvider;
         private readonly ProfilerSettings _profilerSettings;
 
         public MachineNameFilter(
             ICommonServices services,
-            Lazy<IWidgetProvider> widgetProvider,
+            IWidgetProvider widgetProvider,
             ProfilerSettings profilerSettings)
         {
             _services = services;
@@ -27,31 +28,24 @@ namespace SmartStore.DevTools.Filters
             if (!_profilerSettings.DisplayMachineName)
                 return;
 
-            if (filterContext.IsChildAction)
+            if (filterContext.IsChildAction())
                 return;
 
-            var result = filterContext.Result;
-
             // should only run on a full view rendering result or HTML ContentResult
-            if (!result.IsHtmlViewResult())
+            if (!filterContext.Result.IsHtmlViewResult())
                 return;
 
             // Admins only. Request.IsLocal is not a safe gate: behind a local reverse proxy every visitor is on loopback.
             if (!_services.WorkContext.CurrentCustomer.IsAdmin())
-            {
                 return;
-            }
 
-            _widgetProvider.Value.RegisterAction(
+            _widgetProvider.RegisterWidget(
                 new[] { "body_end_html_tag_before", "admin_content_after" },
-                "MachineName",
-                "DevTools",
-                new { area = "SmartStore.DevTools" });
+                new PartialViewWidget(WidgetZoneSelector.ViewsPath + "MachineName.cshtml", _services.ApplicationEnvironment.EnvironmentIdentifier));
         }
 
         public void OnResultExecuted(ResultExecutedContext filterContext)
         {
         }
-
     }
 }

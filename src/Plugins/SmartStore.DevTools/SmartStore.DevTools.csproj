@@ -29,14 +29,13 @@
     <!--
       NOT YET PORTED: still on System.Web, ported by the sibling tasks of section #23.
       #48: MiniProfiler (HTTP module, startup, chronometer, profiler filter, dependency registrar)
-      #49: widget zone and machine name overlays
       #50: developer samples (page builder block, admin tab, checkout and filter samples, facet template, output cache)
     -->
     <Compile Remove="ProfilerHttpModule.cs" />
     <Compile Remove="Starter.cs" />
-    <Compile Remove="DependencyRegistrar.cs" />
     <Compile Remove="Services\MiniProfilerChronometer.cs" />
-    <Compile Remove="Filters\**" />
+    <Compile Remove="Filters\ProfilerFilter.cs" />
+    <Compile Remove="Filters\Samples\**" />
     <Compile Remove="Controllers\DevToolsController.NotPorted.cs" />
     <Compile Remove="Controllers\MyCheckoutController.cs" />
     <Compile Remove="Blocks\**" />

@@ -1,36 +1,26 @@
-﻿using System;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Core.Caching;
-using SmartStore.Services;
-using SmartStore.Services.Customers;
-using SmartStore.Utilities;
-using SmartStore.Web.Framework.UI;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.DevTools.Filters
 {
-    public class WidgetZoneFilter : IActionFilter, IResultFilter
+    /// <summary>
+    /// Keeps pages that show the widget zone overlay out of the output cache. <see cref="Services.WidgetZoneSelector"/> renders the overlay.
+    /// </summary>
+    public class WidgetZoneFilter : IActionFilter
     {
-        private readonly ICommonServices _services;
-        private readonly Lazy<IWidgetProvider> _widgetProvider;
         private readonly ProfilerSettings _profilerSettings;
         private readonly IDisplayControl _displayControl;
 
-        public WidgetZoneFilter(
-            ICommonServices services,
-            Lazy<IWidgetProvider> widgetProvider,
-            ProfilerSettings profilerSettings,
-            IDisplayControl displayControl)
+        public WidgetZoneFilter(ProfilerSettings profilerSettings, IDisplayControl displayControl)
         {
-            _services = services;
-            _widgetProvider = widgetProvider;
             _profilerSettings = profilerSettings;
             _displayControl = displayControl;
         }
 
         public void OnActionExecuting(ActionExecutingContext filterContext)
         {
-            if (filterContext.IsChildAction)
+            if (filterContext.IsChildAction())
                 return;
 
             if (!_profilerSettings.DisplayWidgetZones)
@@ -42,66 +32,5 @@ namespace SmartStore.DevTools.Filters
         public void OnActionExecuted(ActionExecutedContext filterContext)
         {
         }
-
-        public void OnResultExecuting(ResultExecutingContext filterContext)
-        {
-            if (!_profilerSettings.DisplayWidgetZones)
-                return;
-
-            // should only run on a full view rendering result
-            var result = filterContext.Result as ViewResultBase;
-            if (result == null)
-            {
-                return;
-            }
-
-            if (!ShouldRender())
-            {
-                return;
-            }
-
-            if (!filterContext.IsChildAction)
-            {
-                _widgetProvider.Value.RegisterAction(
-                    new Wildcard("*"),
-                    "WidgetZone",
-                    "DevTools",
-                    new { area = "SmartStore.DevTools" });
-            }
-
-            var viewName = result.ViewName;
-
-            if (viewName.IsEmpty())
-            {
-                string action = (filterContext.RouteData.Values["action"] as string).EmptyNull();
-                viewName = action;
-
-                if (action == "WidgetsByZone")
-                {
-                    var model = result.Model as WidgetZoneModel;
-
-                    filterContext.Result = new ViewResult
-                    {
-                        ViewName = "~/Plugins/SmartStore.DevTools/Views/DevTools/WidgetZone.cshtml",
-                    };
-
-                    if (filterContext.RouteData.Values["widgetZone"] == null)
-                    {
-                        filterContext.RouteData.Values.Add("widgetZone", model.WidgetZone);
-                    }
-                }
-            }
-        }
-
-        public void OnResultExecuted(ResultExecutedContext filterContext)
-        {
-        }
-
-        private bool ShouldRender()
-        {
-            // Admins only. Request.IsLocal is not a safe gate: behind a local reverse proxy every visitor is on loopback.
-            return _services.WorkContext.CurrentCustomer.IsAdmin();
-        }
-
     }
 }

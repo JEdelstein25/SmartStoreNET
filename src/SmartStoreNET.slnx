@@ -36,6 +36,7 @@
     <Project Path="Tests/SmartStore.Tests/SmartStore.Tests.csproj" />
     <Project Path="Tests/SmartStore.Services.Testing/SmartStore.Services.Testing.csproj" />
     <Project Path="Tests/SmartStore.Web.Framework.Tests/SmartStore.Web.Framework.Tests.csproj" />
+    <Project Path="Tests/SmartStore.DevTools.Tests/SmartStore.DevTools.Tests.csproj" />
     <Project Path="Tests/SmartStore.FacebookAuth.Tests/SmartStore.FacebookAuth.Tests.csproj" />
     <Project Path="Tests/SmartStore.WebApi.Tests/SmartStore.WebApi.Tests.csproj" />
     <Project Path="Tests/SmartStore.Web.Tests/SmartStore.Web.Tests.csproj" />
