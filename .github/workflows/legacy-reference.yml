@@ -1,7 +1,8 @@
 # Builds and runs the legacy app (.NET Framework 4.7.2, MVC 5, EF6, IIS) from the commit
 # before the migration began, runs its tests, installs a reference shop on SQL Server and
 # publishes it as a database backup (.bak) plus baseline HTTP responses, so the new app can
-# be compared with the legacy one on the same data. Restore the backup in an orb with
+# be compared with the legacy one on the same data. The shop's InstalledPlugins.txt is
+# published next to the backup. Restore both in an orb with
 # `.agents/restore-reference-db SmartStore.bak`. Sign-ins are in tools/legacy/reference-shop.env.
 name: Legacy reference
 
@@ -127,6 +128,11 @@ jobs:
           Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -QueryTimeout 600 -Query "BACKUP DATABASE [$env:DB_NAME] TO DISK = N'$bak' WITH COPY_ONLY, INIT, FORMAT, CHECKSUM"
           New-Item -ItemType Directory -Force reference | Out-Null
           Copy-Item $bak reference\SmartStore.bak
+          # The shop records its installed plugins in this file, not in the database.
+          $plugins = 'legacy\src\Presentation\SmartStore.Web\App_Data\Tenants\Default\InstalledPlugins.txt'
+          if (-not (Select-String -Quiet -SimpleMatch 'Smartstore.WebApi' $plugins)) { throw "$plugins does not list Smartstore.WebApi" }
+          Copy-Item $plugins reference\InstalledPlugins.txt
+          "### Installed plugins`n`n$((Get-Content $plugins) -join ', ')" >> $env:GITHUB_STEP_SUMMARY
           $version = (Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -TrustServerCertificate -Query "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)) AS V").V
           @"
           Reference database of the legacy SmartStoreNET app.
@@ -134,8 +140,10 @@ jobs:
           Workflow commit: $env:GITHUB_SHA
           SQL Server: $version (Express)
           Database: $env:DB_NAME (installer sample data, media in the database, plus tools/legacy/generate-reference-data.sql)
+          Installed plugins: InstalledPlugins.txt (App_Data/Tenants/Default of the legacy shop)
           Sign-ins: tools/legacy/reference-shop.env
           Restore in an orb: .agents/restore-reference-db SmartStore.bak
+          (also writes the new app's App_Data/Tenants/Default/Settings.txt and copies InstalledPlugins.txt there)
           "@ | Set-Content reference\README.txt
           Get-ChildItem reference
 
