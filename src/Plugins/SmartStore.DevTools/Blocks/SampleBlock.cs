@@ -1,10 +1,10 @@
-﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using System.Collections.Generic;
 using FluentValidation;
-using FluentValidation.Attributes;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
 using SmartStore.Services.Cms.Blocks;
 using SmartStore.Web.Framework;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.DevTools.Blocks
 {
@@ -49,30 +49,28 @@ namespace SmartStore.DevTools.Blocks
         /// <summary>
         /// By default block templates (Edit & Public) will be searched in '{Area}\Views\Story\BlockTemplates\{BlockSystemName}' or '{Area}\Views\Shared\BlockTemplates\{BlockSystemName}',
         /// while {Area} represents your plugin folder.
-        /// The public action can address a deviating route by overwriting RenderCore & GetRoute.
-        /// You can override this behaviour by e.g. calling a child action in your plugin controller instead of directly rendering a view.
-        /// For this to take effect you have to override both methods 'RenderCore()' and 'GetRoute()'
+        /// You can override this behaviour by e.g. rendering a view component instead of directly rendering a view.
+        /// For this to take effect you have to override both methods 'RenderCoreAsync()' and 'GetViewComponent()'.
         /// </summary>
-        //protected override void RenderCore(IBlockContainer element, IEnumerable<string> templates, HtmlHelper htmlHelper, TextWriter textWriter)
+        //protected override Task RenderCoreAsync(IBlockContainer element, IEnumerable<string> templates, IHtmlHelper htmlHelper, TextWriter textWriter)
         //{
         //    if (templates.First() == "Edit")
         //    {
-        //        base.RenderCore(element, templates, htmlHelper, textWriter);
+        //        return base.RenderCoreAsync(element, templates, htmlHelper, textWriter);
         //    }
-        //    else
-        //    {
-        //        base.RenderByChildAction(element, templates, htmlHelper, textWriter);
-        //    }
+        //
+        //    return RenderByViewComponentAsync(element, templates, htmlHelper, textWriter);
         //}
 
-        //protected override RouteInfo GetRoute(IBlockContainer element, string template)
+        // A view component named "SampleBlock" in your plugin (a class SampleBlockViewComponent : ViewComponent)
+        // receives the block instance and returns the result that should be rendered by the Page Builder.
+        //protected override ViewComponentResult GetViewComponent(IBlockContainer element, string template)
         //{
-        //	var block = (SampleBlock)element.Block;
-        //	return new RouteInfo("SampleBlock", "DevTools", new
-        //	{
-        //		block = element.Block,
-        //		area = "SmartStore.DevTools"
-        //	});
+        //    return new ViewComponentResult
+        //    {
+        //        ViewComponentName = "SampleBlock",
+        //        Arguments = new { block = element.Block }
+        //    };
         //}
     }
 
@@ -88,7 +86,7 @@ namespace SmartStore.DevTools.Blocks
         // By default a block instance will be converted to JSON and stored in the 'Model' field of the 'PageStoryBlock' table.
         // If your block type contains some special properties - e.g. volatile data for the edit mode - and you don't want them to be persisted, add the [JsonIgnore] attribute to your property.
         [JsonIgnore]
-        public IList<SelectListItem> MyProperties { get; set; }
+        public IList<SelectListItem> MyProperties { get; set; } = new List<SelectListItem>();
     }
 
     /// <summary>

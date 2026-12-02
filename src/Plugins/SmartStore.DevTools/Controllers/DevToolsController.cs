@@ -1,11 +1,16 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SmartStore.ComponentModel;
+using SmartStore.Core.Search.Facets;
 using SmartStore.Core.Security;
 using SmartStore.DevTools.Models;
 using SmartStore.DevTools.Security;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Settings;
+using SmartStore.Web.Framework.Theming;
+using SmartStore.Web.Infrastructure;
 using StackExchange.Profiling;
 
 namespace SmartStore.DevTools.Controllers
@@ -51,6 +56,41 @@ namespace SmartStore.DevTools.Controllers
 
             var includes = StackExchange.Profiling.MiniProfiler.Current?.RenderIncludes(HttpContext, showControls: true);
             return Content(includes?.ToString() ?? string.Empty, "text/html");
+        }
+
+        [AdminAuthorize, AdminThemed]
+        public IActionResult BackendExtension()
+        {
+            var model = new BackendExtensionModel
+            {
+                Welcome = "Hello world!"
+            };
+
+            return View(model);
+        }
+
+        [AdminAuthorize]
+        public IActionResult ProductEditTab(int productId, IFormCollection form)
+        {
+            var model = new BackendExtensionModel
+            {
+                Welcome = "Hello world!"
+            };
+
+            ViewData.TemplateInfo.HtmlFieldPrefix = "CustomProperties[DevTools]";
+            return PartialView(model);
+        }
+
+        public IActionResult MyDemoWidget()
+        {
+            return Content("Hello world! This is a sample widget created for demonstration purposes by Dev-Tools plugin.");
+        }
+
+        [ChildActionOnly, AllowAnonymous]
+        public IActionResult MyCustomFacetTemplate(FacetGroup facetGroup, string templateName)
+        {
+            /// Just a "proxy" for our <see cref="Services.CustomFacetTemplateSelector" />.
+            return PartialView(templateName, facetGroup);
         }
     }
 }
