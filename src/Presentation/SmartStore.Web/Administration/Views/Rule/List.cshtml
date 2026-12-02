@@ -1,7 +1,6 @@
 ﻿@model RuleSetListModel
 
 @using SmartStore.Admin.Models.Rules
-@using Telerik.Web.Mvc.UI
 @{
     ViewBag.Title = T("Common.Rules").Text;
 }
@@ -12,7 +11,7 @@
         @T("Common.Rules")
     </div>
     <div class="options">
-        <a href="@Url.Action("Create")" class="btn btn-primary">
+        <a href="@Url.Action("Create", "Rule", new { area = "Admin" })" class="btn btn-primary">
             <i class="fa fa-plus"></i>
             <span>@T("Admin.Common.AddNew")</span>
         </a>
@@ -20,14 +19,14 @@
 </div>
 
 <div>
-    @(Html.Telerik().Grid<RuleSetModel>()
+    @(Html.SmartStore().Grid<RuleSetModel>()
         .Name("ruleset-grid")
         .Columns(columns =>
         {
             columns.Bound(x => x.Name)
 				.ClientTemplate(
-                    "<div><a href=\"Edit/<#= Id #>\"><#= Name #></a></div>" + 
-                    "<div class='muted'><#= Description #></div>");
+                    "<div><a href=\"" + Url.Action("Edit", "Rule", new { area = "Admin" }) + "/<#= Id #>\"><#: Name #></a></div>" + 
+                    "<div class='muted'><#: Description #></div>");
             columns.Bound(x => x.ScopeName)
                 .Width(200);
             columns.Bound(x => x.IsActive)
@@ -36,7 +35,7 @@
                 .Width(200);
         })
         .Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-        .DataBinding(dataBinding => dataBinding.Ajax().Select("List", "Rule"))
+        .DataBinding(dataBinding => dataBinding.Ajax().Select("List", "Rule", new { area = "Admin" }))
         .ClientEvents(events => events.OnRowDataBound("onRowDataBound"))
         .PreserveGridState()
         .EnableCustomBinding(true)

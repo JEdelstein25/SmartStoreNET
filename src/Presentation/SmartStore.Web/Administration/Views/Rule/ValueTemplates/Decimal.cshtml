@@ -13,18 +13,23 @@
         : decimal.Zero;
 }
 <div class="numerictextbox-group flex-grow-1">
-	@(Html.Telerik().NumericTextBox<decimal>()
+	@{
+		var numericTextBox = Html.SmartStore().NumericTextBox<decimal>()
         .Name(id)
         .EmptyMessage(T("Common.EnterValue"))
         .ButtonTitleUp(T("Common.IncreaseValue"))
         .ButtonTitleDown(T("Common.DecreaseValue"))
         .MinValue(min)
         .MaxValue(max)
-        .IncrementStep(step ?? 1)
         .DecimalDigits(4)
-        .ClientEvents(x => x.OnChange("onRuleValueChanged"))
-        .Value(value)
-	)
+        .Value(value);
+		// Without a step the input takes any value, as Telerik did; a step of 1 would reject decimals.
+		if (step.HasValue)
+		{
+			numericTextBox.IncrementStep(step.Value);
+		}
+	}
+	@numericTextBox
     @if (postfix.HasValue())
     {
         <span class="numerictextbox-postfix">@postfix</span>

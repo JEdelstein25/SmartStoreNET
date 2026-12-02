@@ -32,9 +32,6 @@
     <!-- Models used by the shared code below. -->
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/RuleController.cs" />
-    <Compile Remove="Models/Rules/**" />
-    <Content Remove="Views/Rule/**" />
   </ItemGroup>
 
 </Project>

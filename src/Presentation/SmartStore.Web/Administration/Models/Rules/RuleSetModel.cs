@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Rules;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.Rules
 {
