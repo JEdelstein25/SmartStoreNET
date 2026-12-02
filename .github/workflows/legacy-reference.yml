@@ -150,7 +150,7 @@ jobs:
       - name: Export the Google Merchant Center feed (#233)
         continue-on-error: true
         run: |
-          tools-src\tools\legacy\export-gmc-feed.ps1 -BaseUrl $env:SHOP_URL -ExportRoot legacy\src\Presentation\SmartStore.Web\App_Data\Tenants\Default\ExportProfiles -OutFile reference\gmc-feed.xml
+          tools-src\tools\legacy\export-gmc-feed.ps1 -BaseUrl $env:SHOP_URL -SiteRoot legacy\src\Presentation\SmartStore.Web -OutFile reference\gmc-feed.xml
 
       - name: Collect app logs
         if: always()

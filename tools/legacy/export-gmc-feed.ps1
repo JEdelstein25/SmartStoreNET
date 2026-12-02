@@ -6,8 +6,9 @@ their feeds for the same database can be diffed (#233).
 #>
 param(
     [Parameter(Mandatory)] [string] $BaseUrl,
-    # The site's App_Data/Tenants/Default/ExportProfiles folder, where the export writes its file.
-    [Parameter(Mandatory)] [string] $ExportRoot,
+    # The web app's folder. The export writes into App_Data/Tenants/Default/ExportProfiles and its
+    # initial public deployment copies the feed to Exchange, after which the profile folder is cleaned.
+    [Parameter(Mandatory)] [string] $SiteRoot,
     [Parameter(Mandatory)] [string] $OutFile,
     [string] $EnvFile = (Join-Path $PSScriptRoot 'reference-shop.env'),
     [int] $TimeoutMinutes = 15
@@ -42,10 +43,11 @@ $started = Get-Date
 $r = Invoke-Shop POST "/admin/export/execute/$id" $admin @{ __RequestVerificationToken = $token } @{ Referer = "$BaseUrl/admin/export/edit/$id" }
 Write-Host "POST /admin/export/execute/$id -> $($r.StatusCode)"
 
+$folders = @((Join-Path $SiteRoot 'Exchange'), (Join-Path $SiteRoot 'App_Data/Tenants/Default/ExportProfiles'))
 $deadline = $started.AddMinutes($TimeoutMinutes)
 while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 5
-    $file = Get-ChildItem -Recurse -File $ExportRoot -Include *.xml -ErrorAction SilentlyContinue |
+    $file = Get-ChildItem -Recurse -File $folders -Include *.xml -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -ge $started.AddSeconds(-5) } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     # The exporter writes into a temp folder and moves the finished file; wait until the size settles.
     if ($file) {
@@ -53,10 +55,10 @@ while ((Get-Date) -lt $deadline) {
         if ($file.Length -eq $size -and $size -gt 0) {
             Copy-Item $file.FullName $OutFile
             Write-Host "Feed $($file.FullName) ($size bytes) copied to $OutFile"
-            Get-ChildItem -Recurse -File $ExportRoot | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
+            Get-ChildItem -Recurse -File $folders -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
             exit 0
         }
     }
 }
-Get-ChildItem -Recurse $ExportRoot -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName)" }
-throw "No feed appeared under $ExportRoot within $TimeoutMinutes minutes"
+Get-ChildItem -Recurse $folders -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.FullName)" }
+throw "No feed appeared under $($folders -join ', ') within $TimeoutMinutes minutes"
