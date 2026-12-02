@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Web;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
@@ -12,11 +12,6 @@ namespace SmartStore.DevTools
 
         public void Init(HttpApplication context)
         {
-            if (DevToolsPlugin.HasPendingMigrations())
-            {
-                return;
-            }
-
             context.AcquireRequestState += OnAcquireRequestState;
             context.EndRequest += OnEndRequest;
         }

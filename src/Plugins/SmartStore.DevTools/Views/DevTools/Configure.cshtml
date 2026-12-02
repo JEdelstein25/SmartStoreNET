@@ -1,5 +1,7 @@
-﻿@model SmartStore.DevTools.Models.ConfigurationModel
-@using SmartStore.Web.Framework;
+@model ConfigurationModel
+@{
+	Layout = "";
+}
 
 <div class="plugin-actions">
 	<button id="SaveConfigButton" type="submit" name="save" class="btn btn-warning" value="save">
@@ -8,7 +10,7 @@
 	</button>
 </div>
 
-@{ Html.RenderAction("StoreScopeConfiguration", "Setting", new { area = "Admin" }); }
+@await Html.ActionAsync("StoreScopeConfiguration", "Setting", new { area = "Admin" })
 @Html.ValidationSummary(false)
 
 @using (Html.BeginForm())
