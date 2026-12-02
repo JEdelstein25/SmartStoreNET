@@ -11,8 +11,6 @@ set -euo pipefail
 # Known non-UTF-8 files that their owning section still has to fix. Remove an entry once the
 # file is UTF-8.
 excluded=(
-  # Web API section (#22): CP1252 "€" and "ö" inside a string literal the sample client sends.
-  src/Tools/SmartStore.WebApi.Client.JavaScript/smwapi-client.js
 )
 
 bad=()
