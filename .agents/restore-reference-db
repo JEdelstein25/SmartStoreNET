@@ -49,4 +49,4 @@ else
   rm -f "$tenant/InstalledPlugins.txt"
   echo "wrote $(realpath "$tenant")/Settings.txt; no InstalledPlugins.txt next to $bak, so the shop has no installed plugins" >&2
 fi
-echo "restart the new app to use them; move Settings.txt away to run SmartStore.Web.Tests, which expect no installed shop"
+echo "restart the new app to use them"
