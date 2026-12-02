@@ -1,10 +1,7 @@
-﻿using System.Linq;
-using System.Web.Routing;
+using Microsoft.AspNetCore.Routing;
 using SmartStore.Core.Caching;
 using SmartStore.Core.Logging;
 using SmartStore.Core.Plugins;
-using SmartStore.Data;
-using SmartStore.Data.Setup;
 using SmartStore.Services;
 
 namespace SmartStore.DevTools
@@ -70,34 +67,6 @@ namespace SmartStore.DevTools
             _services.Settings.DeleteSetting<ProfilerSettings>();
 
             base.Uninstall();
-        }
-
-        private static bool? _hasPendingMigrations;
-        internal static bool HasPendingMigrations()
-        {
-            bool result = true;
-
-            if (_hasPendingMigrations == null)
-            {
-                try
-                {
-                    var migrator = new DbSeedingMigrator<SmartObjectContext>();
-                    result = migrator.GetPendingMigrations().Any();
-
-                    if (result == false)
-                    {
-                        // Don't check again
-                        _hasPendingMigrations = false;
-                    }
-                }
-                catch { }
-            }
-            else
-            {
-                result = _hasPendingMigrations.Value;
-            }
-
-            return result;
         }
     }
 }
