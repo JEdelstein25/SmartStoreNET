@@ -6,6 +6,7 @@ using SmartStore.DevTools.Security;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.Settings;
+using StackExchange.Profiling;
 
 namespace SmartStore.DevTools.Controllers
 {
@@ -35,6 +36,21 @@ namespace SmartStore.DevTools.Controllers
             MiniMapper.Map(model, settings);
 
             return RedirectToConfiguration("SmartStore.DevTools");
+        }
+
+        /// <summary>
+        /// The profiler's includes in the head of a page, registered by <see cref="Filters.ProfilerFilter"/>.
+        /// Empty unless the middleware profiles the request and its user may see the results.
+        /// </summary>
+        public IActionResult MiniProfiler()
+        {
+            if (!ControllerContext.IsChildAction() || ControllerContext.GetParentViewContext().IsBareBonePage())
+            {
+                return new EmptyResult();
+            }
+
+            var includes = StackExchange.Profiling.MiniProfiler.Current?.RenderIncludes(HttpContext, showControls: true);
+            return Content(includes?.ToString() ?? string.Empty, "text/html");
         }
     }
 }

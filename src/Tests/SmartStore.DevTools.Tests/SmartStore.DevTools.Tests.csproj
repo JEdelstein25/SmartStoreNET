@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Tests for the SmartStore.DevTools plugin: its overlays on a test host that renders pages with widget zones. -->
+  <!-- Tests for the SmartStore.DevTools plugin: its overlays on a test host that renders pages with widget zones, and the MiniProfiler gate. -->
 
   <PropertyGroup>
     <RootNamespace>SmartStore.DevTools.Tests</RootNamespace>

@@ -1,10 +1,11 @@
-﻿using System;
-using System.Linq;
-using System.Web;
-using System.Web.Mvc;
+using System;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Services;
 using SmartStore.Services.Common;
 using SmartStore.Services.Customers;
+using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.DevTools.Filters
@@ -33,13 +34,10 @@ namespace SmartStore.DevTools.Filters
             if (!_profilerSettings.Value.EnableMiniProfilerInPublicStore)
                 return;
 
-            var tokens = filterContext.RouteData.DataTokens;
-            string area = tokens.ContainsKey("area") && !string.IsNullOrEmpty(tokens["area"].ToString()) ?
-                string.Concat(tokens["area"], ".") :
-                string.Empty;
-
-            string controller = string.Concat(filterContext.Controller.ToString().Split('.').Last(), ".");
-            string action = filterContext.ActionDescriptor.ActionName;
+            var areaName = filterContext.RouteData.Values["area"] as string;
+            var area = areaName.HasValue() ? areaName + "." : string.Empty;
+            var controller = filterContext.Controller.GetType().Name + ".";
+            var action = (filterContext.ActionDescriptor as ControllerActionDescriptor)?.ActionName;
 
             _services.Chronometer.StepStart("ActionFilter", "Action: " + area + controller + action);
         }
@@ -65,18 +63,16 @@ namespace SmartStore.DevTools.Filters
             if (!ShouldProfile())
                 return;
 
-            var viewResult = filterContext.Result as ViewResultBase;
-
-            string viewName = viewResult?.ViewName;
+            string viewName = (filterContext.Result as ViewResult)?.ViewName ?? (filterContext.Result as PartialViewResult)?.ViewName;
             if (viewName.IsEmpty())
             {
-                string action = (filterContext.RouteData.Values["action"] as string).EmptyNull();
-                viewName = action;
+                viewName = (filterContext.RouteData.Values["action"] as string).EmptyNull();
             }
 
-            _services.Chronometer.StepStart("ResultFilter", string.Format("{0}: {1}", viewResult is PartialViewResult ? "Partial" : "View", viewName));
+            _services.Chronometer.StepStart("ResultFilter", string.Format("{0}: {1}", filterContext.Result is PartialViewResult ? "Partial" : "View", viewName));
 
-            if (!filterContext.IsChildAction)
+            // Once per page, not once per child action.
+            if (!filterContext.IsChildAction())
             {
                 _widgetProvider.Value.RegisterAction(
                     "head_html_tag",

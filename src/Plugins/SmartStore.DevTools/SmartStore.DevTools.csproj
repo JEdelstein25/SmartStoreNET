@@ -20,6 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Not part of the shared framework, so they ship in the plugin folder (see CopyPluginPackages). -->
+    <PackageReference Include="MiniProfiler.AspNetCore.Mvc" Version="4.5.4" />
+    <PackageReference Include="MiniProfiler.EntityFrameworkCore" Version="4.5.4" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Libraries\SmartStore.Core\SmartStore.Core.csproj" />
     <ProjectReference Include="..\..\Libraries\SmartStore.Services\SmartStore.Services.csproj" />
     <ProjectReference Include="..\..\Presentation\SmartStore.Web.Framework\SmartStore.Web.Framework.csproj" />
@@ -28,13 +34,8 @@
   <ItemGroup>
     <!--
       NOT YET PORTED: still on System.Web, ported by the sibling tasks of section #23.
-      #48: MiniProfiler (HTTP module, startup, chronometer, profiler filter, dependency registrar)
       #50: developer samples (page builder block, admin tab, checkout and filter samples, facet template, output cache)
     -->
-    <Compile Remove="ProfilerHttpModule.cs" />
-    <Compile Remove="Starter.cs" />
-    <Compile Remove="Services\MiniProfilerChronometer.cs" />
-    <Compile Remove="Filters\ProfilerFilter.cs" />
     <Compile Remove="Filters\Samples\**" />
     <Compile Remove="Controllers\DevToolsController.NotPorted.cs" />
     <Compile Remove="Controllers\MyCheckoutController.cs" />
@@ -50,5 +51,21 @@
     <None Update="Localization\*.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Description.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!--
+    A class library does not copy package assemblies, and PluginManager loads every *.dll in the plugin folder,
+    so copy only the MiniProfiler assemblies; the host ships EF Core.
+  -->
+  <PropertyGroup>
+    <PluginPackageIds>;MiniProfiler.Shared;MiniProfiler.AspNetCore;MiniProfiler.AspNetCore.Mvc;MiniProfiler.EntityFrameworkCore;</PluginPackageIds>
+  </PropertyGroup>
+
+  <Target Name="CopyPluginPackages" AfterTargets="Build">
+    <ItemGroup>
+      <_PackageFile Include="@(RuntimeCopyLocalItems)" PackageKey=";%(RuntimeCopyLocalItems.NuGetPackageId);" />
+      <_PluginPackageFile Include="@(_PackageFile)" Condition="$(PluginPackageIds.Contains('%(_PackageFile.PackageKey)'))" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginPackageFile)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

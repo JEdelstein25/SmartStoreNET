@@ -12,16 +12,9 @@ using SmartStore.Web.Framework.Theming;
 
 namespace SmartStore.DevTools.Controllers
 {
-    // NOT YET PORTED: excluded from compile until #48 (MiniProfiler)
-    // and #50 (SampleBlock, BackendExtension, ProductEditTab, MyDemoWidget, MyCustomFacetTemplate) port these actions.
+    // NOT YET PORTED: excluded from compile until #50 (SampleBlock, BackendExtension, ProductEditTab, MyDemoWidget, MyCustomFacetTemplate) port these actions.
     public partial class DevToolsController
     {
-        [ChildActionOnly]
-        public ActionResult MiniProfiler()
-        {
-            return View();
-        }
-
         [ChildActionOnly]
         public ActionResult SampleBlock(SampleBlock block)
         {
