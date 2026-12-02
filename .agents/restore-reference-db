@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Restores a SQL Server backup (.bak), such as the legacy reference database, into the
-# running sqlserver dev service. Replaces a database with the same name.
+# running sqlserver dev service, replacing a database with the same name, and points the new
+# app's Default tenant at it: writes App_Data/Tenants/Default/Settings.txt and copies the
+# InstalledPlugins.txt found next to the backup, which legacy-reference.yml publishes with it.
 # Usage: .agents/restore-reference-db path/to/file.bak [DatabaseName]
 set -euo pipefail
 
@@ -32,3 +34,19 @@ done < <(sql "RESTORE FILELISTONLY FROM DISK = N'$backup'")
 move_clause=$(IFS=,; echo "${moves[*]}")
 sql "RESTORE DATABASE [$db] FROM DISK = N'$backup' WITH REPLACE, $move_clause"
 echo "restored $bak as database $db"
+
+# The shop records its installed plugins in its tenant folder, not in the database, and
+# without them the storefront has no shipping or payment providers.
+tenant="$(dirname "${BASH_SOURCE[0]}")/../src/Presentation/SmartStore.Web/App_Data/Tenants/Default"
+mkdir -p "$tenant"
+printf 'AppVersion: 4.2.0.0\r\nDataProvider: sqlserver\r\nDataConnectionString: Data Source=localhost,%s;Initial Catalog=%s;User ID=sa;Password=%s;TrustServerCertificate=True;MultipleActiveResultSets=True\r\n' \
+  "$SQLSERVER_PORT" "$db" "$SQLSERVER_SA_PASSWORD" >"$tenant/Settings.txt"
+plugins="$(dirname "$bak")/InstalledPlugins.txt"
+if [ -f "$plugins" ]; then
+  cp "$plugins" "$tenant/InstalledPlugins.txt"
+  echo "wrote the new app's tenant files: $(realpath "$tenant")/{Settings.txt,InstalledPlugins.txt}"
+else
+  rm -f "$tenant/InstalledPlugins.txt"
+  echo "wrote $(realpath "$tenant")/Settings.txt; no InstalledPlugins.txt next to $bak, so the shop has no installed plugins" >&2
+fi
+echo "restart the new app to use them; move Settings.txt away to run SmartStore.Web.Tests, which expect no installed shop"
