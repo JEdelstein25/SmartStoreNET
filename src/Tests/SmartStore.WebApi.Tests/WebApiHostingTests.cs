@@ -19,6 +19,8 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using SmartStore.Core.Domain.Customers;
 using SmartStore.Core.Infrastructure;
@@ -222,6 +224,30 @@ namespace SmartStore.WebApi.Tests
 
             Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body);
             Assert.That(body, Does.Contain("\"Sku\":\"S-2\"").And.Not.Contain("S-1").And.Not.Contain("\"Name\""));
+        }
+
+        [Test]
+        public async Task Query_responses_keep_the_shapes_of_the_legacy_store()
+        {
+            // As recorded from the legacy store (#142): @odata.count, null values written out, dates in UTC with Z.
+            var (status, body) = await SendSigned(HttpMethod.Get, "/odata/v1/Products?$filter=Id eq 2&$select=Id,Gtin,CreatedOnUtc&$count=true");
+            Assert.That(status, Is.EqualTo(HttpStatusCode.OK), body);
+
+            var json = JsonConvert.DeserializeObject<JObject>(body, new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+            Assert.That((string)json["@odata.context"], Is.EqualTo("http://localhost/odata/v1/$metadata#Products(Id,Gtin,CreatedOnUtc)"));
+            Assert.That((int)json["@odata.count"], Is.EqualTo(1));
+            var product = (JObject)json["value"].Single();
+            Assert.That(product.Properties().Select(x => x.Name), Is.EquivalentTo(new[] { "Id", "Gtin", "CreatedOnUtc" }));
+            Assert.That(product["Gtin"].Type, Is.EqualTo(JTokenType.Null));
+            Assert.That((string)product["CreatedOnUtc"], Is.EqualTo("2023-01-02T16:00:00.203Z"));
+
+            // The OData error envelope, which clients read error.message from.
+            (status, body) = await SendSigned(HttpMethod.Get, "/odata/v1/Products?$filter=NoSuchProperty eq 1");
+            Assert.That(status, Is.EqualTo(HttpStatusCode.BadRequest), body);
+
+            var error = JObject.Parse(body)["error"];
+            Assert.That((string)error["code"], Is.Empty);
+            Assert.That((string)error["message"], Is.EqualTo("The query specified in the URI is not valid. Could not find a property named 'NoSuchProperty' on type 'SmartStore.Core.Domain.Catalog.Product'."));
         }
 
         [Test]

@@ -46,7 +46,7 @@ namespace SmartStore.WebApi.Tests
             _products = new List<Product>
             {
                 new Product { Id = 1, Name = "Shoe", Sku = "S-1" },
-                new Product { Id = 2, Name = "Shirt", Sku = "S-2" },
+                new Product { Id = 2, Name = "Shirt", Sku = "S-2", CreatedOnUtc = new DateTime(2023, 1, 2, 16, 0, 0, 203) },
                 new Product { Id = 3, Name = "Boot", Sku = "B-3" },
                 new Product { Id = 4, Name = "Gone", Sku = "G-4", Deleted = true }
             };
