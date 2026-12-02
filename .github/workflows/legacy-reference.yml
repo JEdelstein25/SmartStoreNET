@@ -147,6 +147,11 @@ jobs:
           $category = Invoke-Sqlcmd -ServerInstance $env:SQL_INSTANCE -Database $env:DB_NAME -TrustServerCertificate -Query "SELECT TOP 1 u.Slug FROM Category c JOIN UrlRecord u ON u.EntityId = c.Id AND u.EntityName = 'Category' AND u.IsActive = 1 AND u.LanguageId = 0 WHERE c.Published = 1 AND c.Deleted = 0 ORDER BY c.Id"
           tools-src\tools\legacy\record-baseline.ps1 -BaseUrl $env:SHOP_URL -OutDir baseline -ProductSlug $product.Slug -ProductId $product.Id -CategorySlug $category.Slug
 
+      - name: Export the Google Merchant Center feed (#233)
+        continue-on-error: true
+        run: |
+          tools-src\tools\legacy\export-gmc-feed.ps1 -BaseUrl $env:SHOP_URL -ExportRoot legacy\src\Presentation\SmartStore.Web\App_Data\Tenants\Default\ExportProfiles -OutFile reference\gmc-feed.xml
+
       - name: Collect app logs
         if: always()
         run: |
