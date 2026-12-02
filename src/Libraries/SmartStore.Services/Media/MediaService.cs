@@ -7,6 +7,7 @@ using System.Linq;
 using System.Linq.Dynamic.Core;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using SmartStore.Core.Caching;
 using SmartStore.Core.Data;
 using SmartStore.Core.Domain.Media;
 using SmartStore.Core.Events;
@@ -22,6 +23,9 @@ namespace SmartStore.Services.Media
 {
     public partial class MediaService : IMediaService
     {
+        internal const string FileCacheKey = "media:file:{0}";
+        internal static TimeSpan FileCacheDuration = TimeSpan.FromHours(3);
+
         private readonly IRepository<MediaFile> _fileRepo;
         private readonly IFolderService _folderService;
         private readonly IMediaSearcher _searcher;
@@ -36,6 +40,7 @@ namespace SmartStore.Services.Media
         private readonly MediaExceptionFactory _exceptionFactory;
         private readonly IMediaStorageProvider _storageProvider;
         private readonly MediaHelper _helper;
+        private readonly ICacheManager _cache;
 
         public MediaService(
             IRepository<MediaFile> fileRepo,
@@ -51,7 +56,8 @@ namespace SmartStore.Services.Media
             IImageCache imageCache,
             MediaExceptionFactory exceptionFactory,
             Func<IMediaStorageProvider> storageProvider,
-            MediaHelper helper)
+            MediaHelper helper,
+            ICacheManager cache)
         {
             _fileRepo = fileRepo;
             _folderService = folderService;
@@ -67,6 +73,7 @@ namespace SmartStore.Services.Media
             _exceptionFactory = exceptionFactory;
             _storageProvider = storageProvider();
             _helper = helper;
+            _cache = cache;
         }
 
         public Localizer T { get; set; } = NullLocalizer.Instance;
@@ -223,6 +230,46 @@ namespace SmartStore.Services.Media
             }
 
             return null;
+        }
+
+        public MediaFileInfo GetCachedFileById(int id)
+        {
+            if (id <= 0)
+                return null;
+
+            // Views render the URL of a file by its id, e.g. each brand on the home page. Legacy queried the file each time.
+            var file = _cache.Get(FileCacheKey.FormatInvariant(id), () =>
+            {
+                // A plain instance with the columns, not a proxy: the cache outlives the context that loaded it.
+                return _fileRepo.TableUntracked
+                    .Where(x => x.Id == id)
+                    .Select(x => new MediaFile
+                    {
+                        Id = x.Id,
+                        FolderId = x.FolderId,
+                        Name = x.Name,
+                        Alt = x.Alt,
+                        Title = x.Title,
+                        Extension = x.Extension,
+                        MimeType = x.MimeType,
+                        MediaType = x.MediaType,
+                        Size = x.Size,
+                        PixelSize = x.PixelSize,
+                        Width = x.Width,
+                        Height = x.Height,
+                        CreatedOnUtc = x.CreatedOnUtc,
+                        UpdatedOnUtc = x.UpdatedOnUtc,
+                        IsTransient = x.IsTransient,
+                        Deleted = x.Deleted,
+                        Hidden = x.Hidden,
+                        Version = x.Version,
+                        MediaStorageId = x.MediaStorageId
+                    })
+                    .FirstOrDefault();
+            }, FileCacheDuration);
+
+            // The folder comes from the folder tree, which has its own cache, so moved or renamed folders show at once.
+            return file != null ? ConvertMediaFile(file) : null;
         }
 
         public MediaFileInfo GetFileByName(int folderId, string fileName, MediaLoadFlags flags = MediaLoadFlags.None)
