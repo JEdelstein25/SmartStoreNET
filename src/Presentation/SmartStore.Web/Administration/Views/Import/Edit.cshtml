@@ -41,7 +41,7 @@
 				</button>
 			</div>
 		</div>
-		@{ Html.RenderPartial("_Update", Model); }
+		@{ await Html.RenderPartialAsync("_Update", Model); }
 	</fieldset>
 }
 @Html.DeleteConfirmation("import-profile-delete")

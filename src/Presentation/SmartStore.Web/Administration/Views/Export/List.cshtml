@@ -25,8 +25,8 @@
 
 <div id="ExportProfileListContainer">
 	@{
-        Html.RenderPartial("_ProfileList", Model.Where(x => !x.IsSystemProfile), new ViewDataDictionary { { "IsSystemProfile", false } });
-        Html.RenderPartial("_ProfileList", Model.Where(x => x.IsSystemProfile), new ViewDataDictionary { { "IsSystemProfile", true } });
+        await Html.RenderPartialAsync("_ProfileList", Model.Where(x => !x.IsSystemProfile), new ViewDataDictionary(ViewData) { { "IsSystemProfile", false } });
+        await Html.RenderPartialAsync("_ProfileList", Model.Where(x => x.IsSystemProfile), new ViewDataDictionary(ViewData) { { "IsSystemProfile", true } });
     }
 </div>
 

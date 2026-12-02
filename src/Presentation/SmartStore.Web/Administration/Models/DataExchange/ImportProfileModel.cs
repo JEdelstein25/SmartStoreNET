@@ -1,13 +1,13 @@
 ﻿using System.Collections.Generic;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.Core.Domain.DataExchange;
 using SmartStore.Core.Localization;
 using SmartStore.Services.DataExchange.Import;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.DataExchange
 {

@@ -61,16 +61,16 @@
 								}
 							</td>
 							<td id="ExportFileCount@(profile.Id)" class="text-center">
-								@{ Html.RenderPartial("ProfileFileCount", profile.FileCount); }
+								@{ await Html.RenderPartialAsync("ProfileFileCount", profile.FileCount); }
 							</td>
 							<td>
 								<div class="last-run-info">
-									@{ Html.RenderPartial("~/Administration/Views/ScheduleTask/_LastRun.cshtml", profile.TaskModel); }
+									@{ await Html.RenderPartialAsync("~/Administration/Views/ScheduleTask/_LastRun.cshtml", profile.TaskModel); }
 								</div>
 							</td>
 							<td class="progress-info">
 								<div class="next-run-info">
-									@{ Html.RenderPartial("~/Administration/Views/ScheduleTask/_NextRun.cshtml", profile.TaskModel); }
+									@{ await Html.RenderPartialAsync("~/Administration/Views/ScheduleTask/_NextRun.cshtml", profile.TaskModel); }
 								</div>
 								<div class="task-progress text-muted@(profile.IsTaskRunning ? "" : " hide")" data-task-id="@profile.ScheduleTaskId" data-running="@(profile.IsTaskRunning ? "true" : "false")"></div>
 							</td>

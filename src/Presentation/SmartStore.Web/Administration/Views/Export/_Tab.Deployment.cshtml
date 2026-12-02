@@ -53,7 +53,7 @@
 						</button>
 					</div>
 					<div id="FileNamePatternDescription" class="hide mt-2">
-						@FileNamePatternDescription()
+						@{ FileNamePatternDescription(); }
 					</div>
 				</div>
 			</td>
@@ -169,7 +169,7 @@
 								@Html.SymbolForBool(deployment.Enabled)
 							</td>
 							<td class="text-center">
-								@{ Html.RenderPartial("ProfileFileCount", deployment.FileCount); }
+								@{ await Html.RenderPartialAsync("ProfileFileCount", deployment.FileCount); }
 							</td>
 							<td>
 								@if (result == null)
@@ -213,8 +213,9 @@
 	.Render();
 }
 
-@helper FileNamePatternDescription()
-{
+@functions {
+	private void FileNamePatternDescription()
+	{
 	<div class="table-responsive">
 		<table class="table admin-table">
 			<thead>
@@ -259,6 +260,7 @@
 			</tbody>
 		</table>
 	</div>
+	}
 }
 
 <script>

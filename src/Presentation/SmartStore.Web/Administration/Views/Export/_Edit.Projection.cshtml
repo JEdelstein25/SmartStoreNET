@@ -1,0 +1,20 @@
+﻿@model ExportProfileModel
+@using SmartStore.Core.Domain.DataExchange;
+
+	if (Model.Provider.EntityType == ExportEntityType.Product ||
+		Model.Provider.EntityType == ExportEntityType.Order ||
+		Model.Provider.EntityType == ExportEntityType.ShoppingCartItem)
+	{
+		<div class="alert alert-info alert-dismissible">
+			@Html.Raw(T("Admin.DataExchange.Export.Projection.Note"))
+			<button type="button" class="close" data-dismiss="alert">&times;</button>
+		</div>
+		@await Html.PartialAsync("_Tab.Projection", Model)
+	}
+	else
+	{
+		<div class="alert alert-info alert-dismissible">
+			@T("Admin.DataExchange.Export.NoProjection")
+			<button type="button" class="close" data-dismiss="alert">&times;</button>
+		</div>
+	}

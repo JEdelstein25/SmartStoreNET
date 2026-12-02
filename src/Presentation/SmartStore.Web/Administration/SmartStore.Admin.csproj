@@ -30,16 +30,10 @@
   -->
   <ItemGroup>
     <!-- Models used by the shared code below. -->
-    <Content Remove="Views/Shared/Partials/CsvConfiguration.cshtml" /> <!-- #65: needs Models/DataExchange -->
 
     <!-- #65 System -->
-    <Compile Remove="Controllers/ImportController.cs" />
-    <Compile Remove="Controllers/ExportController.cs" />
     <Compile Remove="Controllers/RuleController.cs" />
-    <Compile Remove="Models/DataExchange/**" />
     <Compile Remove="Models/Rules/**" />
-    <Content Remove="Views/Import/**" />
-    <Content Remove="Views/Export/**" />
     <Content Remove="Views/Rule/**" />
   </ItemGroup>
 
