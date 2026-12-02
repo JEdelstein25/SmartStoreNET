@@ -24,14 +24,4 @@
     <Content Update="**/*.cshtml" TargetPath="Administration/%(RelativeDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!--
-    Not yet ported from MVC 5. Each port task removes its own lines; #66 removes the list once it is empty.
-    Controllers are listed one file per line, models and views one folder per line.
-  -->
-  <ItemGroup>
-    <!-- Models used by the shared code below. -->
-
-    <!-- #65 System -->
-  </ItemGroup>
-
 </Project>

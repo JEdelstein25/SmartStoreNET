@@ -1,0 +1,2 @@
+<viewbased>@(Html.SmartStore().Window().Name("written-win").WithRenderer(new ViewBasedComponentRenderer<Window>("TestWindow")))</viewbased>
+<after>@Context.Items["TestWindow.Rendered"]</after>

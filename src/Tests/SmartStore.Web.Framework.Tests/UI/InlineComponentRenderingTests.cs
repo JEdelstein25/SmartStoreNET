@@ -127,6 +127,20 @@ namespace SmartStore.Web.Framework.Tests.UI
         }
 
         [Test]
+        public async Task Component_written_with_an_expression_renders_before_the_rest_of_the_page()
+        {
+            // As in MVC 5: a component's view runs where @(...) writes it, so the script parts it adds
+            // (FileUploader's ~/bundles/fileuploader) are there when the layout renders the scripts.
+            var html = await Get("/InlineComponents/Written");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(html, Does.Contain("<viewbased><div class=\"view-based\">written-win</div>"));
+                Assert.That(html, Does.Contain("<after>written-win</after>"));
+            });
+        }
+
+        [Test]
         public async Task Helper_renders_a_view_method_with_markup_where_its_content_is_written()
         {
             // The methods' indentation is written too.
@@ -155,5 +169,7 @@ namespace SmartStore.Web.Framework.Tests.UI
         public IActionResult PageEnd() => View();
 
         public IActionResult Others() => View();
+
+        public IActionResult Written() => View();
     }
 }
