@@ -20,10 +20,12 @@ namespace SmartStore.Utilities
         private const int _bufferSize = 16384;
 
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly Lazy<IStoreContext> _storeContext;
 
-        public FileDownloadManager(IHttpContextAccessor httpContextAccessor)
+        public FileDownloadManager(IHttpContextAccessor httpContextAccessor, Lazy<IStoreContext> storeContext)
         {
             _httpContextAccessor = httpContextAccessor;
+            _storeContext = storeContext;
         }
 
         /// <summary>
@@ -37,16 +39,10 @@ namespace SmartStore.Utilities
         {
             Guard.NotEmpty(url, nameof(url));
 
-            // There is no request in background tasks, such as imports. Then only fully qualified URLs can be downloaded.
             var httpRequest = _httpContextAccessor.HttpContext?.Request;
-            if (httpRequest != null)
-            {
-                url = WebHelper.GetAbsoluteUrl(url, httpRequest);
-            }
-            else if (!Uri.IsWellFormedUriString(url, UriKind.Absolute))
-            {
-                throw new InvalidOperationException($"Cannot download '{url}' without an HTTP request: the URL must be fully qualified.");
-            }
+            url = httpRequest != null
+                ? WebHelper.GetAbsoluteUrl(url, httpRequest)
+                : GetAbsoluteStoreUrl(url);
 
             HttpWebRequest req;
 
@@ -105,6 +101,29 @@ namespace SmartStore.Utilities
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Background tasks, such as imports or emails queued by them, have no request:
+        /// resolves the URL against the current store's URL, as the shop is reached from outside.
+        /// </summary>
+        private string GetAbsoluteStoreUrl(string url)
+        {
+            if (url.Contains("://"))
+            {
+                return url;
+            }
+
+            var store = _storeContext.Value.CurrentStore;
+            var host = store.GetHost(store.ForceSslForAllPages);
+
+            if (url.StartsWith("//"))
+            {
+                return new Uri(host).Scheme + ":" + url;
+            }
+
+            // The store URL includes the application path, so ~/path and /path are relative to it.
+            return host.EnsureEndsWith("/") + url.TrimStart('~').TrimStart('/');
         }
 
         /// <summary>
