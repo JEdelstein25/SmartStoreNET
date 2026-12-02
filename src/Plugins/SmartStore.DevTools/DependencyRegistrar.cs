@@ -1,12 +1,17 @@
+using System.Linq;
 using Autofac;
+using Autofac.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core.Data;
 using SmartStore.Core.Infrastructure;
 using SmartStore.Core.Infrastructure.DependencyManagement;
+using SmartStore.Core.Logging;
 using SmartStore.DevTools.Filters;
 using SmartStore.DevTools.Services;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.UI;
+using StackExchange.Profiling;
 
 namespace SmartStore.DevTools
 {
@@ -16,22 +21,22 @@ namespace SmartStore.DevTools
         {
             if (isActiveModule)
             {
-                // NOT YET PORTED (#48): the per-request IChronometer (MiniProfilerChronometer while MiniProfiler runs).
-                //builder.Register<IChronometer>(c =>
-                //{
-                //    var ctx = c.Resolve<HttpContextBase>();
+                // MiniProfiler's services, its EF Core listener and middleware (formerly ProfilerHttpModule and MiniProfilerEF6).
+                // The host already has a memory cache; add only what MiniProfiler registers on top of it.
+                var services = new ServiceCollection();
+                services.AddMemoryCache();
+                var hostCount = services.Count;
+                ProfilerStartup.AddProfiler(services);
+                builder.Populate(services.Skip(hostCount));
 
-                //    if (ProfilerHttpModule.MiniProfilerStarted(ctx.ApplicationInstance))
-                //    {
-                //        return new MiniProfilerChronometer();
-                //    }
-                //    return NullChronometer.Instance;
-                //}).InstancePerRequest();
+                // The middleware started a profiler for this request (MiniProfiler.Current flows with the request).
+                builder.Register<IChronometer>(c => MiniProfiler.Current != null ? new MiniProfilerChronometer() : NullChronometer.Instance)
+                    .InstancePerLifetimeScope();
 
                 if (DataSettings.DatabaseIsInstalled())
                 {
                     // intercept ALL public store controller actions
-                    // NOT YET PORTED (#48): builder.RegisterType<ProfilerFilter>().AsActionFilterFor<SmartController>();
+                    builder.RegisterType<ProfilerFilter>().AsActionFilterFor<SmartController>().InstancePerLifetimeScope();
                     builder.RegisterType<WidgetZoneFilter>().AsActionFilterFor<SmartController>().InstancePerLifetimeScope();
                     builder.RegisterType<MachineNameFilter>().AsResultFilterFor<SmartController>().InstancePerLifetimeScope();
 
