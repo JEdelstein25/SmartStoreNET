@@ -74,6 +74,13 @@ namespace SmartStore.Web.Framework.Controllers
             var httpContext = parent.HttpContext;
             var services = httpContext.RequestServices;
 
+            // An earlier child action redirected the response (see ChildActionRedirectedException). Code that still renders,
+            // such as a caller that caught the exception, gets nothing: the child would run for a page nobody sees.
+            if (IsRedirect(httpContext.Response))
+            {
+                return HtmlString.Empty;
+            }
+
             var values = new RouteValueDictionary(routeValues);
             // MVC 5 told the controller factory where to look with this data token. Controllers are found by area now.
             values.Remove("Namespaces");
@@ -205,10 +212,11 @@ namespace SmartStore.Web.Framework.Controllers
                     return HtmlString.Empty;
                 case ContentResult content:
                     return new HtmlString(content.Content);
-                // Redirects the whole response from within the child and renders nothing, as MVC 5 did (Response.Redirect).
+                // Redirects the whole response from within the child and ends it, as MVC 5's Response.Redirect did: the exception
+                // stops the rest of the page from rendering, and ChildActionRedirectFilter ends the request with the redirect.
                 case PermissiveRedirectResult redirect:
                     await redirect.ExecuteResultAsync(actionContext);
-                    return HtmlString.Empty;
+                    throw new ChildActionRedirectedException();
                 case PartialViewResult partialView:
                     return await RenderViewAsync(actionContext, partialView.ViewName, partialView.ViewEngine, false, partialView.ViewData, partialView.TempData, parent);
                 case ViewResult view:
@@ -268,6 +276,11 @@ namespace SmartStore.Web.Framework.Controllers
             return new ViewContext(actionContext, view, viewData, tempData, writer, services.GetRequiredService<IOptions<MvcViewOptions>>().Value.HtmlHelperOptions);
         }
 
+        internal static bool IsRedirect(Microsoft.AspNetCore.Http.HttpResponse response)
+        {
+            return response.StatusCode >= 300 && response.StatusCode < 400 && response.Headers.Location.Count > 0;
+        }
+
         internal static ChildActionCapture GetCapture(ActionContext context)
         {
             return context?.RouteData?.DataTokens.TryGetValue(CaptureKey, out var value) == true ? value as ChildActionCapture : null;
@@ -287,6 +300,35 @@ namespace SmartStore.Web.Framework.Controllers
     {
         public bool Captured { get; set; }
         public IActionResult Result { get; set; }
+    }
+
+    /// <summary>
+    /// Thrown after a child action redirected the response, to stop the page that rendered it.
+    /// </summary>
+    internal sealed class ChildActionRedirectedException : Exception
+    {
+        public ChildActionRedirectedException()
+            : base("A child action redirected the response.")
+        {
+        }
+    }
+
+    /// <summary>
+    /// Ends the request with the redirect of a child action: handles the <see cref="ChildActionRedirectedException"/> that stopped
+    /// the page's result, so that the response is the child's redirect without a body. It runs first, around the other result filters.
+    /// </summary>
+    internal class ChildActionRedirectFilter : IAsyncAlwaysRunResultFilter, IOrderedFilter
+    {
+        public int Order => int.MinValue;
+
+        public async Task OnResultExecutionAsync(ResultExecutingContext context, ResultExecutionDelegate next)
+        {
+            var executed = await next();
+            if (!executed.ExceptionHandled && executed.Exception is ChildActionRedirectedException && ChildActionExtensions.IsRedirect(context.HttpContext.Response))
+            {
+                executed.ExceptionHandled = true;
+            }
+        }
     }
 
     /// <summary>
@@ -384,6 +426,7 @@ namespace SmartStore.Web.Framework.Controllers
         public void PostConfigure(string name, MvcOptions options)
         {
             options.Filters.Add(new ChildActionResultFilter());
+            options.Filters.Add(new ChildActionRedirectFilter());
             options.ModelBinderProviders.Insert(0, new ChildActionModelBinderProvider(options.ModelBinderProviders));
 
             for (var i = 0; i < options.Filters.Count; i++)

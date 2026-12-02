@@ -1,7 +1,9 @@
 using System;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using SmartStore.Core;
+using SmartStore.Web.Framework.Controllers;
 
 namespace SmartStore.Web.Framework.Theming
 {
@@ -41,7 +43,13 @@ namespace SmartStore.Web.Framework.Theming
                 return;
 
             var httpContext = filterContext.HttpContext;
-            if (httpContext.Response.StatusCode < 300)
+            var isChildAction = filterContext.IsChildAction();
+
+            // An error page (such as HandleExceptionFilter's Error or NotFound view) is not admin themed. Its view result applies its
+            // status code only when it executes, after this filter. The response status of a child action is the page's, not the child's:
+            // the admin views of a child, such as the preview tool on a storefront 404, are found on any page.
+            var statusCode = (filterContext.Result as IStatusCodeActionResult)?.StatusCode ?? httpContext.Response.StatusCode;
+            if (isChildAction || statusCode < 300)
             {
                 var isNonAdmin = httpContext.GetItem<bool>("IsNonAdmin", forceCreation: false);
                 if (!isNonAdmin)
@@ -49,8 +57,11 @@ namespace SmartStore.Web.Framework.Theming
                     // Add extra view location formats to all view results (even the partial ones)
                     filterContext.RouteData.DataTokens[ExtraAreaViewLocationsKey] = ExtraAreaViewLocations;
 
-                    // ASP.NET Core has no child actions, so every view result is a main request.
-                    httpContext.RequestServices.GetRequiredService<IWorkContext>().IsAdmin = true;
+                    // A child action, such as the preview tool on a storefront page, does not make the page an admin page.
+                    if (!isChildAction)
+                    {
+                        httpContext.RequestServices.GetRequiredService<IWorkContext>().IsAdmin = true;
+                    }
                 }
             }
         }

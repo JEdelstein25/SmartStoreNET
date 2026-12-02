@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -28,6 +29,7 @@ using SmartStore.Services.Customers;
 using SmartStore.Web.Framework.Controllers;
 using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Security;
+using SmartStore.Web.Framework.Theming;
 using SmartStore.Web.Framework.Tests.Theming;
 using SmartStore.Web.Framework.Tests.UI;
 using SmartStore.Web.Framework.UI;
@@ -102,6 +104,8 @@ namespace SmartStore.Web.Framework.Tests.Filters
             services.AddScoped<IWidgetSelector, ProviderWidgetSelector>();
             services.AddScoped<CookieConsentFilter>();
             services.AddTransient<IPostConfigureOptions<MvcOptions>, ChildActionMvcOptionsSetup>();
+            // As AddSmartStoreTheming: admin views (UI/App/Administration) are found only for admin themed results.
+            services.Configure<RazorViewEngineOptions>(o => o.ViewLocationExpanders.Add(new ThemeViewLocationExpander(new[] { "~/Plugins/" }, false)));
             // As SmartMvcOptionsSetup adds it.
             services.Configure<MvcOptions>(o => o.Conventions.Add(new ControllerFilterConvention().Add<PublicControllerBase, CookieConsentFilter>()));
 
@@ -179,6 +183,49 @@ namespace SmartStore.Web.Framework.Tests.Filters
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect), html);
             Assert.That(response.Headers.Location?.ToString(), Is.EqualTo("/Admin/Plugin/ConfigurePlugin?systemName=Test.Plugin"));
         }
+
+        [Test]
+        public async Task Redirect_of_a_child_action_ends_the_page_and_skips_later_child_actions()
+        {
+            ChildFilterFailingController.Runs = 0;
+
+            // As a plugin's Configure save in the admin layout, whose Navbar child action failed after the redirect.
+            var (response, html) = await Get("/childfilterhost/redirectingpage");
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect), html);
+            Assert.That(response.Headers.Location?.ToString(), Is.EqualTo("/Admin/Plugin/ConfigurePlugin?systemName=Test.Plugin"));
+            Assert.That(html, Is.Empty);
+            Assert.That(ChildFilterFailingController.Runs, Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task Admin_child_action_finds_its_admin_view_on_a_not_found_page()
+        {
+            // As the theme preview tool on a storefront 404.
+            var (response, html) = await Get("/childfilterhost/notfoundpage");
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound), html);
+            Assert.That(html, Is.EqualTo("<not-found><preview-tool></preview-tool></not-found>"));
+        }
+    }
+
+    /// <summary>An admin child action whose view is only in the admin views, as the theme preview tool.</summary>
+    [Area("Admin"), AdminThemed]
+    public class ChildFilterPreviewController : Controller
+    {
+        public IActionResult Tool() => PartialView();
+    }
+
+    /// <summary>A child action that fails, as one that renders an admin view after the response turned into a redirect.</summary>
+    public class ChildFilterFailingController : Controller
+    {
+        public static int Runs;
+
+        public IActionResult Box()
+        {
+            Runs++;
+            throw new InvalidOperationException("The child action ran after a redirect.");
+        }
     }
 
     public class ChildFilterPageController : PublicControllerBase
@@ -221,6 +268,17 @@ namespace SmartStore.Web.Framework.Tests.Filters
         {
             ViewBag.Child = child;
             return View();
+        }
+
+        /// <summary>Renders a child action that redirects, then one that fails.</summary>
+        public IActionResult RedirectingPage() => View();
+
+        /// <summary>A not found page, as HandleExceptionFilter renders it, with an admin child action.</summary>
+        public IActionResult NotFoundPage()
+        {
+            var result = View();
+            result.StatusCode = 404;
+            return result;
         }
     }
 }
