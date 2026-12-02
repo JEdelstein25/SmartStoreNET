@@ -19,12 +19,15 @@ namespace SmartStore.Services.Security
         const string ACL_SEGMENT_KEY = "acl:range-{0}";
         internal const string ACL_SEGMENT_PATTERN = "acl:range-*";
 
+        /// <summary>
+        /// Whether any AclRecord is active. <see cref="AclRecordHook"/> removes it when AclRecords change.
+        /// </summary>
+        internal const string HAS_ACTIVE_ACL_KEY = "acl:hasactive";
+
         private readonly IRepository<AclRecord> _aclRecordRepository;
         private readonly Work<IWorkContext> _workContext;
         private readonly ICacheManager _cacheManager;
         private readonly Work<ICustomerService> _customerService;
-
-        private bool? _hasActiveAcl;
 
         public AclService(
             ICacheManager cacheManager,
@@ -42,11 +45,8 @@ namespace SmartStore.Services.Security
         {
             get
             {
-                if (!_hasActiveAcl.HasValue)
-                {
-                    _hasActiveAcl = _aclRecordRepository.TableUntracked.Any(x => !x.IsIdle);
-                }
-                return _hasActiveAcl.Value;
+                // Every request reads this through DbQuerySettings, so it must not hit the database each time.
+                return _cacheManager.Get(HAS_ACTIVE_ACL_KEY, () => _aclRecordRepository.TableUntracked.Any(x => !x.IsIdle));
             }
         }
 
