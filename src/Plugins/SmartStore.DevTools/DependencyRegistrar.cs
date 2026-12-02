@@ -46,17 +46,17 @@ namespace SmartStore.DevTools
                     // Add an action to product detail offer actions
                     //builder.RegisterType<SampleProductDetailActionFilter>()
                     //    .AsActionFilterFor<ProductController>(x => x.ProductDetails(default(int), default(string), null))
-                    //    .InstancePerRequest();
+                    //    .InstancePerLifetimeScope();
 
-                    //// intercept CatalogController's Product action
-                    //builder.RegisterType<SampleResultFilter>().AsResultFilterFor<CatalogController>(x => x.Product(default(int), default(string))).InstancePerRequest();
-                    //builder.RegisterType<SampleActionFilter>().AsActionFilterFor<PublicControllerBase>().InstancePerRequest();
+                    //// intercept ProductController's ProductDetails action
+                    //builder.RegisterType<SampleResultFilter>().AsResultFilterFor<ProductController>(x => x.ProductDetails(default(int), default(string), null)).InstancePerLifetimeScope();
+                    //builder.RegisterType<SampleActionFilter>().AsActionFilterFor<PublicControllerBase>().InstancePerLifetimeScope();
                     //// intercept CheckoutController's Index action (to hijack the checkout or payment workflow)
-                    //builder.RegisterType<SampleCheckoutFilter>().AsActionFilterFor<CheckoutController>(x => x.Index()).InstancePerRequest();
+                    //builder.RegisterType<SampleCheckoutFilter>().AsActionFilterFor<CheckoutController>(x => x.Index()).InstancePerLifetimeScope();
                 }
 
-                // Register a custom view template for certain search facets. Register it as InstancePerRequest() if your selector has no Autofac dependencies.
-                //builder.RegisterType<CustomFacetTemplateSelector>().As<IFacetTemplateSelector>().InstancePerRequest();
+                // Register a custom view template for certain search facets.
+                //builder.RegisterType<CustomFacetTemplateSelector>().As<IFacetTemplateSelector>().InstancePerLifetimeScope();
             }
         }
 

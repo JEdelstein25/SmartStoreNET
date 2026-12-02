@@ -1,5 +1,6 @@
-﻿using System.Diagnostics;
-using System.Web.Mvc;
+using System.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using SmartStore.Web.Framework.Modelling;
 
 namespace SmartStore.DevTools.Filters
@@ -10,7 +11,7 @@ namespace SmartStore.DevTools.Filters
         {
             Debug.WriteLine("OnResultExecuting");
 
-            var result = filterContext.Result as ViewResultBase;
+            var result = filterContext.Result as ViewResult;
             if (result != null)
             {
                 var model = result.Model as ModelBase;
@@ -18,8 +19,7 @@ namespace SmartStore.DevTools.Filters
                 {
                     // Do something with model here!
                     // If you want to use view models from SmartStore.Web
-                    // or SmartStore.Admin make sure you have added
-                    // the project reference first.
+                    // make sure you have added the project reference first.
                 }
             }
         }
@@ -28,6 +28,5 @@ namespace SmartStore.DevTools.Filters
         {
             Debug.WriteLine("OnResultExecuted");
         }
-
     }
 }

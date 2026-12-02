@@ -13,6 +13,7 @@ namespace SmartStore.DevTools
                 "Plugin/SmartStore.DevTools/{action=Configure}/{id?}",
                 new { controller = "DevTools" });
 
+            // The page SampleCheckoutFilter redirects the checkout to.
             //routes.MapAreaControllerRoute("SmartStore.DevTools.MyCheckout",
             //	"SmartStore.DevTools",
             //	"MyCheckout/{action=MyBillingAddress}",

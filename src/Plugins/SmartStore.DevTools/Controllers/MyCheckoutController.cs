@@ -1,18 +1,17 @@
-﻿//using System;
-//using System.Collections.Generic;
-//using System.Linq;
-//using System.Web;
-//using System.Web.Mvc;
-//using SmartStore.Web.Controllers;
-//using SmartStore.Web.Framework.Controllers;
+using Microsoft.AspNetCore.Mvc;
+using SmartStore.Web.Framework.Controllers;
 
-//namespace SmartStore.DevTools.Controllers
-//{
-//	public class MyCheckoutController : PublicControllerBase
-//	{
-//		public ActionResult MyBillingAddress()
-//		{
-//			return View();
-//		}
-//	}
-//}
+namespace SmartStore.DevTools.Controllers
+{
+    /// <summary>
+    /// The page that <see cref="Filters.SampleCheckoutFilter"/> redirects the checkout to, on the route "SmartStore.DevTools.MyCheckout".
+    /// </summary>
+    [Area("SmartStore.DevTools")]
+    public class MyCheckoutController : PublicControllerBase
+    {
+        public IActionResult MyBillingAddress()
+        {
+            return View();
+        }
+    }
+}
