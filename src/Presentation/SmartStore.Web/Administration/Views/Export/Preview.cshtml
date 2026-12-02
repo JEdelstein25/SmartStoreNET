@@ -84,9 +84,10 @@
 		});
 	});
 
+	// The grid calls its event handlers with this set to the grid element.
 	function OnDataBound(e) {
-		HandleOnDataBound(e.currentTarget.id.toString());
-		UpdateMasterCheckbox(e.currentTarget.id.toString());
+		HandleOnDataBound(this.id);
+		UpdateMasterCheckbox(this.id);
 	}
 
 	function HandleOnDataBound(id) {
@@ -106,7 +107,7 @@
 <div class="preview-grid-container">
 	@if (Model.EntityType == ExportEntityType.Product)
 	{
-		@(Html.Telerik().Grid<ExportPreviewProductModel>()
+		@(Html.SmartStore().Grid<ExportPreviewProductModel>()
 				.Name("export-grid-product")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -136,13 +137,13 @@
 					columns.Bound(x => x.AdminComment);
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.Order)
 	{
-		@(Html.Telerik().Grid<ExportPreviewOrderModel>()
+		@(Html.SmartStore().Grid<ExportPreviewOrderModel>()
 				.Name("export-grid-order")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -171,13 +172,13 @@
 						.RightAlign();
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.Category)
 	{
-		@(Html.Telerik().Grid<ExportPreviewCategoryModel>()
+		@(Html.SmartStore().Grid<ExportPreviewCategoryModel>()
 				.Name("export-grid-order")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -208,13 +209,13 @@
 						.Centered();
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.Manufacturer)
 	{
-		@(Html.Telerik().Grid<ExportPreviewManufacturerModel>()
+		@(Html.SmartStore().Grid<ExportPreviewManufacturerModel>()
 				.Name("export-grid-order")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -243,13 +244,13 @@
 						.Centered();
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.Customer)
 	{
-		@(Html.Telerik().Grid<ExportPreviewCustomerModel>()
+		@(Html.SmartStore().Grid<ExportPreviewCustomerModel>()
 				.Name("export-grid-order")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -277,13 +278,13 @@
 					columns.Bound(x => x.LastActivityDate);
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.NewsLetterSubscription)
 	{
-		@(Html.Telerik().Grid<ExportPreviewNewsLetterSubscriptionModel>()
+		@(Html.SmartStore().Grid<ExportPreviewNewsLetterSubscriptionModel>()
 				.Name("export-grid-order")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -307,13 +308,13 @@
 					columns.Bound(x => x.CreatedOn);
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}
 	else if (Model.EntityType == ExportEntityType.ShoppingCartItem)
 	{
-		@(Html.Telerik().Grid<ExportPreviewShoppingCartItemModel>()
+		@(Html.SmartStore().Grid<ExportPreviewShoppingCartItemModel>()
 				.Name("export-grid-product")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
@@ -343,7 +344,7 @@
 					columns.Bound(x => x.CreatedOn);
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Export", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("OnDataBound"))
 				.EnableCustomBinding(true))
 	}

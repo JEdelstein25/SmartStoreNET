@@ -5,7 +5,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Mime;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.DataExchange;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.ComponentModel;
@@ -39,7 +40,6 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
 using SmartStore.Web.Framework.UI;
-using Telerik.Web.Mvc;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -602,7 +602,7 @@ namespace SmartStore.Admin.Controllers
                 if (provider != null && !provider.Metadata.IsHidden)
                 {
                     var model = CreateFileDetailsModel(profile, provider, null);
-                    return Json(this.RenderPartialViewToString("~/Administration/Views/Export/ProfileFileCount.cshtml", model.FileCount), JsonRequestBehavior.AllowGet);
+                    return Json(this.RenderPartialViewToString("~/Administration/Views/Export/ProfileFileCount.cshtml", model.FileCount));
                 }
             }
 
@@ -947,7 +947,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.Configuration.Export.Read)]
         public ActionResult PreviewList(GridCommand command, int id)
         {
@@ -958,7 +958,7 @@ namespace SmartStore.Admin.Controllers
                 (provider = _exportService.LoadProvider(profile.ProviderSystemName)) == null ||
                 provider.Metadata.IsHidden)
             {
-                return new JsonResult { Data = Enumerable.Empty<ExportPreviewProductModel>() };
+                return Json(Enumerable.Empty<ExportPreviewProductModel>());
             }
 
             object gridData = null;
@@ -1126,7 +1126,7 @@ namespace SmartStore.Admin.Controllers
                 gridData = new GridModel<ExportPreviewShoppingCartItemModel> { Data = models, Total = normalizedTotal };
             }
 
-            return new JsonResult { Data = gridData ?? Enumerable.Empty<ExportPreviewProductModel>() };
+            return Json(gridData ?? Enumerable.Empty<ExportPreviewProductModel>());
         }
 
         #endregion
@@ -1164,7 +1164,7 @@ namespace SmartStore.Admin.Controllers
         {
             if (PathHelper.HasInvalidFileNameChars(name))
             {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Invalid file name.");
+                return BadRequest("Invalid file name.");
             }
 
             string message = null;
@@ -1353,9 +1353,14 @@ namespace SmartStore.Admin.Controllers
 
         #endregion
 
-        [ChildActionOnly]
         public ActionResult InfoProfile(string systemName, string returnUrl)
         {
+            // MVC 5 [ChildActionOnly]: only Html.Action renders the profile info.
+            if (!ControllerContext.IsChildAction())
+            {
+                return NotFound();
+            }
+
             var profiles = _exportService.GetExportProfilesBySystemName(systemName);
 
             var model = new ProfileInfoForProviderModel

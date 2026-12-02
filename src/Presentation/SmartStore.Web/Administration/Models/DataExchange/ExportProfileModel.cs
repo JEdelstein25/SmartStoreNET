@@ -1,15 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Web;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.Core.Domain.DataExchange;
 using SmartStore.Core.Localization;
 using SmartStore.Utilities;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.DataExchange
 {
@@ -122,7 +121,6 @@ namespace SmartStore.Admin.Models.DataExchange
             public string Version { get; set; }
 
             [SmartResourceDisplayName("Common.Description")]
-            [AllowHtml]
             public string Description { get; set; }
 
             [SmartResourceDisplayName("Admin.DataExchange.Export.EntityType")]
@@ -191,7 +189,7 @@ namespace SmartStore.Admin.Models.DataExchange
                 get
                 {
                     var rootPath = "";
-                    var appPath = HttpRuntime.AppDomainAppPath;
+                    var appPath = CommonHelper.MapPath("~/");
 
                     if (FilePath.StartsWith(appPath))
                         rootPath = FilePath.Replace(appPath, "~/");

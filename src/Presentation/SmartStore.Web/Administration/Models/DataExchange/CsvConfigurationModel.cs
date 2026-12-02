@@ -2,11 +2,11 @@
 using System.Linq;
 using System.Text.RegularExpressions;
 using FluentValidation;
-using FluentValidation.Attributes;
 using SmartStore.Core.Localization;
 using SmartStore.Services.DataExchange.Csv;
 using SmartStore.Web.Framework;
 using SmartStore.Web.Framework.Modelling;
+using SmartStore.Web.Framework.Validators;
 
 namespace SmartStore.Admin.Models.DataExchange
 {

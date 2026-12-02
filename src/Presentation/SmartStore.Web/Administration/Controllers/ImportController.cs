@@ -5,7 +5,9 @@ using System.Linq;
 using System.Net;
 using System.Net.Mime;
 using System.Text;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartStore.Admin.Models.DataExchange;
 using SmartStore.Admin.Models.Tasks;
 using SmartStore.Core;
@@ -373,8 +375,7 @@ namespace SmartStore.Admin.Controllers
                 return Json(new
                 {
                     importResult = this.RenderPartialViewToString("~/Administration/Views/Import/ProfileImportResult.cshtml", importResult)
-                },
-                JsonRequestBehavior.AllowGet);
+                });
             }
 
             return new EmptyResult();
@@ -387,7 +388,7 @@ namespace SmartStore.Admin.Controllers
         {
             if (PathHelper.HasInvalidFileNameChars(model.TempFileName))
             {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Invalid file name.");
+                return BadRequest("Invalid file name.");
             }
 
             var importFile = Path.Combine(FileSystemHelper.TempDirTenant(), model.TempFileName.EmptyNull());
@@ -434,7 +435,7 @@ namespace SmartStore.Admin.Controllers
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
         [FormValueRequired("save", "save-continue")]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit(ImportProfileModel model, bool continueEditing, FormCollection form)
+        public ActionResult Edit(ImportProfileModel model, bool continueEditing, IFormCollection form)
         {
             var profile = _importProfileService.GetImportProfileById(model.Id);
             if (profile == null)
@@ -447,7 +448,7 @@ namespace SmartStore.Admin.Controllers
             try
             {
                 var propertyKeyPrefix = "ColumnMapping.Property.";
-                var allPropertyKeys = form.AllKeys.Where(x => x.HasValue() && x.StartsWith(propertyKeyPrefix));
+                var allPropertyKeys = form.Keys.Where(x => x.HasValue() && x.StartsWith(propertyKeyPrefix));
 
                 if (allPropertyKeys.Any())
                 {
@@ -456,9 +457,9 @@ namespace SmartStore.Admin.Controllers
                     foreach (var key in allPropertyKeys)
                     {
                         var index = key.Substring(propertyKeyPrefix.Length);
-                        var property = form[key];
-                        var column = form["ColumnMapping.Column." + index];
-                        var defaultValue = form["ColumnMapping.Default." + index];
+                        string property = form[key];
+                        string column = form["ColumnMapping.Column." + index];
+                        string defaultValue = form["ColumnMapping.Default." + index];
 
                         if (column.IsEmpty())
                         {
@@ -755,7 +756,7 @@ namespace SmartStore.Admin.Controllers
         {
             if (PathHelper.HasInvalidFileNameChars(name))
             {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest, "Invalid file name.");
+                return BadRequest("Invalid file name.");
             }
 
             string message = null;

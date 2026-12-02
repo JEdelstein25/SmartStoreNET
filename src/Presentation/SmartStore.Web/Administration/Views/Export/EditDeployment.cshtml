@@ -28,7 +28,7 @@
 		</div>
 	</div>
 
-    Html.RenderPartial("_CreateOrUpdate.Deployment", Model);
+    await Html.RenderPartialAsync("_CreateOrUpdate.Deployment", Model);
 }
 
 @Html.DeleteConfirmation("DeleteDeployment", "export-deployment-delete")

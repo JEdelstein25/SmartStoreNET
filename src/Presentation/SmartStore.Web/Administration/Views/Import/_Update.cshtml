@@ -1,4 +1,5 @@
-﻿@using SmartStore.Admin.Models.DataExchange;
+﻿@using Microsoft.AspNetCore.Http.Extensions
+@using SmartStore.Admin.Models.DataExchange;
 @using SmartStore.Core.Domain.DataExchange;
 @model ImportProfileModel
 
@@ -73,7 +74,7 @@
 					@Html.SmartLabelFor(x => x.ScheduleTaskId)
 				</td>
 				<td class="adminData">
-					@{ Html.RenderAction("MinimalTask", "ScheduleTask", new { taskId = Model.ScheduleTaskId, returnUrl = Request.RawUrl, cancellable = true, reloadPage = true, area = "admin" }); }
+					@await Html.ActionAsync("MinimalTask", "ScheduleTask", new { taskId = Model.ScheduleTaskId, returnUrl = Context.Request.GetEncodedPathAndQuery(), cancellable = true, reloadPage = true, area = "admin" })
 				</td>
 			</tr>
 		}
@@ -84,7 +85,7 @@
 					@Html.SmartLabelFor(x => x.ImportResult)
 				</td>
 				<td class="adminData">
-					@{ Html.RenderPartial("ProfileImportResult", Model.ImportResult); }
+					@{ await Html.RenderPartialAsync("ProfileImportResult", Model.ImportResult); }
 				</td>
 			</tr>
 		}
@@ -214,16 +215,16 @@
 
 @if (Model.CsvConfiguration != null)
 {
-	var viewData = new ViewDataDictionary();
+	var viewData = new ViewDataDictionary(ViewData);
 	viewData.Add("ShowGroupCaption", true);
 	viewData.TemplateInfo.HtmlFieldPrefix = "CsvConfiguration";
 	viewData.ModelState.Merge(ViewData.ModelState);
-	Html.RenderPartial("CsvConfiguration", Model.CsvConfiguration, viewData);
+	await Html.RenderPartialAsync("CsvConfiguration", Model.CsvConfiguration, viewData);
 }
 
 @if (Model.ExistingFiles.Any(x => !x.RelatedType.HasValue))
 {
-	Html.RenderPartial("_ColumnMappings");
+	await Html.RenderPartialAsync("_ColumnMappings");
 }
 
 <script>

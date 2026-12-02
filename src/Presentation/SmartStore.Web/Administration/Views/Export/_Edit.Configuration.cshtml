@@ -1,0 +1,38 @@
+﻿@model ExportProfileModel
+@using SmartStore.Core.Domain.DataExchange;
+
+	<div id="ProviderConfigurationContainer">
+		<fieldset>
+			@if (Model.Provider.ConfigPartialViewName.HasValue())
+			{
+				<div class="alert alert-info alert-dismissible">
+					@Html.Raw(T("Admin.DataExchange.Export.Configuration.Note"))
+					<button type="button" class="close" data-dismiss="alert">&times;</button>
+				</div>
+				
+				var viewData = new ViewDataDictionary(ViewData);
+				viewData.TemplateInfo.HtmlFieldPrefix = "CustomProperties[ProviderConfigData]";
+				viewData.ModelState.Merge(ViewData.ModelState);
+				@Html.Hidden("CustomProperties[ProviderConfigData].__Type__", Model.Provider.ConfigDataType.AssemblyQualifiedName)
+
+				try
+				{
+					@await Html.PartialAsync(Model.Provider.ConfigPartialViewName, Model.Provider.ConfigData, viewData)
+                }
+                catch (Exception ex)
+                {
+					<div class="alert alert-danger">
+						@T("Admin.Configuration.Plugins.UnknownError")
+					</div>
+					<pre>@ex.ToString()</pre>
+				}
+			}
+			else
+			{
+				<div class="alert alert-info alert-dismissible">
+					@Html.Raw(T("Admin.DataExchange.Export.Configuration.NotRequired", Model.Provider.FriendlyName ?? Model.ProviderSystemName))
+					<button type="button" class="close" data-dismiss="alert">&times;</button>
+				</div>
+			}
+		</fieldset>
+	</div>

@@ -1,0 +1,158 @@
+﻿@model ExportProfileModel
+@using Microsoft.AspNetCore.Http.Extensions
+@using SmartStore.Core.Domain.DataExchange;
+
+	<table class="adminContent">
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(x => x.Name)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(x => x.Name)
+				@Html.ValidationMessageFor(x => x.Name)
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(x => x.SystemName)
+			</td>
+			<td class="adminData">
+				<div class="form-control-plaintext">
+					@Model.SystemName.NaIfEmpty()
+				</div>
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(x => x.IsSystemProfile)
+			</td>
+			<td class="adminData">
+				<div class="form-control-plaintext">
+					@T(Model.IsSystemProfile ? "Admin.Common.Yes" : "Admin.Common.No")
+				</div>
+			</td>
+		</tr>
+		<tr>
+			<td class="adminTitle">
+				@Html.SmartLabelFor(x => x.Enabled)
+			</td>
+			<td class="adminData">
+				@Html.EditorFor(x => x.Enabled)
+				@Html.ValidationMessageFor(x => x.Enabled)
+			</td>
+		</tr>
+        @if (Model.Provider.IsFileBasedExport && Model.Provider.Feature.HasFlag(ExportFeatures.UsesRelatedDataUnits))
+        {
+		    <tr>
+			    <td class="adminTitle">
+				    @Html.SmartLabelFor(x => x.ExportRelatedData)
+			    </td>
+			    <td class="adminData">
+				    @Html.EditorFor(x => x.ExportRelatedData)
+				    @Html.ValidationMessageFor(x => x.ExportRelatedData)
+			    </td>
+		    </tr>
+        }
+		@if (Model.ScheduleTaskId > 0)
+		{
+			<tr class="mb-5">
+				<td class="adminTitle">
+					@Html.SmartLabelFor(x => x.ScheduleTaskId)
+				</td>
+				<td class="adminData">
+					@await Html.ActionAsync("MinimalTask", "ScheduleTask", new { taskId = Model.ScheduleTaskId, returnUrl = Context.Request.GetEncodedPathAndQuery(), cancellable = true, area = "admin" })
+				</td>
+			</tr>
+		}
+	</table>
+	
+	if (Model.HasActiveProvider)
+	{
+		<table class="adminContent">
+			<tr>
+				<td class="adminTitle">
+					@Html.SmartLabelFor(x => x.Provider.FriendlyName)
+				</td>
+				<td class="adminData">
+					<div class="form-control-plaintext">
+						@(Model.Provider.FriendlyName.NaIfEmpty()) (@(Model.ProviderSystemName.NaIfEmpty()))
+					</div>
+				</td>
+			</tr>
+			@if (Model.Provider.Description.HasValue())
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(x => x.Provider.Description)
+					</td>
+					<td class="adminData">
+						<div class="form-control-plaintext">
+							@Html.Raw(Model.Provider.Description)
+						</div>
+					</td>
+				</tr>
+			}
+			@if (Model.Provider.Url.HasValue())
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(x => x.Provider.Url)
+					</td>
+					<td class="adminData">
+						<div class="form-control-plaintext">
+							<a href="@Model.Provider.Url" target="PluginWebsiteWnd">@Model.Provider.Url</a>
+						</div>
+					</td>
+				</tr>
+			}
+			@if (Model.Provider.Author.HasValue())
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(x => x.Provider.Author)
+					</td>
+					<td class="adminData">
+						@Html.TextBoxFor(model => model.Provider.Author, new { @readonly = "readonly", @class = "form-control-plaintext" })
+					</td>
+				</tr>
+			}
+			@if (Model.Provider.Version.HasValue())
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(x => x.Provider.Version)
+					</td>
+					<td class="adminData">
+						@Html.TextBoxFor(model => model.Provider.Version, new { @readonly = "readonly", @class = "form-control-plaintext" })
+					</td>
+				</tr>
+			}
+			<tr>
+				<td class="adminTitle">
+					@Html.SmartLabelFor(x => x.Provider.EntityTypeName)
+				</td>
+				<td class="adminData">
+					@Html.TextBoxFor(model => model.Provider.EntityTypeName, new { @readonly = "readonly", @class = "form-control-plaintext" })
+				</td>
+			</tr>
+			@if (Model.Provider.FileExtension.HasValue())
+			{
+				<tr>
+					<td class="adminTitle">
+						@Html.SmartLabelFor(x => x.Provider.FileExtension)
+					</td>
+					<td class="adminData">
+						<div class="form-control-plaintext">
+							@Html.IconForFileExtension(Model.Provider.FileExtension, true)
+						</div>
+					</td>
+				</tr>
+			}
+		</table>
+	}
+	else
+	{
+		<div class="alert alert-warning">
+			@T("Admin.Common.ProviderNotLoaded", Model.ProviderSystemName)
+		</div>
+	}
