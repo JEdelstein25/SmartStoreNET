@@ -33,7 +33,7 @@
 					smNetConsumer.startRequest({
 						method: 'POST',
 						resource: smNetConsumer.settings.odataService + '/OrderNotes',
-						content: { OrderId: data.value[0].Id, Note: 'Hello € wörld!', DisplayToCustomer: false, CreatedOnUtc: (new Date()).toISOString() },
+						content: { OrderId: data.value[0].Id, Note: 'Hello â‚¬ wÃ¶rld!', DisplayToCustomer: false, CreatedOnUtc: (new Date()).toISOString() },
 						beforeSend: BeforeSend,
 						done: Done,
 						fail: Fail

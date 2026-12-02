@@ -43,6 +43,8 @@ namespace SmartStore.WebApi.Client
                     ["StoreId"] = storeId,
                     ["CustomerId"] = customerId,
                     ["BillingAddressId"] = addressId,
+                    // An order that still needs shipping must have a shipping address, or admin's order page fails to open it.
+                    ["ShippingAddressId"] = addressId,
                     ["OrderStatusId"] = 10,      // Pending
                     ["ShippingStatusId"] = 20,   // NotYetShipped
                     ["PaymentStatusId"] = 10,    // Pending
