@@ -15,14 +15,14 @@
 <div>
     @if (Model.Scope == RuleScope.Customer)
     {
-		@(Html.Telerik().Grid<CustomerModel>()
+		@(Html.SmartStore().Grid<CustomerModel>()
 				.Name("preview-customer-grid")
 				.DataKeys(keys => keys.Add(x => x.Id)
 				.RouteKey("Id"))
 				.Columns(columns =>
 				{
 			        columns.Bound(x => x.Email)
-				        .ClientTemplate("<a href=\"" + Url.Content("~/Admin/Customer/Edit/") + "<#= Id #>\" target=\"_blank\"><#= Email #></a>");
+				        .ClientTemplate("<a href=\"" + Url.Action("Edit", "Customer", new { area = "Admin" }) + "/" + "<#= Id #>\" target=\"_blank\"><#: Email #></a>");
 					columns.Bound(x => x.Username)
 						.Visible(Model.UsernamesEnabled);
 					columns.Bound(x => x.FullName);
@@ -33,13 +33,13 @@
 					columns.Bound(x => x.LastActivityDate);
 				})
 				.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Rule", new { id = Model.Id }))
+				.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Rule", new { id = Model.Id, area = "Admin" }))
 				.ClientEvents(events => events.OnDataBound("onCustomerPreviewRowDataBound"))
 				.EnableCustomBinding(true))
     }
     else if (Model.Scope == RuleScope.Product)
 	{
-		@(Html.Telerik().Grid<ProductModel>()
+		@(Html.SmartStore().Grid<ProductModel>()
 			.Name("preview-products-grid")
 			.Columns(columns =>
 			{
@@ -47,7 +47,7 @@
 				{
 					columns.Bound(x => x.PictureThumbnailUrl)
 						.Width(50)
-						.ClientTemplate("<div class='zoomable-thumb-container'><img alt='<#= Id #>' src='<#= PictureThumbnailUrl #>' <# if (!NoThumb) {#> class='zoomable-thumb' <# } #> /></div>");
+						.ClientTemplate("<div class='zoomable-thumb-container'><img alt='<#= Id #>' src='<#: PictureThumbnailUrl #>' <# if (!NoThumb) {#> class='zoomable-thumb' <# } #> /></div>");
 				}
 				columns.Bound(x => x.Name)
 					.ClientTemplate(Html.LabeledProductName("Id", "Name", target: "_blank"));
@@ -68,7 +68,7 @@
 					.Centered();
 			})
 			.Pageable(settings => settings.PageSize(Model.GridPageSize).Position(GridPagerPosition.Both))
-			.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Rule", new { id = Model.Id }))
+			.DataBinding(dataBinding => dataBinding.Ajax().Select("PreviewList", "Rule", new { id = Model.Id, area = "Admin" }))
 			.ClientEvents(events => events.OnDataBound("onProductPreviewRowDataBound"))
 			.EnableCustomBinding(true))
 	}

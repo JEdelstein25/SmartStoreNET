@@ -2,7 +2,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Web.Mvc;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Newtonsoft.Json;
 using SmartStore.Admin.Models.Catalog;
 using SmartStore.Admin.Models.Customers;
@@ -30,7 +31,7 @@ using SmartStore.Web.Framework.Filters;
 using SmartStore.Web.Framework.Modelling;
 using SmartStore.Web.Framework.Plugins;
 using SmartStore.Web.Framework.Security;
-using Telerik.Web.Mvc;
+using SmartStore.Web.Framework.UI;
 
 namespace SmartStore.Admin.Controllers
 {
@@ -96,7 +97,7 @@ namespace SmartStore.Admin.Controllers
                 })
                 .ToList();
 
-            return new JsonResult { Data = data, JsonRequestBehavior = JsonRequestBehavior.AllowGet };
+            return Json(data);
         }
 
         public ActionResult Index()
@@ -115,7 +116,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.Rule.Read)]
         public ActionResult List(GridCommand command)
         {
@@ -131,10 +132,7 @@ namespace SmartStore.Admin.Controllers
 
             gridModel.Total = ruleSets.TotalCount;
 
-            return new JsonResult
-            {
-                Data = gridModel
-            };
+            return Json(gridModel);
         }
 
         [Permission(Permissions.System.Rule.Create)]
@@ -149,7 +147,6 @@ namespace SmartStore.Admin.Controllers
         }
 
         [HttpPost, ParameterBasedOnFormName("save-continue", "continueEditing")]
-        [ValidateInput(false)]
         [ValidateAntiForgeryToken]
         [Permission(Permissions.System.Rule.Create)]
         public ActionResult Create(RuleSetModel model, bool continueEditing)
@@ -174,7 +171,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _ruleStorage.GetRuleSetById(id, false, true);
             if (entity == null || entity.IsSubGroup)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = MiniMapper.Map<RuleSetEntity, RuleSetModel>(entity);
@@ -222,7 +219,7 @@ namespace SmartStore.Admin.Controllers
             var ruleSet = _ruleStorage.GetRuleSetById(id, false, false);
             if (ruleSet == null)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             _ruleStorage.DeleteRuleSet(ruleSet);
@@ -237,7 +234,7 @@ namespace SmartStore.Admin.Controllers
             var entity = _ruleStorage.GetRuleSetById(id, false, true);
             if (entity == null || entity.IsSubGroup)
             {
-                return HttpNotFound();
+                return NotFound();
             }
 
             var model = MiniMapper.Map<RuleSetEntity, RuleSetPreviewModel>(entity);
@@ -249,7 +246,7 @@ namespace SmartStore.Admin.Controllers
             return View(model);
         }
 
-        [HttpPost, GridAction(EnableCustomBinding = true)]
+        [HttpPost]
         [Permission(Permissions.System.Rule.Execute)]
         public ActionResult PreviewList(int id, GridCommand command)
         {
@@ -286,7 +283,7 @@ namespace SmartStore.Admin.Controllers
                         })
                         .ToList();
 
-                        return new JsonResult { Data = model };
+                        return Json(model);
                     }
                 case RuleScope.Product:
                     {
@@ -332,11 +329,11 @@ namespace SmartStore.Admin.Controllers
                         })
                         .ToList();
 
-                        return new JsonResult { Data = model };
+                        return Json(model);
                     }
             }
 
-            return new JsonResult { Data = null };
+            return Json(null);
         }
 
         [HttpPost]
@@ -610,16 +607,11 @@ namespace SmartStore.Admin.Controllers
 
             data.Each(x => x.Selected = selectedValues.Contains(x.Id));
 
-            return new JsonResult
+            return Json(new
             {
-                Data = new
-                {
-                    hasMoreData = options.HasMoreData,
-                    results = data
-                },
-                MaxJsonLength = int.MaxValue,
-                JsonRequestBehavior = JsonRequestBehavior.AllowGet
-            };
+                hasMoreData = options.HasMoreData,
+                results = data
+            });
         }
 
         private void PrepareExpressions(IRuleExpressionGroup group)

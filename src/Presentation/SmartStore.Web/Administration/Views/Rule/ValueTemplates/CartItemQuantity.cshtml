@@ -52,29 +52,27 @@
     }
 </select>
 <div class="numerictextbox-group flex-grow-1 ml-2" style="max-width: 140px;">
-	@(Html.Telerik().IntegerTextBox()
+	@(Html.SmartStore().NumericTextBox<int>()
         .Name(id + "-MinQuantity")
         .EmptyMessage(T("Common.EnterValue"))
         .ButtonTitleUp(T("Common.IncreaseValue"))
         .ButtonTitleDown(T("Common.DecreaseValue"))
         .IncrementStep(1)
         .MinValue(0)
-        .ClientEvents(x => x.OnChange("onRuleValueChanged"))
         .EmptyMessage(fromStr)
-        .HtmlAttributes(new { title = fromStr })
+        .HtmlAttribute("title", fromStr)
         .Value(minQuantity.HasValue() ? minQuantity.ToInt() : (int?)null))
 </div>
 <div class="numerictextbox-group flex-grow-1 ml-2 mr-2" style="max-width: 140px;">
-	@(Html.Telerik().IntegerTextBox()
+	@(Html.SmartStore().NumericTextBox<int>()
         .Name(id + "-MaxQuantity")
         .EmptyMessage(T("Common.EnterValue"))
         .ButtonTitleUp(T("Common.IncreaseValue"))
         .ButtonTitleDown(T("Common.DecreaseValue"))
         .IncrementStep(1)
         .MinValue(0)
-        .ClientEvents(x => x.OnChange("onRuleValueChanged"))
         .EmptyMessage(toStr)
-        .HtmlAttributes(new { title = toStr })
+        .HtmlAttribute("title", toStr)
         .Value(maxQuantity.HasValue() ? maxQuantity.ToInt() : (int?)null))
 </div>
 <script>

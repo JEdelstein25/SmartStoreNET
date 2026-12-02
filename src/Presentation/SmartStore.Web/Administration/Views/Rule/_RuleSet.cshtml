@@ -27,11 +27,11 @@
         {
             if (expression is IRuleExpressionGroup)
             {
-                Html.RenderPartial("_RuleSet", expression);
+                await Html.RenderPartialAsync("_RuleSet", expression);
             }
             else
             {
-                Html.RenderPartial("_Rule", expression);
+                await Html.RenderPartialAsync("_Rule", expression);
             }
         }
     </div>
@@ -79,7 +79,7 @@
 </div>
 
 <script>
-    // Called by Telerik rule value controls and smartstore.rules.js.
+    // Called by smartstore.rules.js.
     function onRuleValueChanged() {
         var root = $('#ruleset-root');
         root.find('.ruleset-save:first').prop('disabled', false);
@@ -87,15 +87,22 @@
     }
 </script>
 
-@helper RuleSetConditionsButton(LogicalRuleOperator op)
-{
-    <div class="btn-group" role="group">
-        <button type="button" class="btn btn-secondary btn-sm btn-flat font-weight-medium dropdown-toggle mx-1 px-1 no-chevron" data-toggle="dropdown">
-            <span class="logical-operator">@T(op == LogicalRuleOperator.And ? "Admin.Rules.Operator.All" : "Admin.Rules.Operator.One")</span>
-        </button>
-        <div class="dropdown-menu logical-operator-chooser">
-            <a href="javascript:void(0)" class="dropdown-item" data-value="And">@T("Admin.Rules.Operator.All")</a>
-            <a href="javascript:void(0)" class="dropdown-item@(Model.Provider.Scope == RuleScope.Product ? " disabled" : "")" data-value="Or">@T("Admin.Rules.Operator.One")</a>
-        </div>
-    </div>
+@functions {
+    // Returns the markup as a string, because T(...) formats it into the operator sentence.
+    private string RuleSetConditionsButton(LogicalRuleOperator op)
+    {
+        string Enc(string text) => System.Net.WebUtility.HtmlEncode(text);
+        var current = T(op == LogicalRuleOperator.And ? "Admin.Rules.Operator.All" : "Admin.Rules.Operator.One").Text;
+        var disabled = Model.Provider.Scope == RuleScope.Product ? " disabled" : "";
+
+        return "<div class=\"btn-group\" role=\"group\">"
+            + "<button type=\"button\" class=\"btn btn-secondary btn-sm btn-flat font-weight-medium dropdown-toggle mx-1 px-1 no-chevron\" data-toggle=\"dropdown\">"
+            + "<span class=\"logical-operator\">" + Enc(current) + "</span>"
+            + "</button>"
+            + "<div class=\"dropdown-menu logical-operator-chooser\">"
+            + "<a href=\"javascript:void(0)\" class=\"dropdown-item\" data-value=\"And\">" + Enc(T("Admin.Rules.Operator.All").Text) + "</a>"
+            + "<a href=\"javascript:void(0)\" class=\"dropdown-item" + disabled + "\" data-value=\"Or\">" + Enc(T("Admin.Rules.Operator.One").Text) + "</a>"
+            + "</div>"
+            + "</div>";
+    }
 }
