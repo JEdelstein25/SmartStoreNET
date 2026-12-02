@@ -20,6 +20,11 @@ namespace SmartStore.Services.Seo
         const string URLRECORD_SEGMENT_PATTERN = "urlrecord:segment:{0}*";
         const string URLRECORD_ALL_PATTERN = "urlrecord:*";
         const string URLRECORD_ALL_ACTIVESLUGS_KEY = "urlrecord:all-active-slugs";
+        /// <summary>
+        /// 0 = slug
+        /// </summary>
+        const string URLRECORD_SLUG_KEY = "urlrecord:slug:{0}";
+        const string URLRECORD_SLUG_PATTERN = "urlrecord:slug:*";
 
         private readonly IRepository<UrlRecord> _urlRecordRepository;
         private readonly ICacheManager _cacheManager;
@@ -263,16 +268,26 @@ namespace SmartStore.Services.Seo
 
         public virtual UrlRecord GetBySlug(string slug)
         {
-            // INFO: (mc) Caching unnecessary here. This is not a 'bottleneck' function.
             if (String.IsNullOrEmpty(slug))
                 return null;
 
-            var query = from ur in _urlRecordRepository.Table
+            if (IsInScope)
+            {
+                return GetBySlugUncached(slug);
+            }
+
+            // Every request that reaches the slug route looks up its path here, so misses (null) are cached too.
+            // EF6's second-level cache served this in legacy.
+            return _cacheManager.Get(URLRECORD_SLUG_KEY.FormatInvariant(slug), () => GetBySlugUncached(slug), independent: true);
+        }
+
+        protected UrlRecord GetBySlugUncached(string slug)
+        {
+            var query = from ur in _urlRecordRepository.TableUntracked
                         where ur.Slug == slug
                         select ur;
 
-            var urlRecord = query.FirstOrDefault();
-            return urlRecord;
+            return query.FirstOrDefault();
         }
 
         public virtual string GetActiveSlug(int entityId, string entityName, int languageId)
@@ -563,6 +578,9 @@ namespace SmartStore.Services.Seo
 
             // always delete this (in case when LoadAllOnStartup is true)
             _cacheManager.Remove(URLRECORD_ALL_ACTIVESLUGS_KEY);
+
+            // A change can free, take or (de)activate any slug, including one the record had before an edit.
+            _cacheManager.RemoveByPattern(URLRECORD_SLUG_PATTERN);
         }
 
         private string BuildCacheSegmentKey(string segment, int languageId)
