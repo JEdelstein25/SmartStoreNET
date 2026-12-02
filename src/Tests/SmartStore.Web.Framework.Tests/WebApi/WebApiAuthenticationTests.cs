@@ -97,13 +97,19 @@ namespace SmartStore.Web.Framework.Tests.WebApi
                             .AddApplicationPart(typeof(WebApiTestController).Assembly);
                         services.Configure<ForwardedHeadersOptions>(o =>
                         {
-                            o.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+                            o.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedPrefix;
                             o.KnownIPNetworks.Clear();
                             o.KnownProxies.Clear();
                         });
                     })
                     .Configure(app =>
                     {
+                        // The port Kestrel or IIS listens on, which the former server put in the signed URL.
+                        app.Use((context, next) =>
+                        {
+                            context.Connection.LocalPort = 8080;
+                            return next(context);
+                        });
                         app.UseForwardedHeaders();
                         app.UseRouting();
                         app.UseEndpoints(e => e.MapControllers());
@@ -264,6 +270,42 @@ namespace SmartStore.Web.Framework.Tests.WebApi
 
             // Without the forwarded headers the server sees http://localhost, which the client did not sign.
             response = await _client.SendAsync(CreateSignedRequest(HttpMethod.Post, publicUrl, "{}"));
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(Header(response, "SmartStore-Net-Api-HmacResultDesc"), Is.EqualTo(nameof(HmacResult.InvalidSignature)));
+        }
+
+        [Test]
+        public async Task Request_signed_for_the_public_url_is_accepted_behind_a_proxy_that_strips_a_path_prefix()
+        {
+            var proxied = CreateSignedRequest(HttpMethod.Post, "https://shop.example.com/shop/api/test/echo", "{}");
+            proxied.Headers.Add("X-Forwarded-Proto", "https");
+            proxied.Headers.Add("X-Forwarded-Host", "shop.example.com");
+            proxied.Headers.Add("X-Forwarded-Prefix", "/shop");
+            // The proxy passes /shop/api/test/echo on as /api/test/echo.
+            proxied.RequestUri = new Uri("/api/test/echo", UriKind.Relative);
+
+            var response = await _client.SendAsync(proxied);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), Header(response, "SmartStore-Net-Api-HmacResultDesc"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task Request_signed_for_the_url_the_former_server_saw_is_accepted(bool forwarded)
+        {
+            // The former server signed the host name with its own port, not the Host header's: clients behind a proxy
+            // signed http://localhost:8080 (SmartStore.WebApi.Client's ProxyPort setting) while calling the proxy.
+            var request = CreateSignedRequest(HttpMethod.Post, "http://localhost:8080/api/test/echo?$top=10", "{}");
+            if (forwarded)
+            {
+                request.Headers.Add("X-Forwarded-Proto", "https");
+                request.Headers.Add("X-Forwarded-Host", "shop.example.com");
+            }
+
+            var response = await _client.SendAsync(request);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK), Header(response, "SmartStore-Net-Api-HmacResultDesc"));
+
+            // Another port is neither URL.
+            response = await _client.SendAsync(CreateSignedRequest(HttpMethod.Post, "http://localhost:9090/api/test/echo?$top=10", "{}"));
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
             Assert.That(Header(response, "SmartStore-Net-Api-HmacResultDesc"), Is.EqualTo(nameof(HmacResult.InvalidSignature)));
         }
