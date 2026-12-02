@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using SmartStore.Core;
@@ -27,7 +28,8 @@ namespace SmartStore.Web.Framework.WebApi.Security
     /// </summary>
     /// <remarks>
     /// The signature covers the request URL as the client saw it. Behind a reverse proxy the host must run
-    /// <c>app.UseForwardedHeaders()</c> (X-Forwarded-Proto and X-Forwarded-Host) before the API endpoints.
+    /// <c>app.UseForwardedHeaders()</c> (X-Forwarded-Proto, X-Forwarded-Host and X-Forwarded-Prefix) before the API endpoints.
+    /// The URL the former server signed is accepted too (<see cref="GetLegacyUrl"/>).
     /// The request body is buffered and rewound after hashing, so actions still read it.
     /// </remarks>
     public class WebApiAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
@@ -130,9 +132,7 @@ namespace SmartStore.Web.Framework.WebApi.Security
                 HttpMethod = Request.Method,
                 HttpAcceptType = headers.Accept.ToString(),
                 PublicKey = headPublicKey,
-                SecretKey = apiUser.SecretKey,
-                // Scheme and host as the client saw them, once UseForwardedHeaders has applied X-Forwarded-Proto/Host.
-                Url = WebUtility.UrlDecode(Request.GetEncodedUrl().ToLower())
+                SecretKey = apiUser.SecretKey
             };
 
             var contentMd5 = await CreateContentMd5HashAsync();
@@ -140,24 +140,24 @@ namespace SmartStore.Web.Framework.WebApi.Security
             if (headContentMd5.HasValue() && headContentMd5 != contentMd5)
                 return (HmacResult.ContentMd5NotMatching, null);
 
-            var messageRepresentation = _hmac.CreateMessageRepresentation(context, contentMd5, headTimestamp);
+            // The URL as the client saw it (once UseForwardedHeaders has applied X-Forwarded-Proto/Host/Prefix), and the URL
+            // the former server signed, which clients behind a proxy (such as the client's ProxyPort setting) may still sign.
+            var urls = new[] { Request.GetEncodedUrl(), GetLegacyUrl() }.Distinct(StringComparer.OrdinalIgnoreCase);
+            var md5Hashes = controllingData.AllowEmptyMd5Hash ? new[] { contentMd5, null } : new[] { contentMd5 };
 
-            if (string.IsNullOrEmpty(messageRepresentation))
+            var messages = urls
+                .SelectMany(url => md5Hashes, (url, md5Hash) =>
+                {
+                    context.Url = WebUtility.UrlDecode(url.ToLower());
+                    return _hmac.CreateMessageRepresentation(context, md5Hash, headTimestamp);
+                })
+                .ToList();
+
+            if (messages.Any(string.IsNullOrEmpty))
                 return (HmacResult.MissingMessageRepresentationParameter, null);
 
-            var signatureProvider = _hmac.CreateSignature(apiUser.SecretKey, messageRepresentation);
-
-            if (signatureProvider != signatureConsumer)
-            {
-                if (!controllingData.AllowEmptyMd5Hash)
-                    return (HmacResult.InvalidSignature, null);
-
-                messageRepresentation = _hmac.CreateMessageRepresentation(context, null, headTimestamp);
-                signatureProvider = _hmac.CreateSignature(apiUser.SecretKey, messageRepresentation);
-
-                if (signatureProvider != signatureConsumer)
-                    return (HmacResult.InvalidSignature, null);
-            }
+            if (!messages.Any(x => _hmac.CreateSignature(apiUser.SecretKey, x) == signatureConsumer))
+                return (HmacResult.InvalidSignature, null);
 
             var customer = Context.RequestServices.GetRequiredService<ICustomerService>().GetCustomerById(apiUser.CustomerId);
             if (customer == null)
@@ -170,6 +170,22 @@ namespace SmartStore.Web.Framework.WebApi.Security
             apiUser.LastRequest = headDateTime;
 
             return (HmacResult.Success, customer);
+        }
+
+        /// <summary>
+        /// The URL as the former server built it (System.Web's Request.Url): the scheme, host name and path base the server
+        /// itself received, before UseForwardedHeaders applied a proxy's headers, with the server's own port instead of the Host header's.
+        /// </summary>
+        protected virtual string GetLegacyUrl()
+        {
+            var headers = Request.Headers;
+            var scheme = headers[ForwardedHeadersDefaults.XOriginalProtoHeaderName].FirstOrDefault() ?? Request.Scheme;
+            var host = new HostString(headers[ForwardedHeadersDefaults.XOriginalHostHeaderName].FirstOrDefault() ?? Request.Host.Value).Host;
+            var pathBase = headers[ForwardedHeadersDefaults.XOriginalPrefixHeaderName].FirstOrDefault() is string prefix ? new PathString(prefix) : Request.PathBase;
+            var port = Context.Connection.LocalPort;
+            var defaultPort = port == 0 || (port == 80 && scheme == "http") || (port == 443 && scheme == "https");
+
+            return UriHelper.BuildAbsolute(scheme, defaultPort ? new HostString(host) : new HostString(host, port), pathBase, Request.Path, Request.QueryString);
         }
 
         /// <summary>

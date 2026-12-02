@@ -109,7 +109,7 @@ namespace SmartStore.Web
             // (the Web API signs it). Only trusted proxies may set them.
             services.Configure<ForwardedHeadersOptions>(o =>
             {
-                o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+                o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedPrefix;
                 ConfigureTrustedProxies(o, builder.Configuration.GetSection("sm:ForwardedHeaders"));
             });
 
