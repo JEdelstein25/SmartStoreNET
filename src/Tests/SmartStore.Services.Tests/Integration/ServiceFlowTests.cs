@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Moq;
 using NUnit.Framework;
 using SmartStore.Core;
@@ -1419,6 +1422,58 @@ namespace SmartStore.Services.Tests.Integration
 
             Assert.That(Keys(taskService.GetHistoryEntries(0, int.MaxValue, 0, false, true)), Is.EqualTo(new[] { "running-newest", "tied-second" }));
             Assert.That(Keys(taskService.GetHistoryEntries(0, int.MaxValue, 0, false, true, false)), Is.EqualTo(new[] { "tied-second" }));
+        }
+
+        [Test]
+        public void Slug_lookups_are_served_from_the_cache_until_a_slug_changes()
+        {
+            Flow("UrlRecordService.GetBySlug cache");
+            var commands = new UrlRecordCommandCounter();
+            var builder = new DbContextOptionsBuilder<SmartObjectContext>();
+            _db.DataProvider.ConfigureDbContext(builder, _db.ConnectionString);
+            builder.AddInterceptors(commands);
+            using var ctx = new SmartObjectContext(builder.Options);
+
+            var record = new UrlRecord { EntityId = _shop.CategoryId, EntityName = nameof(Category), Slug = "flow-shirts", LanguageId = 0, IsActive = true };
+            ctx.Add(record);
+            ctx.SaveChanges();
+
+            var scopeAccessor = new CacheScopeAccessor();
+            var cache = new MemoryCacheManager(new Core.Infrastructure.DependencyManagement.Work<ICacheScopeAccessor>(_ => scopeAccessor));
+            var service = new UrlRecordService(cache, new EfRepository<UrlRecord>(ctx), new SeoSettings(), new PerformanceSettings());
+
+            // The first lookup of a slug and of an unknown path query the database; repeating them does not.
+            commands.Count = 0;
+            Assert.That(service.GetBySlug("flow-shirts")?.EntityId, Is.EqualTo(_shop.CategoryId));
+            Assert.That(service.GetBySlug("flow-tees"), Is.Null);
+            Assert.That(commands.Count, Is.EqualTo(2));
+
+            Assert.That(service.GetBySlug("flow-shirts")?.EntityId, Is.EqualTo(_shop.CategoryId));
+            Assert.That(service.GetBySlug("flow-tees"), Is.Null);
+            Assert.That(commands.Count, Is.EqualTo(2), "repeated slug lookups ran SQL");
+
+            // An admin renames the slug: the old path no longer resolves and the new one, cached as unknown, does.
+            var edited = service.GetUrlRecordById(record.Id);
+            edited.Slug = "flow-tees";
+            service.UpdateUrlRecord(edited);
+
+            Assert.That(service.GetBySlug("flow-shirts"), Is.Null);
+            Assert.That(service.GetBySlug("flow-tees")?.EntityId, Is.EqualTo(_shop.CategoryId));
+        }
+
+        private sealed class UrlRecordCommandCounter : DbCommandInterceptor
+        {
+            public int Count;
+
+            public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+            {
+                if (command.CommandText.Contains("UrlRecord", StringComparison.OrdinalIgnoreCase) && command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+                {
+                    Count++;
+                }
+
+                return result;
+            }
         }
 
         #endregion
