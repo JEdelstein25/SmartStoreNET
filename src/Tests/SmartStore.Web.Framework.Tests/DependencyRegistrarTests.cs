@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using Autofac;
 using Microsoft.AspNetCore.Builder;
@@ -20,6 +21,7 @@ using SmartStore.Services.Catalog.Modelling;
 using SmartStore.Services.Search.Extensions;
 using SmartStore.Templating;
 using SmartStore.Templating.Liquid;
+using SmartStore.Utilities;
 using SmartStore.Web.Framework.WebApi.Caching;
 
 namespace SmartStore.Web.Framework.Tests
@@ -105,6 +107,18 @@ namespace SmartStore.Web.Framework.Tests
             Assert.That(factory, Is.SameAs(_app.Services.GetRequiredService<IHttpClientFactory>()));
             using var client = factory.CreateClient();
             Assert.That(client, Is.Not.Null);
+        }
+
+        [Test]
+        public void Resolves_file_download_manager_without_a_request()
+        {
+            // The importers and CreateAttachmentsConsumer take it, and imports run as background tasks without an HttpContext.
+            using var scope = _app.Services.CreateScope();
+            Assert.That(scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext, Is.Null);
+
+            var lazy = scope.ServiceProvider.GetRequiredService<ILifetimeScope>().Resolve<Lazy<FileDownloadManager>>();
+
+            Assert.That(lazy.Value, Is.Not.Null);
         }
 
         [Test]

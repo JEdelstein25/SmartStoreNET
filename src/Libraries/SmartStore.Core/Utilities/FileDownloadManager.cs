@@ -19,11 +19,11 @@ namespace SmartStore.Utilities
     {
         private const int _bufferSize = 16384;
 
-        private readonly HttpRequest _httpRequest;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
-        public FileDownloadManager(HttpRequest httpRequest)
+        public FileDownloadManager(IHttpContextAccessor httpContextAccessor)
         {
-            _httpRequest = httpRequest;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         /// <summary>
@@ -37,7 +37,16 @@ namespace SmartStore.Utilities
         {
             Guard.NotEmpty(url, nameof(url));
 
-            url = WebHelper.GetAbsoluteUrl(url, _httpRequest);
+            // There is no request in background tasks, such as imports. Then only fully qualified URLs can be downloaded.
+            var httpRequest = _httpContextAccessor.HttpContext?.Request;
+            if (httpRequest != null)
+            {
+                url = WebHelper.GetAbsoluteUrl(url, httpRequest);
+            }
+            else if (!Uri.IsWellFormedUriString(url, UriKind.Absolute))
+            {
+                throw new InvalidOperationException($"Cannot download '{url}' without an HTTP request: the URL must be fully qualified.");
+            }
 
             HttpWebRequest req;
 
@@ -56,11 +65,11 @@ namespace SmartStore.Utilities
                 req.Timeout = timeout.Value;
             }
 
-            if (sendAuthCookie)
+            if (sendAuthCookie && httpRequest != null)
             {
-                req.SetFormsAuthenticationCookie(_httpRequest);
-                req.SetAnonymousIdentCookie(_httpRequest);
-                req.SetVisitorCookie(_httpRequest);
+                req.SetFormsAuthenticationCookie(httpRequest);
+                req.SetAnonymousIdentCookie(httpRequest);
+                req.SetVisitorCookie(httpRequest);
             }
 
             using (var resp = (HttpWebResponse)req.GetResponse())
