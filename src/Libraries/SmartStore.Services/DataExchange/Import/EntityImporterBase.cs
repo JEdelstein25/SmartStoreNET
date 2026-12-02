@@ -20,8 +20,6 @@ namespace SmartStore.Services.DataExchange.Import
 {
     public abstract class EntityImporterBase : IEntityImporter
     {
-        private const string IMAGE_DOWNLOAD_FOLDER = @"Content\DownloadedImages";
-
         public DateTime UtcNow
         {
             get;
@@ -66,7 +64,7 @@ namespace SmartStore.Services.DataExchange.Import
         {
             UtcNow = DateTime.UtcNow;
             DownloadedItems = new Dictionary<string, string>();
-            ImageDownloadFolder = Path.Combine(context.ImportFolder, IMAGE_DOWNLOAD_FOLDER);
+            ImageDownloadFolder = Path.Combine(context.ImportFolder, "Content", "DownloadedImages");
 
             var settings = context.DataExchangeSettings;
 
