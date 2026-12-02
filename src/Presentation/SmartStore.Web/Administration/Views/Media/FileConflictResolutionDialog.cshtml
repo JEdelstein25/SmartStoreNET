@@ -17,11 +17,11 @@
                 <div class="row no-gutters mb-3 dupe-media-comparison">
                     <div class="col-6 pr-3 dupe-file-display">
                         <h6>@T("FileUploader.DuplicateDialog.DupeFile.Title")</h6>
-                        @FileInfo()
+                        @{ FileInfo(); }
                     </div>
                     <div class="col-6 existing-file-display">
                         <h6>@T("FileUploader.DuplicateDialog.ExistingFile.Title")</h6>
-                        @FileInfo()
+                        @{ FileInfo(); }
                     </div>
                 </div>
 
@@ -62,8 +62,9 @@
 	</div>
 </div>
 
-@helper FileInfo()
-{
+@functions {
+	private void FileInfo()
+	{
 	<div class="file-display">
 		<div class="row no-gutters">
 			<div class="col-auto file-preview"></div>
@@ -79,4 +80,5 @@
 			</div>
 		</div>
 	</div>
+	}
 }
