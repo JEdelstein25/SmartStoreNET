@@ -9,7 +9,12 @@ using SmartStore.Utilities;
 
 namespace SmartStore.Web.Framework.UI
 {
-    public abstract class ComponentBuilder<TComponent, TBuilder, TModel> : IHtmlContent, IHideObjectMembers
+    /// <remarks>
+    /// An <see cref="IHtmlContentContainer"/>, so that Razor renders the component where <c>@(...)</c> writes it, as MVC 5 did,
+    /// instead of when it writes the page's buffer to the response. By then the layout has rendered the scripts and styles,
+    /// so the assets a component's view adds (such as FileUploader's <c>~/bundles/fileuploader</c>) would be missing.
+    /// </remarks>
+    public abstract class ComponentBuilder<TComponent, TBuilder, TModel> : IHtmlContentContainer, IHideObjectMembers
         where TComponent : Component
         where TBuilder : ComponentBuilder<TComponent, TBuilder, TModel>
     {
@@ -147,6 +152,16 @@ namespace SmartStore.Web.Framework.UI
         public void WriteTo(TextWriter writer, HtmlEncoder encoder)
         {
             this.Renderer.WriteTo(writer, encoder);
+        }
+
+        void IHtmlContentContainer.CopyTo(IHtmlContentBuilder destination)
+        {
+            destination.AppendHtml(this.ToHtmlString());
+        }
+
+        void IHtmlContentContainer.MoveTo(IHtmlContentBuilder destination)
+        {
+            destination.AppendHtml(this.ToHtmlString());
         }
 
         public override string ToString()
